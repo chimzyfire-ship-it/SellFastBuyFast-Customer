@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
+    "build:shopper": "expo export --platform all",
     "start": "expo start",
     "tunnel": "./start-tunnel.sh",
     "android": "expo start --android",
