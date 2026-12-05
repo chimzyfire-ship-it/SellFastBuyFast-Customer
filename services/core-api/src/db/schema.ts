@@ -549,6 +549,31 @@ export const deliveryZones = pgTable('delivery_zones', {
   stateLgaIdx: uniqueIndex('delivery_zones_state_lga_idx').on(t.state, t.lga)
 }));
 
+export const deliveryPickups = pgTable('delivery_pickups', {
+  merchantId: uuid('merchant_id').primaryKey().references(() => merchants.id, { onDelete: 'cascade' }),
+  addressCode: integer('address_code'),
+  details: jsonb('details').$type<{
+    address: string; lga: string; state: string; landmark: string;
+    dispatchContactName: string; dispatchContactPhone: string;
+  }>(),
+  version: integer('version').default(0).notNull(),
+});
+
+export const deliveryQuotes = pgTable('delivery_quotes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  buyerId: uuid('buyer_id').references(() => profiles.id).notNull(),
+  inputHash: text('input_hash').notNull(),
+  subtotalMinor: bigint('subtotal_minor', { mode: 'number' }).notNull(),
+  feeMinor: bigint('fee_minor', { mode: 'number' }).notNull(),
+  requestToken: text('request_token').notNull(),
+  courierId: text('courier_id').notNull(),
+  serviceCode: text('service_code').notNull(),
+  courierName: text('courier_name').notNull(),
+  deliveryEta: text('delivery_eta'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  orderId: uuid('order_id').unique().references(() => orders.id),
+});
+
 // 8. Returns, Disputes, Support
 export const returnRequests = pgTable('return_requests', {
   adminVersion: bigint('admin_version', { mode: 'number' }).default(1).notNull(),

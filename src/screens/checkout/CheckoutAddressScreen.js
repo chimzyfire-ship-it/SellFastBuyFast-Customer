@@ -126,7 +126,7 @@ export default function CheckoutAddressScreen() {
         <TouchableOpacity
           style={styles.newAddressBtn}
           activeOpacity={0.8}
-          onPress={() => navigate('account-addresses')}
+          onPress={() => navigate('account-addresses', { fromCheckout: true })}
         >
           <View style={styles.plusIconCircle}>
             <Ionicons name="add" size={18} color="#0F382C" />
@@ -140,9 +140,9 @@ export default function CheckoutAddressScreen() {
         <TouchableOpacity
           style={styles.continueBtn}
           activeOpacity={0.88}
-          onPress={() => navigate('checkout-delivery')}
+          onPress={() => addresses.some(a => a.id === selectedAddressId) ? navigate('checkout-delivery') : navigate('account-addresses', { fromCheckout: true })}
         >
-          <Text style={styles.continueBtnText}>Continue to Delivery Method</Text>
+          <Text style={styles.continueBtnText}>{addresses.length ? 'Continue to delivery' : 'Add delivery address'}</Text>
           <View style={styles.btnIconBadge}>
             <Ionicons name="arrow-forward" size={14} color="#0F382C" />
           </View>

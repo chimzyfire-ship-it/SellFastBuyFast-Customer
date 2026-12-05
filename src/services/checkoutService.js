@@ -2,6 +2,9 @@ import { apiRequest, createIdempotencyKey } from './apiClient';
 
 const redirectUrl = 'sellfastbuyfast://payment/callback';
 
+export const demoDelivery = process.env.EXPO_PUBLIC_PAYMENT_MODE !== 'paystack'
+  && process.env.EXPO_PUBLIC_DELIVERY_MODE !== 'shipbubble';
+
 function checkoutAddress(address) {
   return {
     contactName: address.recipient || address.contactName,
@@ -13,7 +16,8 @@ function checkoutAddress(address) {
   };
 }
 
-export async function createCheckout(cart, address) {
+function checkoutInput(cart, address) {
+  if (!address) throw new Error('Select a delivery address.');
   if (!cart.length) throw new Error('Your bag is empty.');
   const merchantId = cart[0].product?.merchantId;
   const items = cart.map((item) => ({
@@ -24,10 +28,28 @@ export async function createCheckout(cart, address) {
     throw new Error('This bag contains preview products that are not available for live checkout.');
   }
 
+  return { merchantId, items, deliveryAddress: checkoutAddress(address) };
+}
+
+export async function getDeliveryQuote(cart, address) {
+  if (!address || !cart.length) throw new Error('Select a delivery address and add an item to your bag.');
+  if (demoDelivery) {
+    return {
+      demo: true, feeMinor: 450000, courierName: 'Demo delivery',
+      subtotalMinor: cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0),
+    };
+  }
+  return apiRequest('/v1/orders/delivery-quote', {
+    method: 'POST', body: checkoutInput(cart, address), timeoutMs: 22000,
+  });
+}
+
+export async function createCheckout(cart, address, quoteId) {
+  if (!quoteId) throw new Error('Refresh your delivery quote before payment.');
   return apiRequest('/v1/orders/checkout', {
     method: 'POST',
-    idempotencyKey: createIdempotencyKey('checkout'),
-    body: { merchantId, items, deliveryAddress: checkoutAddress(address) },
+    idempotencyKey: 'checkout-' + quoteId,
+    body: { ...checkoutInput(cart, address), deliveryQuoteId: quoteId },
     timeoutMs: 20_000,
   });
 }

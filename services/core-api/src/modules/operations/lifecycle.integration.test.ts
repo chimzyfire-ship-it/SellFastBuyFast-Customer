@@ -13,6 +13,7 @@ import { sql } from "drizzle-orm";
 import { db, withDatabase, Database, closeDatabase } from "../../db/client.js";
 import { createApp } from "../../app.js";
 import { supabaseAdmin } from "../../lib/supabase.js";
+import { PaystackClient } from "../../lib/paystack.js";
 import { config } from "../../lib/config.js";
 import { query } from "../admin/admin.store.js";
 import {
@@ -623,5 +624,174 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
         );
       },
     );
+    await t.test('Category browsing includes root listings, filters children, and pages approved products', async () => {
+      const coat = id(), dress = id(), jacket = id(), concealed = id();
+      for (const [productId, title, category, status] of [
+        [coat, 'Catalogue coat', 'fashion', 'published'],
+        [dress, 'Catalogue dress', 'dresses', 'published'],
+        [jacket, 'Catalogue jacket', 'shirts-polos', 'published'],
+        [concealed, 'Catalogue draft', 'dresses', 'draft'],
+      ]) {
+        await db.execute(sql`insert into products(id,merchant_id,title,slug,category_id,base_price_minor,status)
+          select ${productId},${merchant},${title},${productId},id,1000,${status}::product_status_type
+          from categories where slug=${category}`);
+      }
+      const rootOnly = await request('/v1/catalog/categories?root=true', null);
+      assert.ok(rootOnly.body.data.some((c: any) => c.slug === 'fashion'));
+      assert.ok(rootOnly.body.data.every((c: any) => !c.parentId));
+      const taxonomy = await request('/v1/catalog/categories/fashion/taxonomy', null);
+      assert.ok(taxonomy.body.data.subcategories.some((c: any) => c.slug === 'dresses'));
+      const path = '/v1/catalog/products?categorySlug=fashion&search=Catalogue';
+      const all = await request(path, null);
+      assert.deepEqual(all.body.data.map((p: any) => p.id).sort(), [coat, dress, jacket].sort());
+      assert.equal(all.body.data.find((p: any) => p.id === coat).subCategorySlug, null);
+      const filtered = await request(path + '&subCategorySlug=dresses&pageSize=1', null);
+      assert.deepEqual(filtered.body.data.items.map((p: any) => [p.id, p.categorySlug, p.subCategorySlug]), [[dress, 'fashion', 'dresses']]);
+      assert.equal(filtered.body.data.nextCursor, null);
+      const mismatch = await request('/v1/catalog/products?categorySlug=electronics&subCategorySlug=dresses&pageSize=1', null);
+      assert.deepEqual(mismatch.body.data, { items: [], nextCursor: null });
+      const first = (await request(path + '&pageSize=2', null)).body.data;
+      const last = (await request(path + '&pageSize=2&after=' + first.nextCursor, null)).body.data;
+      assert.equal(first.items.length, 2);
+      assert.equal(last.nextCursor, null);
+      assert.deepEqual([...first.items, ...last.items].map(p => p.id), all.body.data.map((p: any) => p.id));
+      assert.equal((await request(path + '&after=bad&pageSize=1', null)).status, 400);
+      assert.equal((await request(path + '&pageSize=100000', null)).status, 400);
+    });
+    await t.test('Checkout uses a single buyer-bound, unexpired courier quote', async (t) => {
+      const input = {
+        merchantId: merchant, items: [{ variantId: variant, quantity: 2 }],
+        deliveryAddress: { contactName: 'Test Buyer', contactPhone: '+2348012345678',
+          streetAddress: '12 Example Road', lga: 'Ikeja', state: 'Lagos' },
+      };
+      const key = config.fulfilment.shipbubbleApiKey;
+      t.after(() => { config.fulfilment.shipbubbleApiKey = key; config.paymentMode = 'mock'; });
+      config.fulfilment.shipbubbleApiKey = 'isolated-provider-key';
+      const realFetch = globalThis.fetch;
+      const courier = { courier_id: 'fixture', courier_name: 'Fixture Courier', service_code: 'standard',
+        currency: 'NGN', rate_card_currency: 'NGN', rate_card_amount: 3100.75, total: 2300, service_type: 'pickup' };
+      let rates = [courier];
+      t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+        if (String(url).startsWith(base + '/')) return realFetch(url, options);
+        const body = JSON.parse(String(options.body));
+        if (url === 'https://api.shipbubble.com/v1/shipping/address/validate') {
+          assert.match(body.address, /Ikeja, Lagos, Nigeria/);
+          return Response.json({status: 'success', data: { country_code: 'NG', address_code: 456 }});
+        }
+        assert.equal(url, 'https://api.shipbubble.com/v1/shipping/fetch_rates');
+        assert.equal(body.sender_address_code, 123);
+        assert.equal(body.reciever_address_code, 456);
+        assert.deepEqual(body.package_dimension, {length: 20, width: 10, height: 8});
+        assert.equal(body.package_items[0].quantity, 2);
+        return Response.json({status: 'success', data: { request_token: 'internal-only', couriers: rates }});
+      });
+      const quote = () => request('/v1/orders/delivery-quote', buyer, 'POST', input);
+      assert.equal((await quote()).body.error.code, 'DELIVERY_UNAVAILABLE');
+      await db.execute(sql`insert into delivery_pickups values (${merchant},123)`);
+      await db.execute(sql`insert into delivery_package_categories select id,789 from categories where slug='fashion'`);
+      await db.execute(sql`update products set category_id=(select id from categories where slug='dresses'),
+        dimensions_cm='20 × 10 × 4', weight_kg=0.4 where id=${product}`);
+      rates = [{...courier, service_type: 'dropoff'}];
+      assert.equal((await quote()).body.error.code, 'DELIVERY_UNAVAILABLE');
+      rates = [courier];
+      const response = await quote();
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      const saved = response.body.data;
+      assert.equal(saved.feeMinor, 310075);
+      assert.equal(saved.subtotalMinor, 20000);
+      assert.equal(JSON.stringify(saved).includes('internal-only'), false);
+
+      config.paymentMode = 'paystack';
+      const initialize = t.mock.method(PaystackClient, 'initializeTransaction', async (payment: Parameters<typeof PaystackClient.initializeTransaction>[0]) => {
+        assert.equal(payment.amountMinor, 330075);
+        return { authorizationUrl: 'https://example.invalid/pay', accessCode: 'fixture', reference: payment.reference };
+      });
+      const checkout = { ...input, deliveryQuoteId: saved.id, feeMinor: 1 };
+      const submit = (body: unknown, actor = buyer, key: string = id()) => request('/v1/orders/checkout', actor, 'POST', body, key);
+      assert.equal((await submit(checkout, outsider)).body.error.code, 'DELIVERY_QUOTE_STALE');
+      assert.equal((await submit({...checkout, deliveryAddress: {...input.deliveryAddress, lga: 'Yaba'}})).body.error.code, 'DELIVERY_QUOTE_STALE');
+      await db.execute(sql`update delivery_quotes set expires_at=now() where id=${saved.id}`);
+      assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
+      assert.equal(initialize.mock.callCount(), 0);
+      const fresh = await quote();
+      checkout.deliveryQuoteId = fresh.body.data.id;
+      // A courier can reuse an address code when verifying a changed origin.
+      await db.execute(sql`update delivery_pickups set version=1 where merchant_id=${merchant}`);
+      assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
+      assert.equal(initialize.mock.callCount(), 0);
+      await db.execute(sql`update delivery_pickups set version=0 where merchant_id=${merchant}`);
+      const retryKey = id();
+      const placed = await submit(checkout, buyer, retryKey);
+      assert.equal(placed.status, 201, JSON.stringify(placed.body));
+      assert.equal(placed.body.data.amountMinor, 330075);
+      assert.deepEqual((await submit(checkout, buyer, retryKey)).body, placed.body);
+      assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
+      assert.equal(initialize.mock.callCount(), 1);
+    });
+    await t.test('Pickup changes are private, repeatable and invalidate stale courier links', async () => {
+      const route = `/v1/vendor/merchant/${merchant}/pickup`;
+      assert.equal((await request(route, outsider)).status, 403);
+      const original = (await request(route, merchantUser)).body.data;
+      assert.equal(original.saved, false);
+      assert.equal(original.linked, true);
+      assert.equal(original.details.state, 'Lagos State');
+      const details = { address: '14 Market Road', state: 'Abuja FCT', lga: 'Bwari', landmark: 'Gate B',
+        dispatchContactName: 'Ada Musa', dispatchContactPhone: '0803 456 7890' };
+      const save = (version: number, values = details, actor = merchantUser) =>
+        request(route, actor, 'PUT', { version, details: values });
+      assert.equal((await save(0, { ...details, dispatchContactPhone: '123' })).status, 400);
+      assert.equal((await save(0, details, outsider)).status, 403);
+      await db.execute(sql`insert into merchant_members(merchant_id,user_id,role) values(${merchant},${buyer},'staff')`);
+      assert.equal((await request(route, buyer)).status, 200);
+      assert.equal((await save(0, details, buyer)).status, 403);
+      const first = await save(0);
+      assert.equal(first.status, 200, JSON.stringify(first.body));
+      assert.deepEqual(first.body.data, { saved: true, linked: false, version: 1,
+        details: { ...details, dispatchContactPhone: '+2348034567890' } });
+      const overview = (await request(`/v1/vendor/merchant/${merchant}/overview`, merchantUser)).body.data;
+      assert.equal(overview.merchant.address, 'Test address');
+      assert.equal(JSON.stringify(overview).includes(details.landmark), false);
+      await db.execute(sql`update delivery_pickups set address_code=321 where merchant_id=${merchant} and version=1`);
+      assert.equal((await save(0)).body.data.linked, true);
+      const changed = { ...details, dispatchContactPhone: '08031234567' };
+      assert.equal((await save(0, changed)).status, 409);
+      assert.equal((await request(route, merchantUser)).body.data.linked, true);
+      assert.equal((await save(1, changed)).body.data.linked, false);
+      assert.equal((await request(route, merchantUser)).body.data.version, 2);
+      const rows = await db.execute(sql`select metadata from audit_events where action='merchant.pickup_updated' and resource_id=${merchant}`);
+      assert.equal(rows.length, 2);
+      assert.equal(JSON.stringify(rows).includes('Gate B'), false);
+      const newMerchant = id();
+      await db.execute(sql`insert into merchants(id,slug,business_name,contact_email,contact_phone,state,lga,address)
+        values(${newMerchant},'new-pickup','New store','new@example.invalid','08000000000','Ogun','Ifo','25 Oja Road')`);
+      await db.execute(sql`insert into merchant_members(merchant_id,user_id,role) values(${newMerchant},${merchantUser},'manager')`);
+      const firstRoute = `/v1/vendor/merchant/${newMerchant}/pickup`;
+      const empty = (await request(firstRoute, merchantUser)).body.data;
+      assert.equal(empty.saved, false);
+      assert.equal(empty.linked, false);
+      const registered = await request(firstRoute, merchantUser, 'PUT', { version: 0, details });
+      assert.equal(registered.status, 200, JSON.stringify(registered.body));
+      assert.equal(registered.body.data.version, 1);
+      assert.equal(registered.body.data.linked, false);
+    });
+    await t.test('Merchant parcel corrections use checkout measurement rules and preserve other listing data', async () => {
+      const listRoute = `/v1/catalog-management/merchant/${merchant}/products`;
+      const route = `/v1/catalog-management/products/${product}`;
+      const listing = async () => (await request(listRoute, merchantUser)).body.data.find((p: any) => p.id === product);
+      await db.execute(sql`update products set weight_kg=-1, dimensions_cm='12 x 0 x 4' where id=${product}`);
+      const before = await listing();
+      assert.deepEqual(before.packedMeasurements, { weightKg: null, dimensionsCm: null });
+      const patch = { weightKg: 0.55, dimensionsCm: '12.5 × 8 × 4 CM', expectedVersion: before.adminVersion };
+      const commandKey = id();
+      const saved = await request(route, merchantUser, 'PATCH', patch, commandKey);
+      assert.equal(saved.status, 200, JSON.stringify(saved.body));
+      assert.equal(saved.body.data.status, 'draft');
+      assert.deepEqual((await request(route, merchantUser, 'PATCH', patch, commandKey)).body, saved.body);
+      assert.equal((await request(route, merchantUser, 'PATCH', { ...patch, weightKg: 1.2 })).body.error.code, 'PRODUCT_CHANGED');
+      const after = await listing();
+      assert.deepEqual(after.variants, before.variants);
+      assert.equal(after.basePriceMinor, before.basePriceMinor);
+      assert.deepEqual(after.packedMeasurements, { weightKg: 0.55, dimensionsCm: [12.5, 8, 4] });
+    });
   });
 });

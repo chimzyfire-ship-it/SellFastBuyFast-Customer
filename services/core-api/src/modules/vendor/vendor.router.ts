@@ -6,6 +6,7 @@ import { asc, desc, eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import {
   auditEvents,
+  deliveryPickups,
   merchantMembers,
   merchantProfileDrafts,
   merchantVerifications,
@@ -318,6 +319,77 @@ vendorRouter.post('/onboarding', idempotency('vendor-onboarding'), async (req: R
     });
   } catch (err) {
     sendError(res, err);
+  }
+});
+
+const PickupDetailsSchema = z.object({
+  address: ProfileFields.address,
+  lga: ProfileFields.lga,
+  state: NigerianStateSchema,
+  landmark: z.string().trim().max(240).default(''),
+  dispatchContactName: z.string().trim().min(2).max(120),
+  dispatchContactPhone: NigerianPhoneSchema,
+}).strict();
+
+function pickupResponse(record: typeof deliveryPickups.$inferSelect | undefined, merchant: typeof merchants.$inferSelect) {
+  const stateName = merchant.state?.trim().toLowerCase() ?? '';
+  const suggestedState = NIGERIAN_STATES.find(name => name.toLowerCase() === stateName ||
+    name.toLowerCase().replace(/ state$/, '') === stateName) ??
+    (['fct', 'abuja', 'federal capital territory'].includes(stateName) ? 'Abuja FCT' : '');
+  return {
+    version: record?.version ?? 0,
+    saved: Boolean(record?.details),
+    linked: Boolean(record?.addressCode),
+    details: record?.details ?? {
+      address: merchant.address ?? '', lga: merchant.lga ?? '', state: suggestedState, landmark: '',
+      dispatchContactName: merchant.dispatchContactName ?? '', dispatchContactPhone: merchant.dispatchContactPhone ?? '',
+    },
+  };
+}
+
+vendorRouter.get('/merchant/:merchantId/pickup', async (req: Request, res: Response) => {
+  try {
+    const merchant = await merchantForRequest(req, req.params.merchantId);
+    const [pickup] = await db.select().from(deliveryPickups).where(eq(deliveryPickups.merchantId, merchant.id));
+    res.json({ success: true, data: pickupResponse(pickup, merchant) });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+const SavePickupSchema = z.object({ version: z.number().int().nonnegative(), details: PickupDetailsSchema }).strict();
+
+vendorRouter.put('/merchant/:merchantId/pickup', async (req: Request, res: Response) => {
+  try {
+    const merchantId = req.params.merchantId;
+    assertMerchantProfileEditor(req, merchantId);
+    const parsed = SavePickupSchema.safeParse(req.body);
+    if (!parsed.success) validationError(parsed);
+    const { details, version } = parsed.data;
+    const pickup = await db.transaction(async tx => {
+      // Serialize first-time setup as well as edits to an existing origin.
+      const [merchant] = await tx.select().from(merchants).where(eq(merchants.id, merchantId)).for('update');
+      if (!merchant) throw errors.notFound('Merchant not found.');
+      const [current] = await tx.select().from(deliveryPickups)
+        .where(eq(deliveryPickups.merchantId, merchantId)).for('update');
+      const fields = Object.keys(details) as (keyof typeof details)[];
+      const changed = fields.filter(key => current?.details?.[key] !== details[key]);
+      if (!changed.length) return pickupResponse(current, merchant);
+      if ((current?.version ?? 0) !== version) {
+        throw errors.conflict('PICKUP_CHANGED', 'Another team member updated pickup details. Close the form and refresh before editing again.');
+      }
+      const content = { details, version: version + 1, addressCode: null };
+      const [saved] = await tx.insert(deliveryPickups).values({ merchantId, ...content })
+        .onConflictDoUpdate({ target: deliveryPickups.merchantId, set: content }).returning();
+      await tx.insert(auditEvents).values({
+        actorId: req.user!.id, action: 'merchant.pickup_updated', resourceType: 'merchant', resourceId: merchantId,
+        metadata: { fields: changed, version: saved.version }, ipAddress: req.ip,
+      });
+      return pickupResponse(saved, merchant);
+    });
+    res.json({ success: true, data: pickup });
+  } catch (error) {
+    sendError(res, error);
   }
 });
 

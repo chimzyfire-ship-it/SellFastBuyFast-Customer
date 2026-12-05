@@ -302,6 +302,9 @@ export async function reconcileProcessingPayouts(limit = 20): Promise<number> {
 /** Non-payment maintenance, shared by the persistent process and scheduled HTTP. */
 export async function runNonPaymentMaintenance() {
   return leasedJob("nonpayment-maintenance", async () => {
+    await db.execute(sql`delete from delivery_quotes where id in
+      (select id from delivery_quotes where order_id is null and expires_at < now()
+       order by expires_at limit 100 for update skip locked)`);
     const campaigns = await advanceCampaigns();
     const released = await releaseExpiredReservations(20);
     const invitation = await processAdminOutbox({ invitationsOnly: true });

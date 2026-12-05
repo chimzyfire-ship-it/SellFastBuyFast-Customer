@@ -17,28 +17,34 @@ import { useNavigation } from '../../navigation/NavigationContext';
 import StateLgaPicker from '../../components/StateLgaPicker';
 
 export default function AddressBookScreen() {
-  const { addresses, setDefaultAddress, addAddress } = useApp();
-  const { goBack } = useNavigation();
+  const { addresses, setDefaultAddress, addAddress, setSelectedAddressId } = useApp();
+  const { goBack, currentRoute } = useNavigation();
+  const fromCheckout = Boolean(currentRoute.params?.fromCheckout);
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(fromCheckout);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   const [title, setTitle] = useState('');
   const [recipient, setRecipient] = useState('');
   const [phone, setPhone] = useState('');
   const [street, setStreet] = useState('');
-  const [locationText, setLocationText] = useState('Lekki Phase 1 / Victoria Island, Lagos State');
+  const [stateName, setStateName] = useState('');
+  const [city, setCity] = useState('');
+  const [formError, setFormError] = useState('');
 
   const handleSave = () => {
-    if (!street || !recipient) return;
-    const parts = locationText.split(', ');
-    addAddress({
+    if (street.trim().length < 5 || recipient.trim().length < 2 || phone.trim().length < 8 || !stateName || city.trim().length < 2) {
+      setFormError('Enter the recipient name, phone, street, city or LGA, and state.');
+      return;
+    }
+    setFormError('');
+    const id = addAddress({
       title: title || 'Home',
       recipient,
-      phone: phone || '+234 803 123 4567',
+      phone: phone.trim(),
       street,
-      city: parts[0] || 'Lagos',
-      state: parts[1] || 'Lagos State',
+      city: city.trim(),
+      state: stateName,
       isDefault: false,
     });
     setIsAddModalOpen(false);
@@ -46,6 +52,12 @@ export default function AddressBookScreen() {
     setRecipient('');
     setPhone('');
     setStreet('');
+    setCity('');
+    setStateName('');
+    if (fromCheckout) {
+      setSelectedAddressId(id);
+      goBack();
+    }
   };
 
   return (
@@ -195,14 +207,14 @@ export default function AddressBookScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>State & City Location (36 States + FCT)</Text>
+              <Text style={styles.label}>State or FCT</Text>
               <TouchableOpacity
                 style={styles.pickerTrigger}
                 onPress={() => setIsPickerOpen(true)}
                 activeOpacity={0.8}
               >
                 <Ionicons name="location" size={18} color="#0F382C" />
-                <Text style={styles.pickerTriggerText}>{locationText}</Text>
+                <Text style={styles.pickerTriggerText}>{stateName || 'Select state'}</Text>
                 <Ionicons name="chevron-down" size={16} color="#7E827A" />
               </TouchableOpacity>
             </View>
@@ -218,6 +230,11 @@ export default function AddressBookScreen() {
               />
             </View>
 
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>City or LGA</Text>
+              <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="e.g. Ikeja" />
+            </View>
+            {!!formError && <Text accessibilityRole="alert" style={styles.label}>{formError}</Text>}
             <TouchableOpacity
               style={styles.saveSubmitBtn}
               activeOpacity={0.88}
@@ -233,7 +250,7 @@ export default function AddressBookScreen() {
       <StateLgaPicker
         visible={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
-        onSelectLocation={(loc) => setLocationText(loc)}
+        onSelectLocation={(loc) => setStateName(loc.split(', ').pop())}
       />
     </SafeAreaView>
   );

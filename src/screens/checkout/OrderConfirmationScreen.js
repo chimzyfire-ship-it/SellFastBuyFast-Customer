@@ -122,7 +122,7 @@ export default function OrderConfirmationScreen() {
               </View>
               <View style={styles.cardRowText}>
                 <Text style={styles.cardRowLabel}>Estimated Door Delivery</Text>
-                <Text style={styles.cardRowValue}>{order?.estimatedDelivery || 'Within 2 to 3 Business Days'}</Text>
+                <Text style={styles.cardRowValue}>{order?.estimatedDelivery || 'Awaiting courier update'}</Text>
               </View>
             </View>
 

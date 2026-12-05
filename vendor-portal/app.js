@@ -81,6 +81,9 @@ const state = {
   merchants: [],
   merchant: null,
   overview: null,
+  pickup: null,
+  deliveryCatalogueLoaded: false,
+  parcelPage: 0,
   products: [],
   orders: [],
   returns: [],
@@ -135,6 +138,7 @@ const VIEW_TITLES = {
   catalogue: 'Catalogue & Stock',
   'add-product': 'Product Studio',
   fulfilment: 'Fulfilment Queue',
+  'delivery-setup': 'Delivery setup',
   returns: 'Returns & Disputes',
   payouts: 'Payments (deferred)',
   profile: 'Store Profile',
@@ -408,6 +412,9 @@ function resetWorkspaceState({ clearAuthDraft = false } = {}) {
   state.merchants = [];
   state.merchant = null;
   state.overview = null;
+  state.pickup = null;
+  state.deliveryCatalogueLoaded = false;
+  state.parcelPage = 0;
   state.products = [];
   state.orders = [];
   state.returns = [];
@@ -534,7 +541,7 @@ async function api(path, options = {}) {
 
   const headers = { Authorization: `Bearer ${session.access_token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (idempotencyScope) headers['Idempotency-Key'] = idempotencyKey(idempotencyScope);
+  if (options.requestKey || idempotencyScope) headers['Idempotency-Key'] = options.requestKey || idempotencyKey(idempotencyScope);
 
   let response;
   try {
@@ -677,6 +684,15 @@ function render() {
     ${renderModal()}
     ${renderToastStack()}`;
   root.setAttribute('aria-busy', String(state.loading));
+  const deliveryDialog = root.querySelector?.('dialog.delivery-dialog');
+  if (deliveryDialog) {
+    deliveryDialog.showModal();
+    deliveryDialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      if (state.busy) return;
+      closeDeliveryForm();
+    });
+  }
 
   hydrateIcons();
 }
@@ -1253,6 +1269,7 @@ function renderShellHtml() {
             <div class="nav-section-label">Operations</div>
             ${navItem('dashboard', 'layout-dashboard', 'Command Center')}
             ${navItem('fulfilment', 'truck', 'Fulfilment Queue', pendingFulfil)}
+            ${navItem('delivery-setup', 'map-pin', 'Delivery setup')}
             ${navItem('returns', 'rotate-ccw', 'Returns & Disputes', pendingReturns)}
 
             <div class="nav-section-label">Commerce</div>
@@ -1338,10 +1355,90 @@ function renderToastStack() {
     </div>`;
 }
 
+function renderDeliverySetup() {
+  const pickup = state.pickup;
+  const details = pickup?.details;
+  const retry = '<button type="button" class="btn btn-secondary btn-sm" data-action="refresh-current">Try again</button>';
+  const listings = state.products.filter(p => p.status !== 'archived');
+  const issues = listings.filter(p => !p.packedMeasurements?.weightKg || !p.packedMeasurements?.dimensionsCm);
+  const pageSize = 15;
+  const page = Math.min(state.parcelPage, Math.max(0, Math.ceil(issues.length / pageSize) - 1));
+  const rows = issues.slice(page * pageSize, (page + 1) * pageSize).map(p => {
+    const missing = [];
+    if (!p.packedMeasurements?.weightKg) missing.push('weight');
+    if (!p.packedMeasurements?.dimensionsCm) missing.push('dimensions');
+    return `<li class="delivery-listing"><div><strong>${escapeHtml(p.title)}</strong>
+      <p class="table-sub-text">Needs packed ${missing.join(' and ')}</p></div>
+      ${p.status === 'pending_approval' ? '<span class="table-sub-text">Editable after review</span>' :
+        `<button class="btn btn-secondary btn-sm" type="button" data-action="edit-parcel" data-product-id="${escapeAttribute(p.id)}">Add measurements</button>`}</li>`;
+  }).join('');
+  let pickupStatus = 'Confirm where a rider can collect your parcels.';
+  if (pickup?.saved) pickupStatus = pickup.linked ? 'Courier pickup verified.' : 'Saved. Awaiting courier verification.';
+  else if (pickup?.linked) pickupStatus = 'An existing courier pickup is linked. Confirm your current collection details below.';
+  return `<div class="page-header"><div><h1 class="page-title">Delivery setup</h1>
+    <p class="page-subtitle">Manage your collection point and packed parcel measurements.</p></div></div>
+    <section class="card delivery-card"><div class="card-header"><h2 class="card-title">Pickup and dispatch contact</h2></div>
+    <div class="card-body">${pickup ? `<p>${pickupStatus}</p>
+      ${pickup.saved ? `<address class="delivery-address">${escapeHtml(details.address)}<br>${escapeHtml(details.lga)}, ${escapeHtml(details.state)}
+        ${details.landmark ? `<br>${escapeHtml(details.landmark)}` : ''}<br>${escapeHtml(details.dispatchContactName)} · ${escapeHtml(details.dispatchContactPhone)}</address>` : ''}
+      ${state.overview?.viewer?.canEditProfile ? `<button class="btn btn-primary" type="button" data-action="edit-pickup">${pickup.saved ? 'Edit pickup' : 'Set up pickup'}</button>` :
+        '<p class="field-help">An owner or manager can update the pickup details.</p>'}` :
+      `<p role="status">Pickup details could not be loaded.</p>${retry}`}</div></section>
+    <section class="card delivery-card"><div class="card-header"><h2 class="card-title">Parcel measurements</h2></div>
+      <div class="card-body">${!state.deliveryCatalogueLoaded ? `<p role="status">Listing measurements could not be loaded.</p>${retry}` :
+        !listings.length ? '<p>Your listings will appear here once you add products.</p>' :
+        !issues.length ? '<p>Every active catalogue entry has a packed weight and dimensions.</p>' :
+        `<p>${issues.length} of ${listings.length} listings need measurements. Weigh and measure one unit in its shipping packaging.</p>
+        <ul class="delivery-list">${rows}</ul>
+        ${issues.length > pageSize ? `<nav aria-label="Listing pages" class="delivery-pages">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="parcel-page" data-page="${page - 1}" ${page === 0 ? 'disabled' : ''}>Previous</button>
+          <span>Page ${page + 1} of ${Math.ceil(issues.length / pageSize)}</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="parcel-page" data-page="${page + 1}" ${(page + 1) * pageSize >= issues.length ? 'disabled' : ''}>Next</button>
+        </nav>` : ''}`}</div></section>`;
+}
+
+function closeDeliveryForm() {
+  const selector = state.modal.type === 'pickup' ? '[data-action="edit-pickup"]' :
+    `[data-action="edit-parcel"][data-product-id="${CSS.escape(state.modal.productId)}"]`;
+  state.modal = null;
+  state.formError = '';
+  render();
+  document.querySelector(selector)?.focus();
+}
+
+function renderDeliveryForm(error) {
+  const modal = state.modal;
+  const pickup = modal.type === 'pickup';
+  const draft = modal.draft;
+  const field = (name, label, attrs) => `<div class="form-group"><label class="form-label" for="delivery-${name}">${label}</label>
+    <input class="input" id="delivery-${name}" name="${name}" value="${escapeAttribute(draft[name])}" ${attrs}></div>`;
+  return `<dialog class="delivery-dialog" aria-labelledby="delivery-title"><form class="modal-dialog" id="delivery-form">
+    <div class="modal-header"><h2 class="modal-title" id="delivery-title">${pickup ? 'Pickup details' : 'Packed measurements'}</h2>
+    <button class="modal-close-btn" type="button" aria-label="Close" data-action="close-modal" ${state.busy ? 'disabled' : ''}>${icon('x')}</button></div>
+    <div class="modal-body delivery-fields">${error}
+      ${pickup ? `<p class="field-help">${state.pickup?.linked ? 'Changing these details pauses new courier quotes until the pickup is verified again.' :
+        !state.pickup?.saved ? 'Start with your store details and confirm the address a rider should use.' : 'Enter the location where a rider can collect your parcels.'}</p>
+        ${field('address','Street address','required minlength="5" maxlength="240" autocomplete="street-address"')}
+        ${field('lga','Local government area (LGA)','required minlength="2" maxlength="100"')}
+        <div class="form-group"><label class="form-label" for="delivery-state">State or FCT</label><select class="select" id="delivery-state" name="state" required>
+        <option value="">Select state or FCT</option>${NIGERIAN_STATES.map(s => `<option ${s === draft.state ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select></div>
+        ${field('landmark','Nearby landmark or pickup instructions (optional)','maxlength="240"')}
+        ${field('dispatchContactName','Dispatch contact name','required minlength="2" maxlength="120" autocomplete="name"')}
+        ${field('dispatchContactPhone','Dispatch phone','required type="tel" maxlength="30" autocomplete="tel" placeholder="0803 456 7890"')}` :
+        `<p><strong>${escapeHtml(modal.title)}</strong></p>
+        <p class="field-help">Use the weight and outer dimensions of one packed unit.</p>
+        ${field('weightKg','Packed weight (kg)','required type="number" inputmode="decimal" min="0.01" max="9999.99" step="0.01"')}
+        ${['length','width','height'].map(name => field(name, name[0].toUpperCase() + name.slice(1) + ' (cm)', 'required inputmode="decimal" maxlength="18" pattern="[0-9]+([.][0-9]+)?"')).join('')}
+        ${['published','rejected'].includes(modal.status) ? '<p class="field-help">Saving returns this listing to draft. Submit it for review from Catalogue &amp; Stock.</p>' : ''}`}
+    </div><div class="modal-footer"><button class="btn btn-secondary" type="button" data-action="close-modal" ${state.busy ? 'disabled' : ''}>Cancel</button>
+    <button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Saving…' : pickup ? 'Save pickup' : 'Save measurements'}</button></div></form></dialog>`;
+}
+
 function renderCurrentView() {
   switch (state.activeView) {
     case 'catalogue': return renderCatalogueView();
     case 'add-product': return renderAddProductView();
+    case 'delivery-setup': return renderDeliverySetup();
     case 'fulfilment': return renderFulfilmentView();
     case 'returns': return renderReturnsView();
     case 'payouts': return renderPayoutsView();
@@ -2928,7 +3025,7 @@ function renderProfileView() {
     <div class="page-header">
       <div>
         <h1 class="page-title">Store Profile & Settings</h1>
-        <p class="page-subtitle">Manage customer-facing storefront identity, 3PL courier pickup address, and compliance credentials.</p>
+        <p class="page-subtitle">Manage customer-facing storefront identity, registered store address, and compliance credentials.</p>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
         <span class="compliance-badge ${isRegistered ? 'verified' : 'pending'}">
@@ -3118,7 +3215,7 @@ function renderProfileView() {
                 <div class="callout-info-box">
                   <div class="callout-info-icon">${icon('truck')}</div>
                   <div class="callout-info-text">
-                    <strong>Courier Pickup Point:</strong> GIG Logistics, Fez Delivery, and Red Star dispatch riders route to this exact facility address upon order acceptance. Keep contact details accurate.
+                    Enter your store address for registration. Confirm where riders should collect parcels in <button type="button" class="btn btn-secondary btn-sm" data-action="navigate" data-view="delivery-setup">Delivery setup</button>.
                   </div>
                 </div>
 
@@ -3457,6 +3554,8 @@ function renderProfileView() {
 function renderModal() {
   if (!state.modal) return '';
   const error = state.formError ? `<div class="error-summary" role="alert">${icon('alert-circle')} <span>${escapeHtml(state.formError)}</span></div>` : '';
+
+  if (['pickup', 'parcel'].includes(state.modal.type)) return renderDeliveryForm(error);
 
   if (state.modal.type === 'stock') {
     const title = state.modal.productTitle || 'Product Variant';
@@ -4200,10 +4299,13 @@ async function loadMerchantData() {
       api(`/v1/vendor/merchant/${merchantId}/returns`, { signal: controller.signal }),
       api('/v1/catalog/categories', { signal: controller.signal }),
       api('/v1/notifications', { signal: controller.signal }),
+      api(`/v1/vendor/merchant/${merchantId}/pickup`, { signal: controller.signal }),
     ]);
     if (requestVersion !== state.dataRequestVersion) return;
 
-    const [overview, products, orders, returns, categories, notificationsRes] = results;
+    const [overview, products, orders, returns, categories, notificationsRes, pickup] = results;
+    state.pickup = pickup?.status === 'fulfilled' ? pickup.value : null;
+    state.deliveryCatalogueLoaded = products.status === 'fulfilled';
     if (overview.status === 'fulfilled') {
       state.overview = overview.value;
       state.merchant = overview.value.merchant;
@@ -4359,6 +4461,10 @@ async function performServerAction(key, operation, successMessage) {
 document.addEventListener('input', (event) => {
   const target = event.target;
   if (!target) return;
+  if (target.form?.id === 'delivery-form' && state.modal?.draft) {
+    state.modal.draft[target.name] = target.value;
+    return;
+  }
   if (target.id === 'email' || target.name === 'email') {
     state.pendingEmail = target.value;
   } else if (target.id === 'password' || target.name === 'password') {
@@ -4684,7 +4790,34 @@ document.addEventListener('click', async (event) => {
   }
 
 
+  if (action === 'parcel-page') {
+    state.parcelPage = Math.max(0, Number(button.dataset.page) || 0);
+    render();
+    return;
+  }
+
+  if (action === 'edit-pickup' || action === 'edit-parcel') {
+    if (action === 'edit-pickup') {
+      if (!state.pickup || !state.overview?.viewer?.canEditProfile) return;
+      state.modal = { type: 'pickup', version: state.pickup.version, draft: { ...state.pickup.details } };
+    } else {
+      const product = state.products.find(p => p.id === button.dataset.productId);
+      if (!product || !['published', 'draft', 'rejected'].includes(product.status)) return;
+      const [length, width, height] = product.packedMeasurements?.dimensionsCm || [];
+      state.modal = { type: 'parcel', productId: product.id, version: product.adminVersion, title: product.title,
+        status: product.status, draft: { weightKg: product.packedMeasurements?.weightKg, length, width, height } };
+    }
+    state.formError = '';
+    render();
+    document.querySelector('#delivery-form input')?.focus();
+    return;
+  }
+
   if (action === 'close-modal') {
+    if (['pickup', 'parcel'].includes(state.modal?.type)) {
+      if (!state.busy) closeDeliveryForm();
+      return;
+    }
     state.modal = null;
     state.formError = '';
     render();
@@ -6026,6 +6159,35 @@ document.addEventListener('submit', async (event) => {
     return;
   }
 
+  if (form.id === 'delivery-form') {
+    if (state.busy || !state.modal?.draft) return;
+    const modal = state.modal;
+    const values = Object.fromEntries(new FormData(form));
+    modal.draft = values;
+    if (modal.type === 'pickup') {
+      await performServerAction('save-pickup', () => api(`/v1/vendor/merchant/${state.merchant.id}/pickup`, {
+        method: 'PUT', body: { version: modal.version, details: values },
+      }), 'Pickup details saved.');
+    } else if (modal.type === 'parcel') {
+      const sides = [values.length, values.width, values.height];
+      if (sides.some(side => !Number.isFinite(Number(side)) || Number(side) <= 0)) {
+        state.formError = 'Each packed dimension must be greater than zero.';
+        render();
+        return;
+      }
+      const body = { weightKg: Number(values.weightKg), dimensionsCm: sides.join(' x '), expectedVersion: modal.version };
+      const fingerprint = JSON.stringify(body);
+      if (modal.fingerprint !== fingerprint) {
+        modal.fingerprint = fingerprint;
+        modal.requestKey = idempotencyKey('catalog-parcel');
+      }
+      await performServerAction('save-parcel', () => api(`/v1/catalog-management/products/${modal.productId}`, {
+        method: 'PATCH', requestKey: modal.requestKey, body,
+      }), 'Packed measurements saved.');
+    }
+    return;
+  }
+
   // Dispatch / Ship Form
   if (form.id === 'ship-form') {
     const orderId = form.elements.orderId.value;
@@ -6406,7 +6568,7 @@ document.addEventListener('submit', async (event) => {
           }
         }
         state.profileDraft = null;
-        showNotice('Store profile and warehouse pickup details updated successfully.');
+        showNotice('Store profile updated.');
       } catch (err) {
         state.formError = requestErrorMessage(err, 'Failed to update store profile.');
       } finally {

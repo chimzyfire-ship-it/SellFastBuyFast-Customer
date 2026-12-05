@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { getDeliveryQuote } from '../../services/checkoutService';
 import {
   StyleSheet,
   Text,
@@ -6,6 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
+  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,7 +16,20 @@ import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutDeliveryScreen() {
-  const { selectedDeliveryMethod, setSelectedDeliveryMethod } = useApp();
+  const { cart, user, addresses, selectedAddressId } = useApp();
+  const address = addresses.find(item => item.id === selectedAddressId);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let active = true;
+    getDeliveryQuote(cart, address).then(
+      quote => { if (active) setResult({ cart, address, buyer: user?.id, attempt, quote }); },
+      err => { if (active) setResult({ cart, address, buyer: user?.id, attempt, error: err.message || 'Could not get a delivery quote.' }); },
+    );
+    return () => { active = false; };
+  }, [cart, address, user?.id, attempt]);
+  const current = result?.cart === cart && result.address === address && result.buyer === user?.id && result.attempt === attempt ? result : null;
+  const quote = current?.quote;
   const { navigate, goBack } = useNavigation();
 
   return (
@@ -67,85 +82,19 @@ export default function CheckoutDeliveryScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Editorial Section Title */}
-        <View style={styles.titleSection}>
-          <Text style={styles.titleText}>Choose delivery speed</Text>
-          <Text style={styles.titleSub}>Select logistics courier service for your shipment.</Text>
+        <View style={styles.deliveryCard} accessibilityLiveRegion="polite">
+          <Text style={styles.titleText}>Standard doorstep delivery</Text>
+          {!current && <><ActivityIndicator color={COLORS.emeraldPrimary} /><Text style={styles.methodDesc}>Checking delivery to your address…</Text></>}
+          {quote && <>
+            <Text style={styles.methodPrice}>₦ {(quote.feeMinor / 100).toLocaleString()}</Text>
+            <Text style={styles.methodDesc}>{quote.demo ? 'Sample delivery fee for this demo.' : quote.courierName}</Text>
+            {quote.pickupDate && <Text style={styles.methodDesc}>Estimated pickup {quote.pickupDate}</Text>}
+            {quote.deliveryEta && <Text style={styles.methodDesc}>Courier estimate · {quote.deliveryEta}</Text>}
+          </>}
+          {current?.error && <Text accessibilityRole="alert" style={styles.methodDesc}>{current.error}</Text>}
         </View>
-
-        {/* Standard Delivery Option */}
-        <TouchableOpacity
-          style={[
-            styles.deliveryCard,
-            selectedDeliveryMethod === 'standard' && styles.deliveryCardSelected,
-          ]}
-          onPress={() => setSelectedDeliveryMethod('standard')}
-          activeOpacity={0.85}
-        >
-          <View style={styles.cardHeader}>
-            <View style={styles.radioRow}>
-              <View style={[styles.radioCircle, selectedDeliveryMethod === 'standard' && styles.radioCircleActive]}>
-                {selectedDeliveryMethod === 'standard' && <View style={styles.radioDot} />}
-              </View>
-              <View style={styles.methodInfo}>
-                <Text style={styles.methodTitle}>Standard Doorstep Delivery</Text>
-                <Text style={styles.courierName}>GIG Logistics Express</Text>
-              </View>
-            </View>
-
-            <Text style={styles.methodPrice}>₦ 4,500</Text>
-          </View>
-
-          <View style={styles.deliveryMetaRow}>
-            <View style={styles.etaBadge}>
-              <Ionicons name="time-outline" size={13} color="#0F382C" />
-              <Text style={styles.etaText}>Estimated: 2 to 3 Business Days</Text>
-            </View>
-          </View>
-
-          <Text style={styles.methodDesc}>
-            Includes courier status updates when available and delivery evidence collection.
-          </Text>
-        </TouchableOpacity>
-
-        {/* Express Priority Delivery Option */}
-        <TouchableOpacity
-          style={[
-            styles.deliveryCard,
-            selectedDeliveryMethod === 'express' && styles.deliveryCardSelected,
-          ]}
-          onPress={() => setSelectedDeliveryMethod('express')}
-          activeOpacity={0.85}
-        >
-          <View style={styles.cardHeader}>
-            <View style={styles.radioRow}>
-              <View style={[styles.radioCircle, selectedDeliveryMethod === 'express' && styles.radioCircleActive]}>
-                {selectedDeliveryMethod === 'express' && <View style={styles.radioDot} />}
-              </View>
-              <View style={styles.methodInfo}>
-                <View style={styles.titleWithBadge}>
-                  <Text style={styles.methodTitle}>Express VIP Priority</Text>
-                  <View style={styles.expressPill}>
-                    <Text style={styles.expressPillText}>FASTEST</Text>
-                  </View>
-                </View>
-                <Text style={styles.courierName}>DHL Express Nigeria</Text>
-              </View>
-            </View>
-
-            <Text style={styles.methodPrice}>₦ 7,500</Text>
-          </View>
-
-          <View style={styles.deliveryMetaRow}>
-            <View style={[styles.etaBadge, styles.etaBadgeExpress]}>
-              <Ionicons name="flash-outline" size={13} color="#C69B56" />
-              <Text style={[styles.etaText, styles.etaTextExpress]}>Estimated: next business day</Text>
-            </View>
-          </View>
-
-          <Text style={styles.methodDesc}>
-            Priority handling where the merchant and carrier can support it.
-          </Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigate('checkout-address')} style={styles.linkButton}>
+          <Text style={styles.methodTitle}>Change address</Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -154,9 +103,12 @@ export default function CheckoutDeliveryScreen() {
         <TouchableOpacity
           style={styles.continueBtn}
           activeOpacity={0.88}
-          onPress={() => navigate('checkout-review')}
+          disabled={!current}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !current }}
+          onPress={() => quote ? navigate('checkout-review', current) : setAttempt(value => value + 1)}
         >
-          <Text style={styles.continueBtnText}>Review Order & Payment</Text>
+          <Text style={styles.continueBtnText}>{quote ? 'Review order' : current?.error ? 'Retry quote' : 'Checking delivery…'}</Text>
           <View style={styles.btnIconBadge}>
             <Ionicons name="arrow-forward" size={14} color="#0F382C" />
           </View>
@@ -167,6 +119,7 @@ export default function CheckoutDeliveryScreen() {
 }
 
 const styles = StyleSheet.create({
+  linkButton: { minHeight: 44, justifyContent: 'center' },
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -269,21 +222,12 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 110,
   },
-  titleSection: {
-    marginBottom: 16,
-  },
   titleText: {
     fontSize: 22,
     fontFamily: 'PlayfairDisplay-Bold',
     fontWeight: '700',
     color: '#0F382C',
     letterSpacing: -0.3,
-  },
-  titleSub: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
-    marginTop: 3,
   },
   deliveryCard: {
     backgroundColor: '#FFFFFF',
@@ -298,78 +242,11 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
   },
-  deliveryCardSelected: {
-    borderColor: '#0F382C',
-    borderWidth: 1.5,
-    shadowColor: '#0F382C',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  radioRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: '#C5C1B6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioCircleActive: {
-    borderColor: '#0F382C',
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#0F382C',
-  },
-  methodInfo: {
-    flex: 1,
-  },
-  titleWithBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   methodTitle: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
     color: '#1A1D1A',
-  },
-  expressPill: {
-    backgroundColor: '#FAF7F0',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-  },
-  expressPillText: {
-    fontSize: 9,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
-    letterSpacing: 0.6,
-  },
-  courierName: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
-    marginTop: 2,
   },
   methodPrice: {
     fontSize: 16,
@@ -377,38 +254,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F382C',
   },
-  deliveryMetaRow: {
-    marginBottom: 8,
-    paddingLeft: 30,
-  },
-  etaBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#F5F3ED',
-    alignSelf: 'flex-start',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-  },
-  etaBadgeExpress: {
-    backgroundColor: '#FAF7F0',
-  },
-  etaText: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    fontWeight: '600',
-    color: '#0F382C',
-  },
-  etaTextExpress: {
-    color: '#8C682A',
-  },
   methodDesc: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#5C6057',
     lineHeight: 17,
-    paddingLeft: 30,
+    marginTop: 6,
   },
   bottomBar: {
     position: 'absolute',

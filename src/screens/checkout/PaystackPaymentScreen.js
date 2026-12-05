@@ -18,7 +18,7 @@ WebBrowser.maybeCompleteAuthSession();
 const PAYMENTS_DEFERRED = process.env.EXPO_PUBLIC_PAYMENT_MODE !== 'paystack';
 
 export default function PaystackPaymentScreen() {
-  const { user, cart, addresses, selectedAddressId, selectedDeliveryMethod } = useApp();
+  const { user, cart, addresses, selectedAddressId } = useApp();
   const { activeModal, closeModal, navigate } = useNavigation();
   const visible = activeModal?.name === 'checkout-paystack' || activeModal?.name === 'paystack-gateway';
   const [busy, setBusy] = useState(false);
@@ -35,8 +35,9 @@ export default function PaystackPaymentScreen() {
 
   if (!visible) return null;
 
+  const quote = activeModal?.params?.quote;
   const estimatedTotal = activeModal?.params?.totalAmount;
-  const address = addresses.find((item) => item.id === selectedAddressId) || addresses[0];
+  const address = addresses.find((item) => item.id === selectedAddressId);
 
   const continueVerification = (payment) => {
     closeModal();
@@ -48,12 +49,17 @@ export default function PaystackPaymentScreen() {
 
   const startPayment = async () => {
     if (busy) return;
+    if (!pendingPayment && (!quote || (quote.expiresAt && Date.parse(quote.expiresAt) <= Date.now()))) {
+      closeModal();
+      navigate('checkout-delivery');
+      return;
+    }
     if (PAYMENTS_DEFERRED) {
       const paymentRef = `DEMO-${Math.floor(100000 + Math.random() * 900000)}`;
       const orderId = `DEMO-ORD-${Date.now()}`;
       const merchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
       const totalAmount = Number(estimatedTotal || 0);
-      const deliveryFee = selectedDeliveryMethod === 'express' ? 7500 : 4500;
+      const deliveryFee = quote.feeMinor / 100;
       closeModal();
       navigate('checkout-processing', {
         demo: true,
@@ -67,8 +73,8 @@ export default function PaystackPaymentScreen() {
           apiStatus: 'demo',
           date: new Date().toISOString(),
           deliveryFee,
-          deliveryMethod: selectedDeliveryMethod === 'express' ? 'Express Priority Delivery' : 'Standard Door Delivery',
-          estimatedDelivery: selectedDeliveryMethod === 'express' ? 'Next business day' : 'Within 2 to 3 Business Days',
+          deliveryMethod: 'Standard doorstep delivery',
+          estimatedDelivery: quote.deliveryEta || 'Demo delivery',
           shippingAddress: address,
           items: cart,
         },
@@ -79,7 +85,12 @@ export default function PaystackPaymentScreen() {
     setError('');
     try {
       if (!address) throw new Error('Select a delivery address before payment.');
-      const checkout = await createCheckout(cart, address);
+      if (pendingPayment) {
+        const result = await WebBrowser.openAuthSessionAsync(pendingPayment.authorizationUrl, redirectUrl);
+        if (result.type === 'success') continueVerification(pendingPayment);
+        return;
+      }
+      const checkout = await createCheckout(cart, address, quote.id);
       let authorizationUrl = checkout.paymentAuthorizationUrl;
       let reference = checkout.reference;
       if (!authorizationUrl) {
@@ -97,7 +108,12 @@ export default function PaystackPaymentScreen() {
         setError('The Paystack window closed before confirmation. You can safely check the payment status or try again.');
       }
     } catch (err) {
-      setError(err.message || 'Unable to start Paystack checkout.');
+      if (err.code === 'DELIVERY_QUOTE_STALE') {
+        closeModal();
+        navigate('checkout-delivery');
+      } else {
+        setError(err.message || 'Unable to start Paystack checkout.');
+      }
     } finally {
       setBusy(false);
     }

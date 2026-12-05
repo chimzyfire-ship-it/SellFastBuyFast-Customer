@@ -5,8 +5,6 @@ interface Bucket {
   updatedAt: number;
 }
 
-const buckets = new Map<string, Bucket>();
-
 export interface RateLimitOptions {
   windowMs: number;
   max: number;
@@ -14,6 +12,7 @@ export interface RateLimitOptions {
 }
 
 export function rateLimit(options: RateLimitOptions) {
+  const buckets = new Map<string, Bucket>();
   const refillRate = options.max / options.windowMs;
 
   return (req: Request, res: Response, next: NextFunction): void => {

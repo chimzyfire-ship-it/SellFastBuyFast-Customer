@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { demoDelivery } from '../services/checkoutService';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import { PRODUCTS, CATEGORIES } from '../data/mockData';
 import { supabase } from '../lib/supabase';
@@ -46,6 +47,8 @@ export const AppProvider = ({ children }) => {
   // Live Catalogue State
   const [liveCategories, setLiveCategories] = useState(MOCKS_ENABLED ? CATEGORIES : []);
   const [liveProducts, setLiveProducts] = useState(MOCKS_ENABLED ? PRODUCTS : []);
+  const catalogueRequest = useRef(0);
+  const [categoryLoadFailed, setCategoryLoadFailed] = useState(false);
   const [isLoadingCatalogue, setIsLoadingCatalogue] = useState(false);
 
   // Authentication State
@@ -63,7 +66,7 @@ export const AppProvider = ({ children }) => {
   const [wishlist, setWishlist] = useState(['p1', 'p4']);
 
   // Saved Addresses
-  const [addresses, setAddresses] = useState([
+  const [addresses, setAddresses] = useState(demoDelivery ? [
     {
       id: 'addr_1',
       title: 'Home (Primary)',
@@ -84,11 +87,15 @@ export const AppProvider = ({ children }) => {
       state: 'Lagos State',
       isDefault: false,
     },
-  ]);
+  ] : []);
   const [selectedAddressId, setSelectedAddressId] = useState('addr_1');
 
-  // Delivery options
-  const [selectedDeliveryMethod, setSelectedDeliveryMethod] = useState('standard'); // 'standard' | 'express'
+  useEffect(() => {
+    if (!demoDelivery) {
+      setAddresses([]);
+      setSelectedAddressId(null);
+    }
+  }, [user.id]);
 
   // Orders State
   const [orders, setOrders] = useState([]);
@@ -118,19 +125,14 @@ export const AppProvider = ({ children }) => {
 
   // Load Catalogue on Mount
   const loadCatalogueData = useCallback(async () => {
+    const request = ++catalogueRequest.current;
     setIsLoadingCatalogue(true);
-    try {
-      const [cats, prods] = await Promise.all([
-        fetchLiveCategories(),
-        fetchLiveProducts('all'),
-      ]);
-      if (Array.isArray(cats)) setLiveCategories(cats);
-      if (Array.isArray(prods)) setLiveProducts(prods);
-    } catch {
-      // Keep the last confirmed catalogue on a network failure. Empty successful responses clear withdrawn listings.
-    } finally {
-      setIsLoadingCatalogue(false);
-    }
+    const [categories, products] = await Promise.allSettled([fetchLiveCategories(), fetchLiveProducts('all')]);
+    if (request !== catalogueRequest.current) return;
+    setCategoryLoadFailed(categories.status === 'rejected');
+    if (categories.status === 'fulfilled') setLiveCategories(categories.value);
+    if (products.status === 'fulfilled') setLiveProducts(products.value);
+    setIsLoadingCatalogue(false);
   }, []);
 
   useEffect(() => {
@@ -383,6 +385,7 @@ export const AppProvider = ({ children }) => {
       setAddresses([...addresses, created]);
     }
     showToast('Address saved successfully');
+    return created.id;
   };
 
   const setDefaultAddress = (id) => {
@@ -514,6 +517,7 @@ export const AppProvider = ({ children }) => {
         liveCategories,
         liveProducts,
         isLoadingCatalogue,
+        categoryLoadFailed,
         loadCatalogueData,
         intendedRoute,
         setIntendedRoute,
@@ -534,8 +538,6 @@ export const AppProvider = ({ children }) => {
         setSelectedAddressId,
         addAddress,
         setDefaultAddress,
-        selectedDeliveryMethod,
-        setSelectedDeliveryMethod,
         orders,
         refreshOrders,
         cancelOrder,
