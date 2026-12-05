@@ -112,7 +112,6 @@ export const config = {
 
   pricing: {
     platformCommissionBps,
-    defaultDeliveryFeeMinor: num("DEFAULT_DELIVERY_FEE_MINOR", 250000),
     currency: "NGN",
   },
 
@@ -122,6 +121,7 @@ export const config = {
 
   fulfilment: {
     returnWindowDays,
+    shipbubbleApiKey: value("SHIPBUBBLE_API_KEY"),
     logisticsWebhookSecrets: secretMap("LOGISTICS_WEBHOOK_SECRETS"),
   },
 

@@ -25,6 +25,7 @@ export function formatOrder(order) {
     apiStatus: order.status,
     totalAmount: Number(order.totalAmountMinor) / 100,
     deliveryFee: Number(order.deliveryFeeMinor) / 100,
+    estimatedDelivery: order.deliveryQuote?.deliveryEta,
     trackingNumber: order.trackingCode,
     carrierName: order.shipment?.carrier,
     shipmentStatus: order.shipment?.status,

@@ -16,16 +16,15 @@ import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function BagScreen() {
-  const { cart, updateCartQuantity, removeFromCart, selectedDeliveryMethod, showToast } = useApp();
+  const { cart, updateCartQuantity, removeFromCart, showToast } = useApp();
   const { navigate, goBack, openModal } = useNavigation();
 
   const [promoCode, setPromoCode] = useState('');
   const [activeDiscountPct, setActiveDiscountPct] = useState(0);
 
   const subtotal = cart.reduce((acc, item) => acc + (item.product?.price || 0) * (item.quantity || 1), 0);
-  const deliveryFee = cart.length > 0 ? (selectedDeliveryMethod === 'express' ? 7500 : 4500) : 0;
   const discount = activeDiscountPct > 0 ? (subtotal * activeDiscountPct) / 100 : 0;
-  const total = Math.max(0, subtotal + deliveryFee - discount);
+  const total = Math.max(0, subtotal - discount);
   const currentMerchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
 
   const handleApplyPromo = () => {
@@ -185,8 +184,8 @@ export default function BagScreen() {
               </View>
 
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Estimated Delivery Fee</Text>
-                <Text style={styles.summaryValue}>₦ {deliveryFee.toLocaleString()}</Text>
+                <Text style={styles.summaryLabel}>Delivery</Text>
+                <Text style={styles.summaryValue}>Calculated at checkout</Text>
               </View>
 
               {activeDiscountPct > 0 && (
@@ -203,7 +202,7 @@ export default function BagScreen() {
               <View style={styles.divider} />
 
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Total (NGN)</Text>
+                <Text style={styles.totalLabel}>Total before delivery</Text>
                 <Text style={styles.totalValue}>₦ {total.toLocaleString()}</Text>
               </View>
             </View>
@@ -238,7 +237,7 @@ export default function BagScreen() {
             onPress={() => navigate('checkout-address')}
           >
             <Text style={styles.checkoutBtnText}>
-              Proceed to Checkout • ₦ {total.toLocaleString()}
+              Proceed to Checkout
             </Text>
             <View style={styles.checkoutIconBadge}>
               <Ionicons name="arrow-forward" size={14} color="#0F382C" />

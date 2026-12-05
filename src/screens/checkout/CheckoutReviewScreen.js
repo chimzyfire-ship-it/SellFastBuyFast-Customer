@@ -15,25 +15,34 @@ import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutReviewScreen() {
-  const { cart, addresses, selectedAddressId, selectedDeliveryMethod } = useApp();
-  const { navigate, goBack, openModal } = useNavigation();
+  const { cart, addresses, selectedAddressId, user } = useApp();
+  const { navigate, goBack, openModal, currentRoute } = useNavigation();
 
-  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses[0] || {
-    recipient: 'Amina Bello',
-    phone: '+234 803 123 4567',
-    street: '14b Admiralty Way, Victoria Island',
-    city: 'Lagos',
-    state: 'Lagos State',
-  };
+  const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
+  const selection = currentRoute.params;
+  const quote = selection?.quote;
+  if (!quote || selection.cart !== cart || selection.address !== selectedAddress ||
+      selection.buyer !== user?.id || (quote.expiresAt && Date.parse(quote.expiresAt) <= Date.now())) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.card}>
+          <Text style={styles.boldDetailText}>A new delivery quote is needed.</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.changeLinkBtn} onPress={() => navigate('checkout-delivery')}>
+            <Text style={styles.changeLinkText}>Check delivery</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const merchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
 
-  const subtotal = cart.reduce((acc, item) => acc + (item.product?.price || 0) * (item.quantity || 1), 0);
-  const deliveryFee = selectedDeliveryMethod === 'express' ? 7500 : 4500;
+  const subtotal = quote.subtotalMinor / 100;
+  const deliveryFee = quote.feeMinor / 100;
   const total = subtotal + deliveryFee;
 
   const handlePayPress = () => {
-    openModal('checkout-paystack', { totalAmount: total });
+    openModal('checkout-paystack', { totalAmount: total, quote });
   };
 
   return (
@@ -89,7 +98,7 @@ export default function CheckoutReviewScreen() {
         {/* Editorial Section Title */}
         <View style={styles.titleSection}>
           <Text style={styles.titleText}>Review & Confirm</Text>
-          <Text style={styles.titleSub}>Verify your order items and destination. Live payment is intentionally deferred.</Text>
+          <Text style={styles.titleSub}>Check your items, delivery address and total.</Text>
         </View>
 
         {/* Fulfilling Merchant Card */}
@@ -135,14 +144,10 @@ export default function CheckoutReviewScreen() {
             <View style={styles.cardTitleWrap}>
               <Text style={styles.cardKicker}>LOGISTICS METHOD</Text>
               <Text style={styles.boldDetailText}>
-                {selectedDeliveryMethod === 'express'
-                  ? 'Express Priority (DHL Nigeria)'
-                  : 'Standard Doorstep (GIG Logistics)'}
+                Standard doorstep delivery
               </Text>
               <Text style={styles.subDetailText}>
-                {selectedDeliveryMethod === 'express'
-                  ? 'Estimated next business day • ₦ 7,500'
-                  : '2-3 business days • ₦ 4,500'}
+                {[quote.courierName, quote.deliveryEta].filter(Boolean).join(' · ')}
               </Text>
             </View>
             <TouchableOpacity onPress={() => navigate('checkout-delivery')} style={styles.changeLinkBtn}>
@@ -203,7 +208,7 @@ export default function CheckoutReviewScreen() {
           onPress={handlePayPress}
         >
           <Ionicons name="construct-outline" size={16} color="#C69B56" />
-          <Text style={styles.payBtnText}>Payment Demo • ₦ {total.toLocaleString()}</Text>
+          <Text style={styles.payBtnText}>{process.env.EXPO_PUBLIC_PAYMENT_MODE === 'paystack' ? 'Continue to payment' : 'Payment demo'} • ₦ {total.toLocaleString()}</Text>
           <View style={styles.btnIconBadge}>
             <Ionicons name="arrow-forward" size={14} color="#0F382C" />
           </View>

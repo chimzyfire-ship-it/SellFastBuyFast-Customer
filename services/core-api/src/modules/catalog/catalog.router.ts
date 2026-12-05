@@ -1,9 +1,11 @@
 import { storefrontContent } from '../admin/admin.workers.js';
-import { sendError } from '../../lib/errors.js';
+import { errors, sendError } from '../../lib/errors.js';
 import { Router, Request, Response } from 'express';
 import { db } from '../../db/client.js';
 import { categories, products, productVariants, productMedia, merchants, inventoryLevels } from '../../db/schema.js';
-import { eq, and, inArray, isNull, ilike } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { eq, and, or, gt, inArray, isNull, isNotNull, ilike, sql } from 'drizzle-orm';
 
 export const catalogRouter = Router();
 
@@ -115,10 +117,18 @@ catalogRouter.get('/categories', async (req: Request, res: Response) => {
   }
 });
 
+const parentCategory = alias(categories, 'parent_category');
+const pageQuery = z.object({
+  pageSize: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).optional(),
+  after: z.string().uuid().optional(),
+});
+
 // GET /v1/catalog/products
 catalogRouter.get('/products', async (req: Request, res: Response) => {
   try {
-    const { categoryId, categorySlug, featured, search } = req.query;
+    const { categoryId, categorySlug, subCategorySlug, featured, search } = req.query;
+    const { pageSize, after } = pageQuery.parse(req.query);
+    if (after && !pageSize) throw errors.validation('A page size is required with a cursor.');
 
     // Approval controls listing visibility. Store registration is reviewed separately;
     // inactive merchants remain hidden.
@@ -129,7 +139,13 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
     if (categoryId && typeof categoryId === 'string') {
       conditions.push(eq(products.categoryId, categoryId));
     } else if (categorySlug && typeof categorySlug === 'string' && categorySlug !== 'all') {
-      conditions.push(eq(categories.slug, categorySlug));
+      conditions.push(or(eq(categories.slug, categorySlug), eq(parentCategory.slug, categorySlug))!);
+    }
+    if (typeof subCategorySlug === 'string' && subCategorySlug) {
+      conditions.push(isNotNull(categories.parentId), eq(categories.slug, subCategorySlug));
+    }
+    if (after) {
+      conditions.push(gt(products.id, after));
     }
     if (featured === 'true') {
       conditions.push(eq(products.isFeatured, true));
@@ -138,7 +154,7 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
       conditions.push(ilike(products.title, `%${search.trim()}%`));
     }
 
-    const productList = await db
+    const listing = db
       .select({
         id: products.id,
         title: products.title,
@@ -159,16 +175,23 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
         merchantName: merchants.businessName,
         merchantSlug: merchants.slug,
         merchantVacationMode: merchants.vacationMode,
-        categoryName: categories.name,
-        categorySlug: categories.slug,
+        categoryName: sql<string | null>`coalesce(${parentCategory.name}, ${categories.name})`,
+        categorySlug: sql<string | null>`coalesce(${parentCategory.slug}, ${categories.slug})`,
+        subCategorySlug: sql<string | null>`case when ${categories.parentId} is not null then ${categories.slug} end`,
       })
       .from(products)
       .innerJoin(merchants, eq(products.merchantId, merchants.id))
       .leftJoin(categories, eq(products.categoryId, categories.id))
-      .where(and(...conditions));
+      .leftJoin(parentCategory, eq(categories.parentId, parentCategory.id))
+      .where(and(...conditions))
+      .orderBy(products.id);
+    // Preserve the array contract for existing consumers. Paged callers get a continuation cursor.
+    const rows = await (pageSize ? listing.limit(pageSize + 1) : listing);
+    const productList = pageSize ? rows.slice(0, pageSize) : rows;
+    const nextCursor = pageSize && rows.length > pageSize ? productList[pageSize - 1].id : null;
 
     if (productList.length === 0) {
-      res.json({ success: true, data: [] });
+      res.json({ success: true, data: pageSize ? { items: [], nextCursor: null } : [] });
       return;
     }
 
@@ -192,16 +215,14 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
       db.select().from(productMedia).where(inArray(productMedia.productId, productIds)).orderBy(productMedia.sortOrder),
     ]);
 
-    res.json({
-      success: true,
-      data: productList.map((product) => ({
-        ...product,
-        variants: variants.filter((variant) => variant.productId === product.id),
-        media: media.filter((item) => item.productId === product.id),
-      })),
-    });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: { code: 'CATALOG_ERROR', message: err.message } });
+    const items = productList.map((product) => ({
+      ...product,
+      variants: variants.filter((variant) => variant.productId === product.id),
+      media: media.filter((item) => item.productId === product.id),
+    }));
+    res.json({ success: true, data: pageSize ? { items, nextCursor } : items });
+  } catch (err) {
+    sendError(res, err);
   }
 });
 

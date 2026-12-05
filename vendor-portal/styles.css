@@ -4914,3 +4914,16 @@ svg.lucide {
 
 
 
+
+.delivery-card { margin-block: 16px; }
+.delivery-card p { margin-bottom: 10px; }
+.delivery-address { font-style: normal; line-height: 1.6; margin-block: 8px 16px; overflow-wrap: anywhere; }
+.delivery-fields { display: grid; gap: 12px; }
+.delivery-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.delivery-listing, .delivery-pages { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.delivery-listing { border-top: 1px solid var(--border-light); padding-block: 12px; overflow-wrap: anywhere; }
+.delivery-listing p { margin: 2px 0 0; }
+.delivery-pages { margin-top: 12px; }
+
+.delivery-dialog { width: min(520px, calc(100% - 32px)); max-height: 92dvh; margin: auto; padding: 0; border: 0; border-radius: var(--radius-lg); background: var(--surface); color: inherit; }
+.delivery-dialog::backdrop { background: rgba(3, 28, 22, 0.65); }

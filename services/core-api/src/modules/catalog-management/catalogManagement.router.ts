@@ -1,3 +1,4 @@
+import { packedMeasurements } from '../fulfilment/parcelMeasurements.js';
 import { reviewCommand, requireFinancialEnabled } from '../admin/admin.legacy.js';
 import crypto from 'node:crypto';
 import { Router, Request, Response } from 'express';
@@ -79,6 +80,7 @@ const CreateProductSchema = z.object({
   media: z.array(MediaSchema).max(30).default([]),
 });
 const UpdateProductSchema = z.object({
+  expectedVersion: z.number().int().positive().optional(),
   categoryId: z.string().uuid().nullable().optional(),
   brandId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(1).max(180).optional(),
@@ -91,7 +93,7 @@ const UpdateProductSchema = z.object({
   returnPolicy: ReturnPolicySchema.optional(),
   warranty: WarrantySchema.optional(),
   tags: TagsSchema.optional(),
-}).refine((value) => Object.keys(value).length > 0, 'At least one field is required.');
+}).refine((value) => Object.keys(value).some(key => key !== 'expectedVersion'), 'At least one field is required.');
 const UpdateVariantSchema = z.object({
   sku: z.string().trim().max(80).optional().transform((sku) => sku || undefined),
   title: z.string().trim().min(1).max(120).optional(),
@@ -152,15 +154,28 @@ async function detailedProducts(merchantId: string) {
       .where(inArray(productVariants.productId, ids)),
     db.select().from(productMedia).where(inArray(productMedia.productId, ids)).orderBy(asc(productMedia.sortOrder)),
   ]);
+  const variantsByProduct = new Map<string, typeof variants>();
+  for (const item of variants) {
+    const group = variantsByProduct.get(item.variant.productId);
+    if (group) group.push(item);
+    else variantsByProduct.set(item.variant.productId, [item]);
+  }
+  const mediaByProduct = new Map<string, typeof media>();
+  for (const item of media) {
+    const group = mediaByProduct.get(item.productId);
+    if (group) group.push(item);
+    else mediaByProduct.set(item.productId, [item]);
+  }
   return list.map((product) => ({
     ...product,
-    variants: variants.filter((item) => item.variant.productId === product.id).map((item) => ({
+    packedMeasurements: packedMeasurements(product.weightKg, product.dimensionsCm),
+    variants: (variantsByProduct.get(product.id) ?? []).map((item) => ({
       ...item.variant,
       availableQuantity: item.inventory?.availableQuantity ?? 0,
       reservedQuantity: item.inventory?.reservedQuantity ?? 0,
       lowStockThreshold: item.inventory?.lowStockThreshold ?? 3,
     })),
-    media: media.filter((item) => item.productId === product.id),
+    media: mediaByProduct.get(product.id) ?? [],
   }));
 }
 
@@ -511,24 +526,28 @@ catalogManagementRouter.patch(
   try {
     const parsed = UpdateProductSchema.safeParse(req.body);
     if (!parsed.success) throw errors.validation(parsed.error.message);
+    const { expectedVersion, ...patch } = parsed.data;
     const updated = await db.transaction(async (tx) => {
       const [product] = await tx.select().from(products).where(eq(products.id, req.params.id)).limit(1).for('update');
       if (!product) throw errors.notFound('Product not found.');
       assertMerchantAccess(req, product.merchantId);
+      if (expectedVersion !== undefined && expectedVersion !== product.adminVersion) {
+        throw errors.conflict('PRODUCT_CHANGED', 'This listing has changed. Close the form and refresh before editing again.');
+      }
       if (!['draft', 'published', 'rejected'].includes(product.status)) {
         throw errors.conflict('PRODUCT_NOT_EDITABLE', 'A product under review cannot be edited.');
       }
-      if (parsed.data.categoryId) {
+      if (patch.categoryId) {
         const [category] = await tx.select({ id: categories.id }).from(categories)
-          .where(eq(categories.id, parsed.data.categoryId)).limit(1);
+          .where(eq(categories.id, patch.categoryId)).limit(1);
         if (!category) throw errors.validation('Category does not exist.');
       }
-      if (parsed.data.brandId) {
+      if (patch.brandId) {
         const [brand] = await tx.select({ id: brands.id }).from(brands)
-          .where(eq(brands.id, parsed.data.brandId)).limit(1);
+          .where(eq(brands.id, patch.brandId)).limit(1);
         if (!brand) throw errors.validation('Brand does not exist.');
       }
-      const { weightKg, comparePriceMinor, ...productPatch } = parsed.data;
+      const { weightKg, comparePriceMinor, ...productPatch } = patch;
       // An optional crossed-out price must not prevent a rejected listing from
       // returning to moderation. Preserve the database constraint by clearing
       // an invalid optional comparison, while retaining the actual sale price
@@ -537,7 +556,7 @@ catalogManagementRouter.patch(
         ? comparePriceMinor
         : null;
       const returnedToDraft = product.status === 'rejected' ||
-        (product.status === 'published' && requiresRemoderation(parsed.data));
+        (product.status === 'published' && requiresRemoderation(patch));
       const [saved] = await tx.update(products).set({
         ...productPatch,
         ...(comparePriceMinor === undefined ? {} : { comparePriceMinor: validComparePriceMinor }),
@@ -551,7 +570,7 @@ catalogManagementRouter.patch(
         action: 'catalog.product_updated',
         resourceType: 'product',
         resourceId: product.id,
-        metadata: { fields: Object.keys(parsed.data), returnedToDraft },
+        metadata: { fields: Object.keys(patch), returnedToDraft },
         ipAddress: req.ip,
       });
       if (returnedToDraft) {
@@ -565,7 +584,7 @@ catalogManagementRouter.patch(
         });
         await tx.insert(outboxEvents).values({
           type: 'catalog.product_reapproval_required',
-          payload: { productId: product.id, merchantId: product.merchantId, fields: Object.keys(parsed.data) },
+          payload: { productId: product.id, merchantId: product.merchantId, fields: Object.keys(patch) },
         });
         await notifyMerchantMembers(tx, product.merchantId, {
           type: 'catalog_reapproval_required',

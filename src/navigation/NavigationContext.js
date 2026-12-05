@@ -49,7 +49,8 @@ export const NavigationProvider = ({ children }) => {
 
   const navigate = (routeName, params = {}) => {
     // Check auth guard for protected routes
-    const allowsGuestDemoRoute = isCheckoutDemo && DEMO_GUEST_ROUTES.has(routeName);
+    const needsDeliverySession = process.env.EXPO_PUBLIC_DELIVERY_MODE === 'shipbubble' && routeName.startsWith('checkout-');
+    const allowsGuestDemoRoute = isCheckoutDemo && !needsDeliverySession && DEMO_GUEST_ROUTES.has(routeName);
     if (PROTECTED_ROUTES.includes(routeName) && !isAuthenticated && !allowsGuestDemoRoute) {
       setIntendedRoute({ name: routeName, params });
       showToast('Please sign in to continue');

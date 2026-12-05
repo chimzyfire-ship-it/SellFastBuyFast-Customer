@@ -16,6 +16,7 @@ A curated Nigerian marketplace with an Expo shopper app, an Express Core API, an
 
 Full system specifications, domain models, and financial integrity rules are maintained in [`docs/`](docs/):
 
+- [Project-wide production standard](.md/production-standard.md)
 - [Architecture Index & Overview](docs/README.md)
 - [Backend, Database & Infra Strategy](docs/architecture/backend-database-and-infrastructure-strategy.md)
 - [System Architecture & Boundaries](docs/architecture/system-architecture.md)

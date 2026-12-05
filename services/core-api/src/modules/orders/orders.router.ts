@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { requireAuth } from '../../middleware/auth.js';
 import { rateLimit } from '../../middleware/rateLimit.js';
 import { idempotency } from '../../middleware/idempotency.js';
@@ -15,7 +15,7 @@ import {
   productVariants,
   products,
   merchants,
-  deliveryZones,
+  deliveryQuotes,
   outboxEvents,
   shipmentEvents,
   shipments,
@@ -26,34 +26,15 @@ import { PaystackClient } from '../../lib/paystack.js';
 import { transitionOrder } from './orderStateMachine.js';
 import { recordInventoryTransaction } from '../inventory/inventory.service.js';
 
+import { deliveryInput, parcelForQuote, quoteDelivery } from '../fulfilment/deliveryQuote.js';
+
 export const ordersRouter = Router();
 
-const CheckoutSchema = z.object({
-  merchantId: z.string().uuid(),
-  items: z
-    .array(
-      z.object({
-        variantId: z.string().uuid(),
-        quantity: z.number().int().positive().max(999),
-      })
-    )
-    .min(1)
-    .max(50),
-  deliveryAddress: z.object({
-    contactName: z.string().min(2).max(120),
-    contactPhone: z.string().min(8).max(20),
-    state: z.string().min(2).max(60),
-    lga: z.string().min(2).max(60),
-    streetAddress: z.string().min(5).max(240),
-    landmark: z.string().max(240).optional(),
-  }),
-});
+const CheckoutSchema = deliveryInput.extend({ deliveryQuoteId: z.string().uuid() });
 
 const CancelSchema = z.object({
   reason: z.string().min(2).max(500).optional(),
 });
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 function newOrderNumber(): string {
   const now = new Date();
@@ -62,16 +43,18 @@ function newOrderNumber(): string {
   return `ORD-${stamp}-${rand}`;
 }
 
-async function resolveDeliveryFee(exec: typeof db | Tx, state: string, lga: string): Promise<number> {
-  const [exact] = await exec
-    .select({ feeMinor: deliveryZones.feeMinor })
-    .from(deliveryZones)
-    .where(sql`${deliveryZones.state} = ${state} AND ${deliveryZones.lga} = ${lga} AND ${deliveryZones.isActive} = TRUE`)
-    .limit(1);
-
-  if (exact) return exact.feeMinor;
-  return config.pricing.defaultDeliveryFeeMinor;
-}
+ordersRouter.post('/delivery-quote', requireAuth,
+  rateLimit({ windowMs: 60_000, max: 10, keyBy: req => req.user!.id }),
+  async (req, res) => {
+    try {
+      const input = deliveryInput.parse(req.body);
+      const quote = await quoteDelivery(input, req.user!.id, req.user!.email);
+      res.json({ success: true, data: quote });
+    } catch (err) {
+      sendError(res, err);
+    }
+  },
+);
 
 // POST /v1/orders/checkout
 ordersRouter.post(
@@ -96,11 +79,6 @@ ordersRouter.post(
       const { merchantId, items, deliveryAddress } = parseResult.data;
       const buyerId = req.user!.id;
       const variantIds = items.map((i) => i.variantId);
-      const duplicateIds = variantIds.filter((id, i) => variantIds.indexOf(id) !== i);
-      if (duplicateIds.length > 0) {
-        throw errors.validation('Duplicate items in cart must be merged into one line.');
-      }
-
       const result = await db.transaction(async (tx) => {
         // Profile lock serializes checkout with an admin purchase restriction.
         await tx.execute(sql`select id from profiles where id=${req.user!.id} for share`);
@@ -195,7 +173,16 @@ ordersRouter.post(
           };
         });
 
-        const deliveryFeeMinor = await resolveDeliveryFee(tx, deliveryAddress.state, deliveryAddress.lga);
+        const [quote] = await tx.select().from(deliveryQuotes).where(and(
+          eq(deliveryQuotes.id, parseResult.data.deliveryQuoteId),
+          eq(deliveryQuotes.buyerId, buyerId), isNull(deliveryQuotes.orderId),
+          sql`${deliveryQuotes.expiresAt} > clock_timestamp()`,
+        )).for('update');
+        if (!quote || quote.subtotalMinor !== subtotalMinor ||
+            quote.inputHash !== (await parcelForQuote(tx, parseResult.data)).inputHash) {
+          throw errors.conflict('DELIVERY_QUOTE_STALE', 'Please refresh your delivery quote before payment.');
+        }
+        const deliveryFeeMinor = quote.feeMinor;
         const totalAmountMinor = subtotalMinor + deliveryFeeMinor;
 
         const orderNumber = newOrderNumber();
@@ -218,6 +205,7 @@ ordersRouter.post(
           })
           .returning();
 
+        await tx.update(deliveryQuotes).set({ orderId: newOrder.id }).where(eq(deliveryQuotes.id, quote.id));
         await tx.insert(orderLines).values(lineItemsData.map((line) => ({ ...line, orderId: newOrder.id })));
 
         const expiresAt = new Date(Date.now() + config.checkout.reservationTtlMinutes * 60_000);
@@ -360,7 +348,9 @@ ordersRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
           .orderBy(asc(shipmentEvents.occurredAt))
       : [];
 
-    res.json({ success: true, data: { ...order, lines, statusEvents: events, shipment, shipmentEvents: logisticsEvents } });
+    const [quote] = await db.select({ deliveryEta: deliveryQuotes.deliveryEta, courierName: deliveryQuotes.courierName })
+      .from(deliveryQuotes).where(eq(deliveryQuotes.orderId, id)).limit(1);
+    res.json({ success: true, data: { ...order, lines, statusEvents: events, shipment, shipmentEvents: logisticsEvents, deliveryQuote: quote ?? null } });
   } catch (err) {
     sendError(res, err);
   }

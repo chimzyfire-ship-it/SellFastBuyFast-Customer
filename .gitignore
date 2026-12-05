@@ -22,6 +22,9 @@ __pycache__/
 supabase/.temp/
 vendor-portal/config.js
 
+# Local Sensitive Documentation
+docs/founder-and-company.md
+
 # OS files
 .DS_Store
 Thumbs.db

@@ -63,8 +63,8 @@ export default function InvoiceViewerModal() {
     }
   ];
 
-  const subtotal = order.totalAmount ? order.totalAmount - (order.deliveryFee || 4500) : 150000;
-  const deliveryFee = order.deliveryFee || 4500;
+  const subtotal = order.totalAmount ? order.totalAmount - (order.deliveryFee ?? 0) : 150000;
+  const deliveryFee = order.deliveryFee ?? 0;
   const totalAmount = order.totalAmount || 154500;
   const vatAmount = Math.round((subtotal * 0.075));
 
