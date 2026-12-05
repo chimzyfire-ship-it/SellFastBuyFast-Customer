@@ -36,7 +36,7 @@ export default function PaystackPaymentScreen() {
   if (!visible) return null;
 
   const quote = activeModal?.params?.quote;
-  const estimatedTotal = activeModal?.params?.totalAmount;
+  const totalAmount = quote ? (quote.subtotalMinor + quote.feeMinor) / 100 : null;
   const address = addresses.find((item) => item.id === selectedAddressId);
 
   const continueVerification = (payment) => {
@@ -58,7 +58,6 @@ export default function PaystackPaymentScreen() {
       const paymentRef = `DEMO-${Math.floor(100000 + Math.random() * 900000)}`;
       const orderId = `DEMO-ORD-${Date.now()}`;
       const merchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
-      const totalAmount = Number(estimatedTotal || 0);
       const deliveryFee = quote.feeMinor / 100;
       closeModal();
       navigate('checkout-processing', {
@@ -134,8 +133,8 @@ export default function PaystackPaymentScreen() {
 
         <View style={styles.content}>
           <View style={styles.amountCard}>
-            <Text style={styles.eyebrow}>ORDER ESTIMATE</Text>
-            <Text style={styles.amount}>₦ {Number(estimatedTotal || 0).toLocaleString()}</Text>
+            <Text style={styles.eyebrow}>ORDER TOTAL</Text>
+            <Text style={styles.amount}>{totalAmount === null ? 'Refresh your quote' : '₦ ' + totalAmount.toLocaleString()}</Text>
             <Text style={styles.email}>{user?.email}</Text>
           </View>
 

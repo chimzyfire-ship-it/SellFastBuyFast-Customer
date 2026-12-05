@@ -1,3 +1,4 @@
+import { unitPriceMinor, bagSubtotalMinor } from '../../services/cartPricing';
 import React, { useEffect, useState } from 'react';
 import { getDeliveryQuote } from '../../services/checkoutService';
 import {
@@ -16,7 +17,7 @@ import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutDeliveryScreen() {
-  const { cart, user, addresses, selectedAddressId } = useApp();
+  const { cart, user, addresses, selectedAddressId, acceptQuotedPrices } = useApp();
   const address = addresses.find(item => item.id === selectedAddressId);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
@@ -30,6 +31,10 @@ export default function CheckoutDeliveryScreen() {
   }, [cart, address, user?.id, attempt]);
   const current = result?.cart === cart && result.address === address && result.buyer === user?.id && result.attempt === attempt ? result : null;
   const quote = current?.quote;
+  const prices = new Map(quote?.itemPrices?.map(item => [item.variantId, item.unitPriceMinor]));
+  const completePrices = cart.every(line => Number.isSafeInteger(prices.get(line.product.defaultVariantId)));
+  const changed = quote && (quote.subtotalMinor !== bagSubtotalMinor(cart) ||
+    (completePrices && cart.some(line => prices.get(line.product.defaultVariantId) !== unitPriceMinor(line.product))));
   const { navigate, goBack } = useNavigation();
 
   return (
@@ -88,6 +93,9 @@ export default function CheckoutDeliveryScreen() {
           {quote && <>
             <Text style={styles.methodPrice}>₦ {(quote.feeMinor / 100).toLocaleString()}</Text>
             <Text style={styles.methodDesc}>{quote.demo ? 'Sample delivery fee for this demo.' : quote.courierName}</Text>
+            {changed && <Text accessibilityRole="alert" style={styles.methodDesc}>
+              Item prices have changed. The updated subtotal is ₦ {(quote.subtotalMinor / 100).toLocaleString()}. {completePrices ? 'Review your bag before continuing.' : 'Remove and add the items again to refresh their prices.'}
+            </Text>}
             {quote.pickupDate && <Text style={styles.methodDesc}>Estimated pickup {quote.pickupDate}</Text>}
             {quote.deliveryEta && <Text style={styles.methodDesc}>Courier estimate · {quote.deliveryEta}</Text>}
           </>}
@@ -106,9 +114,15 @@ export default function CheckoutDeliveryScreen() {
           disabled={!current}
           accessibilityRole="button"
           accessibilityState={{ disabled: !current }}
-          onPress={() => quote ? navigate('checkout-review', current) : setAttempt(value => value + 1)}
+          onPress={() => {
+            if (changed) {
+              if (completePrices) acceptQuotedPrices(cart, prices);
+              navigate('bag');
+            } else if (quote) navigate('checkout-review', current);
+            else setAttempt(value => value + 1);
+          }}
         >
-          <Text style={styles.continueBtnText}>{quote ? 'Review order' : current?.error ? 'Retry quote' : 'Checking delivery…'}</Text>
+          <Text style={styles.continueBtnText}>{changed ? 'Review bag' : quote ? 'Review order' : current?.error ? 'Retry quote' : 'Checking delivery…'}</Text>
           <View style={styles.btnIconBadge}>
             <Ionicons name="arrow-forward" size={14} color="#0F382C" />
           </View>

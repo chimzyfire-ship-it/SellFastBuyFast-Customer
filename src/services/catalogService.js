@@ -66,49 +66,52 @@ export async function fetchCategoryTaxonomy(categorySlug) {
 }
 
 function formatProduct(product) {
-  const variant = product.variants?.find((item) => Number(item.availableQuantity) > 0) || product.variants?.[0];
+  const variants = [...(product.variants || [])].sort((a, b) => a.priceMinor - b.priceMinor || a.id.localeCompare(b.id));
+  const variant = variants.find(item => Number(item.availableQuantity) > 0) || variants[0];
   const priceMinor = Number(variant?.priceMinor ?? product.basePriceMinor);
-  const attributes = variant?.attributes || {};
+  const images = (product.media || []).filter(item => item.mediaType !== 'video').map(item => item.mediaUrl);
   return {
     id: product.id,
+    variants, images, priceMinor,
+    merchantVacationMode: product.merchantVacationMode,
     defaultVariantId: variant?.id,
     name: product.title,
     category: product.categorySlug || 'general',
     subCategory: product.subCategorySlug || null,
     price: priceMinor / 100,
     formattedPrice: `₦ ${(priceMinor / 100).toLocaleString()}`,
-    rating: 4.8,
-    reviewsCount: 18,
     merchant: product.merchantName,
     merchantId: product.merchantId,
     badge: product.isFeatured ? 'Featured' : null,
-    image: product.media?.[0]?.mediaUrl || 'https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=800&q=80',
+    image: images[0] || null,
     description: product.description,
-    colors: Array.isArray(attributes.colors) ? attributes.colors : [],
-    sizes: Array.isArray(attributes.sizes) ? attributes.sizes : [variant?.title || 'Default'],
+    colors: variant?.optionColor ? [variant.optionColor] : [],
+    sizes: [variant?.optionSize || variant?.title || 'Standard'],
     inStock: Number(variant?.availableQuantity || 0) > 0,
   };
 }
 
 export async function fetchLiveProducts(filterInput) {
   const options = typeof filterInput === 'string' ? { categorySlug: filterInput } : (filterInput || {});
-  const { categorySlug, subCategorySlug, search, pageSize, after } = options;
+  const { categorySlug, subCategorySlug, search, merchantId, q, pageSize, after } = options;
   const params = new URLSearchParams();
   if (categorySlug && categorySlug !== 'all') params.set('categorySlug', categorySlug);
-  for (const [key, value] of Object.entries({ subCategorySlug, search, pageSize, after })) {
+  for (const [key, value] of Object.entries({ subCategorySlug, search, merchantId, q, pageSize, after })) {
     if (value) params.set(key, String(value));
   }
   try {
     const data = await apiRequest('/v1/catalog/products?' + params.toString(), { auth: false });
     if (!pageSize) return data.map(formatProduct);
+    if (merchantId && data.items.some(item => item.merchantId !== merchantId)) throw new Error('Could not load this store.');
     return { items: data.items.map(formatProduct), nextCursor: data.nextCursor };
   } catch (error) {
     if (!mocksEnabled || after) throw error;
-    const query = search?.trim().toLowerCase();
+    if (merchantId) throw error;
+    const query = (q || search)?.trim().toLowerCase();
     const items = MOCK_PRODUCTS.filter(product =>
       (!categorySlug || categorySlug === 'all' || product.category === categorySlug) &&
       (!subCategorySlug || product.subCategory === subCategorySlug) &&
-      (!query || product.name.toLowerCase().includes(query))
+      (!query || [product.name, product.merchant, product.category].some(value => value?.toLowerCase().includes(query)))
     );
     return pageSize ? { items, nextCursor: null } : items;
   }
@@ -116,3 +119,13 @@ export async function fetchLiveProducts(filterInput) {
 
 export function fetchStorefrontContent() { return apiRequest('/v1/catalog/content', { auth: false }); }
 
+export async function fetchProduct(id) {
+  if (!id) return null;
+  if (mocksEnabled && /^p[0-9]+$/.test(id)) return MOCK_PRODUCTS.find(p => p.id === id) || null;
+  try {
+    return formatProduct(await apiRequest('/v1/catalog/products/' + encodeURIComponent(id), { auth: false }));
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+}

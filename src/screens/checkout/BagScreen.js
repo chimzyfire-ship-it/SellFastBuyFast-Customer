@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { bagSubtotalMinor, bagLineKey } from '../../services/cartPricing';
 import {
   StyleSheet,
   Text,
@@ -7,7 +8,6 @@ import {
   TouchableOpacity,
   Image,
   SafeAreaView,
-  TextInput,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,38 +16,11 @@ import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function BagScreen() {
-  const { cart, updateCartQuantity, removeFromCart, showToast } = useApp();
-  const { navigate, goBack, openModal } = useNavigation();
+  const { cart, updateCartQuantity, removeFromCart } = useApp();
+  const { navigate, goBack } = useNavigation();
 
-  const [promoCode, setPromoCode] = useState('');
-  const [activeDiscountPct, setActiveDiscountPct] = useState(0);
-
-  const subtotal = cart.reduce((acc, item) => acc + (item.product?.price || 0) * (item.quantity || 1), 0);
-  const discount = activeDiscountPct > 0 ? (subtotal * activeDiscountPct) / 100 : 0;
-  const total = Math.max(0, subtotal - discount);
+  const subtotal = bagSubtotalMinor(cart) / 100;
   const currentMerchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
-
-  const handleApplyPromo = () => {
-    const code = promoCode.trim().toUpperCase();
-    if (code === 'SELLFAST5' || code === 'WELCOME5') {
-      setActiveDiscountPct(5);
-      showToast && showToast('5% discount applied!');
-    } else if (code === 'WELCOME10' || code === 'LUXE10') {
-      setActiveDiscountPct(10);
-      showToast && showToast('10% discount applied!');
-    } else if (code.length > 0) {
-      showToast && showToast('Invalid voucher code');
-    }
-  };
-
-  const handleOpenVouchers = () => {
-    openModal('voucher-selector', {
-      onSelectVoucher: (v) => {
-        setPromoCode(v.code);
-        setActiveDiscountPct(v.discountPct);
-      },
-    });
-  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -92,10 +65,10 @@ export default function BagScreen() {
 
             {/* Cart Items List */}
             <View style={styles.itemsSection}>
-              {cart.map((item, idx) => (
-                <View key={idx} style={styles.cartItemCard}>
+              {cart.map((item) => (
+                <View key={bagLineKey(item)} style={styles.cartItemCard}>
                   <View style={styles.itemImgWrapper}>
-                    <Image source={{ uri: item.product.image }} style={styles.itemImg} resizeMode="cover" />
+                    {item.product.image && <Image source={{ uri: item.product.image }} style={styles.itemImg} resizeMode="cover" />}
                   </View>
 
                   <View style={styles.itemDetailsCol}>
@@ -104,7 +77,7 @@ export default function BagScreen() {
                     </Text>
 
                     <Text style={styles.itemVariant}>
-                      Variant: {item.size || 'Standard'} {item.color ? '• Color' : ''}
+                      Variant: {item.size || 'Standard'} {item.color ? '• ' + item.color : ''}
                     </Text>
 
                     <Text style={styles.itemPrice}>{item.product.formattedPrice}</Text>
@@ -114,7 +87,8 @@ export default function BagScreen() {
                       <View style={styles.qtyControlBox}>
                         <TouchableOpacity
                           style={styles.qtyBtn}
-                          onPress={() => updateCartQuantity(item.product.id, item.quantity - 1)}
+                          accessibilityLabel={'Decrease quantity of ' + (item.size || item.product.name)}
+                          onPress={() => updateCartQuantity(bagLineKey(item), item.quantity - 1)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                           <Ionicons name="remove" size={14} color="#0F382C" />
@@ -124,7 +98,8 @@ export default function BagScreen() {
 
                         <TouchableOpacity
                           style={styles.qtyBtn}
-                          onPress={() => updateCartQuantity(item.product.id, item.quantity + 1)}
+                          accessibilityLabel={'Increase quantity of ' + (item.size || item.product.name)}
+                          onPress={() => updateCartQuantity(bagLineKey(item), item.quantity + 1)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                           <Ionicons name="add" size={14} color="#0F382C" />
@@ -133,7 +108,7 @@ export default function BagScreen() {
 
                       <TouchableOpacity
                         style={styles.trashBtn}
-                        onPress={() => removeFromCart(item.product.id)}
+                        onPress={() => removeFromCart(bagLineKey(item))}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
                         <Ionicons name="trash-outline" size={17} color={COLORS.badgeRed} />
@@ -142,36 +117,6 @@ export default function BagScreen() {
                   </View>
                 </View>
               ))}
-            </View>
-
-            {/* Promo Code Card */}
-            <View style={styles.cardContainer}>
-              <View style={styles.cardHeaderBetween}>
-                <Text style={styles.cardKicker}>PROMO CODE / VOUCHER</Text>
-                <TouchableOpacity onPress={handleOpenVouchers} activeOpacity={0.7}>
-                  <Text style={styles.browseLink}>Browse Vouchers ›</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.promoInputRow}>
-                <TextInput
-                  style={styles.promoInput}
-                  placeholder="e.g. WELCOME10 or SELLFAST5"
-                  placeholderTextColor="#8F948B"
-                  value={promoCode}
-                  onChangeText={setPromoCode}
-                  autoCapitalize="characters"
-                />
-                <TouchableOpacity
-                  style={[styles.applyBtn, activeDiscountPct > 0 && styles.applyBtnDone]}
-                  onPress={handleApplyPromo}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.applyBtnText}>
-                    {activeDiscountPct > 0 ? 'Applied ✓' : 'Apply'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
             </View>
 
             {/* Order Summary Card */}
@@ -188,22 +133,11 @@ export default function BagScreen() {
                 <Text style={styles.summaryValue}>Calculated at checkout</Text>
               </View>
 
-              {activeDiscountPct > 0 && (
-                <View style={styles.summaryRow}>
-                  <Text style={[styles.summaryLabel, { color: COLORS.successGreen }]}>
-                    {activeDiscountPct}% Promo Discount
-                  </Text>
-                  <Text style={[styles.summaryValue, { color: COLORS.successGreen }]}>
-                    - ₦ {discount.toLocaleString()}
-                  </Text>
-                </View>
-              )}
-
               <View style={styles.divider} />
 
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Total before delivery</Text>
-                <Text style={styles.totalValue}>₦ {total.toLocaleString()}</Text>
+                <Text style={styles.totalValue}>₦ {subtotal.toLocaleString()}</Text>
               </View>
             </View>
           </>
@@ -443,60 +377,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 6,
     elevation: 2,
-  },
-  cardHeaderBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  cardKicker: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-  },
-  browseLink: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  promoInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  promoInput: {
-    flex: 1,
-    height: 44,
-    backgroundColor: '#F5F3ED',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#1A1D1A',
-    borderWidth: 1,
-    borderColor: '#E8E4DA',
-  },
-  applyBtn: {
-    backgroundColor: '#0F382C',
-    paddingVertical: 11,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  applyBtnDone: {
-    backgroundColor: COLORS.successGreen,
-  },
-  applyBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   summaryTitle: {
     fontSize: 16,

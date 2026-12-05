@@ -104,7 +104,7 @@ export default function ProductQuickLookModal() {
   };
 
   const handleToggleWishlist = () => {
-    toggleWishlist(product.id);
+    toggleWishlist(product);
     showToast && showToast(isWishlisted ? 'Removed from wishlist' : 'Saved to wishlist');
   };
 

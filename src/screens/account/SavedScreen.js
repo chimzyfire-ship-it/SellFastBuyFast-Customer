@@ -10,17 +10,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
-import { PRODUCTS } from '../../data/mockData';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import ProductCard from '../../components/ProductCard';
 
 export default function SavedScreen() {
-  const { wishlist, toggleWishlist, liveProducts } = useApp();
+  const { savedProducts, toggleWishlist } = useApp();
   const { navigate, goBack } = useNavigation();
 
-  const allProducts = (liveProducts && liveProducts.length > 0) ? liveProducts : PRODUCTS;
-  const savedProducts = allProducts.filter((p) => wishlist.includes(p.id));
 
   return (
     <SafeAreaView style={styles.container}>

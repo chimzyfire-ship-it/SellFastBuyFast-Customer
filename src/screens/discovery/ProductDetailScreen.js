@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
-import { PRODUCTS } from '../../data/mockData';
+import { fetchProduct } from '../../services/catalogService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -28,27 +28,50 @@ const PRODUCT_ARCH_IMAGES = {
 };
 
 export default function ProductDetailScreen() {
-  const { wishlist, toggleWishlist, addToCart, showToast } = useApp();
-  const { currentRoute, goBack, navigate, openModal } = useNavigation();
+  const { currentRoute } = useNavigation();
+  const id = currentRoute.params?.productId || currentRoute.params?.product?.id;
+  return <ProductLoader key={id} id={id} />;
+}
 
-  const product = currentRoute.params?.product || PRODUCTS[0];
+function ProductLoader({ id }) {
+  const { goBack } = useNavigation();
+  const [result, setResult] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    fetchProduct(id).then(product => { if (active) setResult({ product }); },
+      () => { if (active) setResult({ error: true }); });
+    return () => { active = false; };
+  }, [id, attempt]);
+  if (result.product) return <ProductDetails listing={result.product} />;
+  return <SafeAreaView style={styles.container}><View style={styles.bentoAboutSection}>
+    <Text accessibilityLiveRegion="polite" style={styles.aboutTitle}>
+      {result.error ? 'Could not load this product.' : result.product === null ? 'This product is unavailable.' : 'Loading product…'}
+    </Text>
+    {result.error && <TouchableOpacity accessibilityRole="button" style={styles.sizePill} onPress={() => { setResult({}); setAttempt(n => n + 1); }}>
+      <Text>Retry</Text></TouchableOpacity>}
+    <TouchableOpacity accessibilityRole="button" style={styles.sizePill} onPress={goBack}><Text>Go back</Text></TouchableOpacity>
+  </View></SafeAreaView>;
+}
+
+function ProductDetails({ listing }) {
+  const { wishlist, toggleWishlist, addToCart } = useApp();
+  const { goBack, navigate, openModal } = useNavigation();
+  const [variantId, setVariantId] = useState(listing.defaultVariantId);
+  const variant = listing.variants?.find(item => item.id === variantId);
+  const [demoSize, setDemoSize] = useState(listing.sizes?.[0]);
+  const [demoColor, setDemoColor] = useState(listing.colors?.[0]);
+  const product = variant ? { ...listing, defaultVariantId: variant.id, priceMinor: Number(variant.priceMinor),
+    price: Number(variant.priceMinor) / 100, formattedPrice: '₦ ' + (Number(variant.priceMinor) / 100).toLocaleString(),
+    sizes: [variant.optionSize || variant.title], colors: variant.optionColor ? [variant.optionColor] : [] } : listing;
+  const unavailable = Boolean(product.merchantVacationMode || (listing.variants && !variant?.availableQuantity));
   const isWishlisted = wishlist.includes(product.id);
-
-  const [selectedColor, setSelectedColor] = useState(product.colors?.[0] || '#1C1C1E');
-  const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || '41mm');
   const [activeSlide, setActiveSlide] = useState(0);
-
-  const imageSource = PRODUCT_ARCH_IMAGES[product.id] || { uri: product.image };
-
-  const handleAddToCart = () => {
-    addToCart(product, selectedColor, selectedSize);
-    showToast && showToast(`Added ${product.name} to bag`);
-  };
-
-  const handleBuyNow = () => {
-    addToCart(product, selectedColor, selectedSize);
-    navigate('bag');
-  };
+  const images = listing.images ? listing.images.map(uri => ({ uri })) :
+    [PRODUCT_ARCH_IMAGES[listing.id] || { uri: listing.image }];
+  const handleAddToCart = () => addToCart(product, variant ? variant.optionColor : demoColor,
+    variant ? variant.optionSize || variant.title : demoSize);
+  const handleBuyNow = () => { if (handleAddToCart()) navigate('bag'); };
 
   const handleShare = async () => {
     try {
@@ -60,56 +83,7 @@ export default function ProductDetailScreen() {
     }
   };
 
-  const handleOpenGallery = () => {
-    openModal('image-gallery', {
-      imageUrl: imageSource,
-      title: product.name,
-    });
-  };
-
-  // 5 Carousel Slides: Slide 0 is the authentic image; Slides 1-4 are studio angle placeholders
-  const ANGLE_SLIDES = [
-    { type: 'image', source: imageSource, label: 'Hero Showcase' },
-    { type: 'placeholder', icon: 'camera-outline', title: 'Side Profile', sub: 'Precision Case Finish' },
-    { type: 'placeholder', icon: 'layers-outline', title: 'Detail Angle', sub: 'Material Craftsmanship' },
-    { type: 'placeholder', icon: 'scan-outline', title: 'Back View', sub: 'Sensors & Hardware' },
-    { type: 'placeholder', icon: 'gift-outline', title: 'Packaging', sub: 'Luxury Unboxing' },
-  ];
-
-  // Custom 4-feature highlights based on product category
-  const getProductSpecs = (p) => {
-    if (p.category === 'fashion') {
-      return [
-        { icon: 'shield-checkmark-outline', title: '100% Genuine', sub: 'Full Grain Leather' },
-        { icon: 'cut-outline', title: 'Artisanal Craft', sub: 'Hand-stitched' },
-        { icon: 'water-outline', title: 'Weatherproof', sub: 'Treated Lining' },
-        { icon: 'ribbon-outline', title: 'Italian Metal', sub: 'Gold Hardware' },
-      ];
-    } else if (p.category === 'beauty') {
-      return [
-        { icon: 'sparkles-outline', title: 'Eau de Parfum', sub: '25% Concentration' },
-        { icon: 'time-outline', title: '16hr Longevity', sub: 'All-day Sillage' },
-        { icon: 'leaf-outline', title: 'Clean Floral', sub: 'Natural Bergamot' },
-        { icon: 'flask-outline', title: 'French Glass', sub: 'Signature Bottle' },
-      ];
-    } else {
-      return [
-        { icon: 'heart-outline', title: 'Advanced', sub: 'Health Sensors' },
-        { icon: 'sunny-outline', title: '2000 nits', sub: 'Brightness' },
-        { icon: 'battery-charging-outline', title: 'All-day', sub: 'Battery' },
-        { icon: 'flash-outline', title: 'Fast Charging', sub: 'Support' },
-      ];
-    }
-  };
-
-  const specs = getProductSpecs(product);
-
-  const handleScroll = (event) => {
-    const slide = Math.round(event.nativeEvent.contentOffset.x / ARCH_WIDTH);
-    if (slide >= 0 && slide < ANGLE_SLIDES.length && slide !== activeSlide) {
-      setActiveSlide(slide);
-    }
-  };
+  const handleOpenGallery = (source) => openModal('image-gallery', { imageUrl: source, title: product.name });
 
   return (
     <SafeAreaView style={styles.container}>
@@ -127,7 +101,7 @@ export default function ProductDetailScreen() {
         <View style={styles.topHeaderRight}>
           <TouchableOpacity
             style={styles.circleBtn}
-            onPress={() => toggleWishlist(product.id)}
+            onPress={() => toggleWishlist(product)}
             activeOpacity={0.75}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
@@ -157,98 +131,31 @@ export default function ProductDetailScreen() {
         <View style={styles.heroSection}>
           {/* Left Column: Metadata, Hierarchy & Price */}
           <View style={styles.heroLeftCol}>
-            <View style={styles.verifiedMerchantPill}>
-              <Ionicons name="checkmark-circle" size={13} color="#C69B56" />
-              <Text style={styles.verifiedMerchantText}>Verified Merchant</Text>
-            </View>
-
             <Text style={styles.productNameTitle}>{product.name}</Text>
-
-            <TouchableOpacity
-              style={styles.ratingRow}
-              activeOpacity={0.8}
-              onPress={() => openModal('product-reviews', { product })}
-            >
-              <Ionicons name="star" size={14} color="#C69B56" />
-              <Text style={styles.ratingScoreText}>{product.rating}</Text>
-              <Text style={styles.reviewsCountText}>({product.reviewsCount} reviews)</Text>
-            </TouchableOpacity>
-
             <Text style={styles.priceHeadingText}>{product.formattedPrice}</Text>
-
-            {/* 3-Row Micro Trust Strip */}
-            <View style={styles.microTrustCol}>
-              <View style={styles.microTrustRow}>
-                <Ionicons name="shield-checkmark-outline" size={14} color="#5C6057" />
-                <Text style={styles.microTrustText}>1 Year Warranty</Text>
-              </View>
-
-              <View style={styles.microTrustRow}>
-                <Ionicons name="car-outline" size={14} color="#5C6057" />
-                <Text style={styles.microTrustText}>Fast Delivery</Text>
-              </View>
-
-              <View style={styles.microTrustRow}>
-                <Ionicons name="shield-outline" size={14} color="#5C6057" />
-                <Text style={styles.microTrustText}>100% Authentic</Text>
-              </View>
-            </View>
+            {product.merchantId ? <TouchableOpacity accessibilityRole="button" style={styles.sizePill}
+              onPress={() => navigate('merchant-store', { merchantId: product.merchantId, merchantName: product.merchant })}>
+              <Text>Visit {product.merchant}</Text>
+            </TouchableOpacity> : <Text>{product.merchant}</Text>}
           </View>
 
           {/* Right Column: Cathedral Arched Showcase Frame with Horizontal Sliding Angle Gallery */}
           <View style={[styles.heroRightCol, { width: ARCH_WIDTH }]}>
             <View style={styles.archedFrame}>
-              <ScrollView
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={handleScroll}
-                style={styles.archScrollView}
-                contentContainerStyle={{ width: ARCH_WIDTH * ANGLE_SLIDES.length }}
-              >
-                {ANGLE_SLIDES.map((slide, idx) => (
-                  <TouchableOpacity
-                    key={idx}
-                    style={[styles.archSlide, { width: ARCH_WIDTH }]}
-                    activeOpacity={0.92}
-                    onPress={handleOpenGallery}
-                  >
-                    {slide.type === 'image' ? (
-                      <Image
-                        source={slide.source}
-                        style={styles.archImage}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View style={styles.placeholderSlideContainer}>
-                        <View style={styles.placeholderIconCircle}>
-                          <Ionicons name={slide.icon} size={28} color="#C69B56" />
-                        </View>
-                        <Text style={styles.placeholderAngleKicker}>ANGLE 0{idx + 1}</Text>
-                        <Text style={styles.placeholderTitle}>{slide.title}</Text>
-                        <Text style={styles.placeholderSub}>{slide.sub}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
-              {/* Tap to Zoom Glassmorphism Capsule */}
-              <TouchableOpacity
-                style={styles.tapZoomCapsule}
-                activeOpacity={0.8}
-                onPress={handleOpenGallery}
-              >
-                <Ionicons name="search" size={12} color="#0F382C" />
-                <Text style={styles.tapZoomText}>Tap to zoom</Text>
-              </TouchableOpacity>
+              {images.length ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={event => setActiveSlide(Math.round(event.nativeEvent.contentOffset.x / ARCH_WIDTH))}>
+                {images.map((source, index) => <TouchableOpacity key={index} style={[styles.archSlide, { width: ARCH_WIDTH }]}
+                  accessibilityLabel="View product photo" onPress={() => handleOpenGallery(source)}>
+                  <Image source={source} style={styles.archImage} resizeMode="cover" />
+                </TouchableOpacity>)}
+              </ScrollView> : <Text style={styles.placeholderSub}>No photo available</Text>}
             </View>
           </View>
         </View>
 
         {/* Carousel Dash Dynamic Pagination Indicators */}
         <View style={styles.carouselDashRow}>
-          {ANGLE_SLIDES.map((_, idx) => {
+          {images.map((_, idx) => {
             const isActive = activeSlide === idx;
             return (
               <View
@@ -262,61 +169,25 @@ export default function ProductDetailScreen() {
           })}
         </View>
 
-        {/* Bento Selectors Card (Side-by-Side: Color & Size) */}
         <View style={styles.bentoSelectorsCard}>
-          {/* Left Sub-column: Color */}
           <View style={styles.selectorCol}>
-            <Text style={styles.selectorLabel}>Color</Text>
-            <View style={styles.swatchesRow}>
-              {(product.colors || ['#1C1C1E', '#E3DCD2', '#1B3B30']).map((cHex, idx) => {
-                const isSelected = selectedColor === cHex;
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    style={[
-                      styles.swatchCircleWrapper,
-                      isSelected && styles.swatchCircleSelected,
-                    ]}
-                    onPress={() => setSelectedColor(cHex)}
-                    activeOpacity={0.8}
-                  >
-                    <View style={[styles.swatchInner, { backgroundColor: cHex }]} />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Vertical Divider */}
-          <View style={styles.selectorDivider} />
-
-          {/* Right Sub-column: Size */}
-          <View style={styles.selectorCol}>
-            <Text style={styles.selectorLabel}>Size</Text>
+            <Text style={styles.selectorLabel}>Options</Text>
             <View style={styles.sizesRow}>
-              {(product.sizes || ['41mm', '45mm']).map((sz, idx) => {
-                const isSelected = selectedSize === sz;
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    style={[
-                      styles.sizePill,
-                      isSelected && styles.sizePillActive,
-                    ]}
-                    onPress={() => setSelectedSize(sz)}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.sizePillText,
-                        isSelected && styles.sizePillTextActive,
-                      ]}
-                    >
-                      {sz}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {listing.variants ? listing.variants.map(option => (
+                <TouchableOpacity key={option.id} disabled={!option.availableQuantity} accessibilityRole="button"
+                  accessibilityState={{ selected: option.id === variantId, disabled: !option.availableQuantity }}
+                  style={[styles.sizePill, option.id === variantId && styles.sizePillActive]} onPress={() => setVariantId(option.id)}>
+                  <Text style={[styles.sizePillText, option.id === variantId && styles.sizePillTextActive]}>
+                    {[option.title, option.optionSize, option.optionColor].filter((v,i,all) => v && all.indexOf(v) === i).join(' · ')}
+                    {!option.availableQuantity && ' · Sold out'}
+                  </Text>
+                </TouchableOpacity>
+              )) : <>
+                {listing.sizes?.map(size => <TouchableOpacity key={size} onPress={() => setDemoSize(size)} style={styles.sizePill}>
+                  <Text>{size === demoSize ? '✓ ' : ''}{size}</Text></TouchableOpacity>)}
+                {listing.colors?.map(color => <TouchableOpacity key={color} onPress={() => setDemoColor(color)} style={styles.sizePill}>
+                  <Text>{color === demoColor ? '✓ ' : ''}{color}</Text></TouchableOpacity>)}
+              </>}
             </View>
           </View>
         </View>
@@ -326,18 +197,6 @@ export default function ProductDetailScreen() {
           <Text style={styles.aboutTitle}>About This Item</Text>
           <Text style={styles.aboutBody}>{product.description}</Text>
 
-          {/* 4-Column Bento Feature Highlight Card */}
-          <View style={styles.specsBentoGrid}>
-            {specs.map((item, idx) => (
-              <View key={idx} style={styles.specBentoCell}>
-                <View style={styles.specIconWrap}>
-                  <Ionicons name={item.icon} size={20} color="#0F382C" />
-                </View>
-                <Text style={styles.specTitleText}>{item.title}</Text>
-                <Text style={styles.specSubText}>{item.sub}</Text>
-              </View>
-            ))}
-          </View>
         </View>
       </ScrollView>
 
@@ -362,27 +221,27 @@ export default function ProductDetailScreen() {
 
         <View style={styles.ctaButtonsGroup}>
           <TouchableOpacity
-            style={[styles.addBagBtn, product.merchantVacationMode && styles.btnDisabled]}
-            activeOpacity={product.merchantVacationMode ? 1 : 0.85}
-            onPress={product.merchantVacationMode ? undefined : handleAddToCart}
-            disabled={Boolean(product.merchantVacationMode)}
+            style={[styles.addBagBtn, unavailable && styles.btnDisabled]}
+            activeOpacity={unavailable ? 1 : 0.85}
+            onPress={unavailable ? undefined : handleAddToCart}
+            disabled={Boolean(unavailable)}
           >
-            <Ionicons name="bag-handle-outline" size={17} color={product.merchantVacationMode ? '#9CA3AF' : '#0F382C'} />
-            <Text style={[styles.addBagBtnText, product.merchantVacationMode && styles.btnTextDisabled]}>
-              {product.merchantVacationMode ? 'Store Away' : 'Add to Bag'}
+            <Ionicons name="bag-handle-outline" size={17} color={unavailable ? '#9CA3AF' : '#0F382C'} />
+            <Text style={[styles.addBagBtnText, unavailable && styles.btnTextDisabled]}>
+              {unavailable ? 'Unavailable' : 'Add to Bag'}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.buyNowBtn, product.merchantVacationMode && styles.btnDisabledDark]}
-            activeOpacity={product.merchantVacationMode ? 1 : 0.88}
-            onPress={product.merchantVacationMode ? undefined : handleBuyNow}
-            disabled={Boolean(product.merchantVacationMode)}
+            style={[styles.buyNowBtn, unavailable && styles.btnDisabledDark]}
+            activeOpacity={unavailable ? 1 : 0.88}
+            onPress={unavailable ? undefined : handleBuyNow}
+            disabled={Boolean(unavailable)}
           >
-            <Text style={[styles.buyNowBtnText, product.merchantVacationMode && styles.btnTextDisabled]}>
-              {product.merchantVacationMode ? 'Paused' : 'Buy Now'}
+            <Text style={[styles.buyNowBtnText, unavailable && styles.btnTextDisabled]}>
+              {unavailable ? (product.merchantVacationMode ? 'Store away' : 'Sold out') : 'Buy Now'}
             </Text>
-            <Ionicons name="arrow-forward" size={14} color={product.merchantVacationMode ? '#9CA3AF' : '#C69B56'} />
+            <Ionicons name="arrow-forward" size={14} color={unavailable ? '#9CA3AF' : '#C69B56'} />
           </TouchableOpacity>
         </View>
       </View>
@@ -437,25 +296,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 4,
   },
-  verifiedMerchantPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#FAF5EA',
-    alignSelf: 'flex-start',
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E8E2D2',
-    marginBottom: 8,
-  },
-  verifiedMerchantText: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#5C5446',
-  },
   productNameTitle: {
     fontSize: 25,
     fontFamily: 'PlayfairDisplay-Bold',
@@ -465,42 +305,12 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     marginBottom: 6,
   },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 8,
-  },
-  ratingScoreText: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
-  },
-  reviewsCountText: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
-  },
   priceHeadingText: {
     fontSize: 23,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
     color: '#0F382C',
     marginBottom: 12,
-  },
-  microTrustCol: {
-    gap: 6,
-  },
-  microTrustRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  microTrustText: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
   },
   heroRightCol: {
     alignItems: 'center',
@@ -522,10 +332,6 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  archScrollView: {
-    width: '100%',
-    height: '100%',
-  },
   archSlide: {
     height: 310,
     alignItems: 'center',
@@ -535,77 +341,12 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  placeholderSlideContainer: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#FAF7F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#DCD7CC',
-  },
-  placeholderIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  placeholderAngleKicker: {
-    fontSize: 9.5,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
-    letterSpacing: 1,
-    marginBottom: 2,
-  },
-  placeholderTitle: {
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-    textAlign: 'center',
-  },
   placeholderSub: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#7E827A',
     textAlign: 'center',
     marginTop: 2,
-  },
-  tapZoomCapsule: {
-    position: 'absolute',
-    bottom: 12,
-    right: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  tapZoomText: {
-    fontSize: 10,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
   },
   carouselDashRow: {
     flexDirection: 'row',
@@ -650,36 +391,6 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
     color: '#1A1D1A',
-  },
-  swatchesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  swatchCircleWrapper: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  swatchCircleSelected: {
-    borderColor: '#0F382C',
-  },
-  swatchInner: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.1)',
-  },
-  selectorDivider: {
-    width: 1,
-    height: 46,
-    backgroundColor: '#ECE8E1',
-    marginHorizontal: 12,
   },
   sizesRow: {
     flexDirection: 'row',
@@ -726,50 +437,6 @@ const styles = StyleSheet.create({
     color: '#5C6057',
     lineHeight: 20,
     marginBottom: 16,
-  },
-  specsBentoGrid: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 22,
-    padding: 16,
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  specBentoCell: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-  },
-  specIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-  },
-  specTitleText: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
-    textAlign: 'center',
-  },
-  specSubText: {
-    fontSize: 9.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
-    textAlign: 'center',
-    marginTop: 1,
   },
   bottomStickyBar: {
     position: 'absolute',

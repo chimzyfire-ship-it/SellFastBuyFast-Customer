@@ -32,7 +32,7 @@ export default function ProductCard({
 }) {
   const { openModal } = useNavigation();
   const itemWidth = cardWidth || CARD_WIDTH;
-  const imageSource = PRODUCT_ARCH_IMAGES[product.id] || { uri: product.image };
+  const imageSource = PRODUCT_ARCH_IMAGES[product.id] || (product.image ? { uri: product.image } : null);
 
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
@@ -60,7 +60,9 @@ export default function ProductCard({
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     } catch (e) {}
 
-    if (openModal) {
+    if (product.variants) {
+      onPress?.(product);
+    } else if (openModal) {
       openModal('product-quicklook', { product });
     }
   };
@@ -78,17 +80,17 @@ export default function ProductCard({
       >
         {/* Product Image on Clean Soft Neutral Surface */}
         <View style={[styles.imageContainer, { height: itemWidth - 20 }]}>
-          <Image
+          {!imageSource ? <Ionicons name="image-outline" size={28} color="#7E827A" /> : <Image
             source={imageSource}
             style={styles.productImage}
             resizeMode="cover"
-          />
+          />}
 
           {/* Floating Heart Button */}
           <TouchableOpacity
             style={styles.wishlistButton}
             activeOpacity={0.75}
-            onPress={() => onToggleWishlist && onToggleWishlist(product.id)}
+            onPress={() => onToggleWishlist && onToggleWishlist(product)}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityLabel={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
           >

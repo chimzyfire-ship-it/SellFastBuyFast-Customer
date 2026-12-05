@@ -39,10 +39,10 @@ export default function CheckoutReviewScreen() {
 
   const subtotal = quote.subtotalMinor / 100;
   const deliveryFee = quote.feeMinor / 100;
-  const total = subtotal + deliveryFee;
+  const total = (quote.subtotalMinor + quote.feeMinor) / 100;
 
   const handlePayPress = () => {
-    openModal('checkout-paystack', { totalAmount: total, quote });
+    openModal('checkout-paystack', { quote });
   };
 
   return (
@@ -163,7 +163,7 @@ export default function CheckoutReviewScreen() {
             {cart.map((item, idx) => (
               <View key={idx} style={styles.itemRow}>
                 <View style={styles.itemThumbWrapper}>
-                  <Image source={{ uri: item.product.image }} style={styles.itemThumb} resizeMode="cover" />
+                  {item.product.image && <Image source={{ uri: item.product.image }} style={styles.itemThumb} resizeMode="cover" />}
                 </View>
                 <View style={styles.itemInfoCol}>
                   <Text style={styles.itemNameText} numberOfLines={1}>
@@ -194,7 +194,7 @@ export default function CheckoutReviewScreen() {
           <View style={styles.divider} />
 
           <View style={styles.totalPriceRow}>
-            <Text style={styles.totalPriceLabel}>Estimated Total (NGN)</Text>
+            <Text style={styles.totalPriceLabel}>Total (NGN)</Text>
             <Text style={styles.totalPriceVal}>₦ {total.toLocaleString()}</Text>
           </View>
         </View>
