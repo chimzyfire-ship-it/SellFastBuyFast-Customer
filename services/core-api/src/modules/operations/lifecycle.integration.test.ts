@@ -50,10 +50,19 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
     __dirname,
     "../../../../../supabase/migrations",
   );
+  const existingFashion = id();
   for (const file of (await readdir(migrations))
     .filter((f) => f.endsWith(".sql"))
-    .sort())
+    .sort()) {
+    if (file === '20261002000001_seed_category_taxonomy.sql') {
+      await pg.query("insert into categories(id, name, slug) values ($1, 'Fashion', 'fashion')", [existingFashion]);
+    }
     await pg.exec(await readFile(path.join(migrations, file), "utf8"));
+  }
+  await t.test('Taxonomy seed attaches dresses to the existing Fashion category', async () => {
+    const result = await pg.query('select parent_id from categories where slug = $1', ['dresses']);
+    assert.deepEqual(result.rows, [{ parent_id: existingFashion }]);
+  });
   const database = adapt(drizzle(pg));
   await withDatabase(database, async () => {
     config.admin.cursorSecret = "isolated-test-cursor-secret-at-least32";
