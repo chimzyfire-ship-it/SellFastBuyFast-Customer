@@ -22,7 +22,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: services/core-api/package-lock.json
+          cache-dependency-path: |
+            services/core-api/package-lock.json
+            package-lock.json
       - run: npm ci --prefix services/core-api
       - run: npm --prefix services/core-api run build
       - run: npm --prefix services/core-api test
@@ -30,4 +32,12 @@ jobs:
       - run: npm --prefix admin-portal test
       - run: node --check vendor-portal/app.js && node --check vendor-portal/account-access.js
       - run: node --test vendor-portal/tests/*.test.mjs
+      - run: npm ci
+      - name: Build shopper bundles for Android, iOS and web
+        run: npm run build:shopper
+        env:
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_API_URL: https://api.example.invalid
+          EXPO_PUBLIC_SUPABASE_URL: https://auth.example.invalid
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
       - run: git diff --check
