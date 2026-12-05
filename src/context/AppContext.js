@@ -1,3 +1,4 @@
+import { bagLineKey } from '../services/cartPricing';
 import { demoDelivery } from '../services/checkoutService';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
@@ -63,7 +64,8 @@ export const AppProvider = ({ children }) => {
   const [cart, setCart] = useState([]);
 
   // Wishlist / Saved items
-  const [wishlist, setWishlist] = useState(['p1', 'p4']);
+  const [savedProducts, setSavedProducts] = useState(MOCKS_ENABLED ? PRODUCTS.filter(p => ['p1', 'p4'].includes(p.id)) : []);
+  const wishlist = savedProducts.map(product => product.id);
 
   // Saved Addresses
   const [addresses, setAddresses] = useState(demoDelivery ? [
@@ -127,11 +129,11 @@ export const AppProvider = ({ children }) => {
   const loadCatalogueData = useCallback(async () => {
     const request = ++catalogueRequest.current;
     setIsLoadingCatalogue(true);
-    const [categories, products] = await Promise.allSettled([fetchLiveCategories(), fetchLiveProducts('all')]);
+    const [categories, products] = await Promise.allSettled([fetchLiveCategories(), fetchLiveProducts({ pageSize: 24 })]);
     if (request !== catalogueRequest.current) return;
     setCategoryLoadFailed(categories.status === 'rejected');
     if (categories.status === 'fulfilled') setLiveCategories(categories.value);
-    if (products.status === 'fulfilled') setLiveProducts(products.value);
+    if (products.status === 'fulfilled') setLiveProducts(products.value.items);
     setIsLoadingCatalogue(false);
   }, []);
 
@@ -139,10 +141,7 @@ export const AppProvider = ({ children }) => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') void loadCatalogueData();
     });
-    const refreshTimer = setInterval(() => {
-      if (AppState.currentState === 'active') void loadCatalogueData();
-    }, 15000);
-    return () => { subscription.remove(); clearInterval(refreshTimer); };
+    return () => subscription.remove();
   }, [loadCatalogueData]);
 
   const refreshOrders = useCallback(async () => {
@@ -276,21 +275,18 @@ export const AppProvider = ({ children }) => {
   };
 
   // Wishlist Methods
-  const toggleWishlist = (productId) => {
-    if (wishlist.includes(productId)) {
-      setWishlist(wishlist.filter((id) => id !== productId));
-      showToast('Removed from Wishlist');
-    } else {
-      setWishlist([...wishlist, productId]);
-      showToast('Added to Wishlist');
-    }
+  const toggleWishlist = (product) => {
+    setSavedProducts(previous => previous.some(item => item.id === product.id)
+      ? previous.filter(item => item.id !== product.id)
+      : [...previous, product]);
+    showToast(wishlist.includes(product.id) ? 'Removed from Wishlist' : 'Added to Wishlist');
   };
 
   // Cart / Bag Methods with single-merchant enforcement
   const addToCart = (product, color, size, overrideConflict = false) => {
     if (cart.length > 0) {
-      const currentMerchant = cart[0].product.merchant;
-      if (currentMerchant !== product.merchant && !overrideConflict) {
+      const currentMerchant = cart[0].product.merchantId || cart[0].product.merchant;
+      if (currentMerchant !== (product.merchantId || product.merchant) && !overrideConflict) {
         // Trigger single-merchant conflict modal
         setPendingConflictProduct({ product, color, size });
         setIsMerchantConflictOpen(true);
@@ -298,28 +294,11 @@ export const AppProvider = ({ children }) => {
       }
     }
 
-    const existingIndex = cart.findIndex(
-      (item) =>
-        item.product.id === product.id &&
-        item.color === (color || product.colors?.[0]) &&
-        item.size === (size || product.sizes?.[0])
-    );
-
-    if (existingIndex > -1) {
-      const updated = [...cart];
-      updated[existingIndex].quantity += 1;
-      setCart(updated);
-    } else {
-      setCart([
-        ...cart,
-        {
-          product,
-          quantity: 1,
-          color: color || product.colors?.[0],
-          size: size || product.sizes?.[0],
-        },
-      ]);
-    }
+    const line = { product, quantity: 1, color: color || product.colors?.[0], size: size || product.sizes?.[0] };
+    const key = bagLineKey(line);
+    setCart(previous => previous.some(item => bagLineKey(item) === key)
+      ? previous.map(item => bagLineKey(item) === key ? { ...line, quantity: item.quantity + 1 } : item)
+      : [...previous, line]);
     showToast(`Added "${product.name}" to Bag`);
     return true;
   };
@@ -346,21 +325,29 @@ export const AppProvider = ({ children }) => {
     setIsMerchantConflictOpen(false);
   };
 
-  const updateCartQuantity = (productId, newQty) => {
+  const updateCartQuantity = (lineKey, newQty) => {
     if (newQty <= 0) {
-      removeFromCart(productId);
+      removeFromCart(lineKey);
       return;
     }
     setCart(
-      cart.map((item) =>
-        item.product.id === productId ? { ...item, quantity: newQty } : item
+      previous => previous.map((item) =>
+        bagLineKey(item) === lineKey ? { ...item, quantity: newQty } : item
       )
     );
   };
 
-  const removeFromCart = (productId) => {
-    setCart(cart.filter((item) => item.product.id !== productId));
+  const removeFromCart = (lineKey) => {
+    setCart(previous => previous.filter((item) => bagLineKey(item) !== lineKey));
     showToast('Item removed from Bag');
+  };
+
+  const acceptQuotedPrices = (quotedCart, prices) => {
+    setCart(current => current !== quotedCart ? current : current.map(line => {
+      const priceMinor = prices.get(line.product.defaultVariantId);
+      const price = priceMinor / 100;
+      return { ...line, product: { ...line.product, priceMinor, price, formattedPrice: '₦ ' + price.toLocaleString() } };
+    }));
   };
 
   const clearCart = () => {
@@ -525,12 +512,14 @@ export const AppProvider = ({ children }) => {
         addToCart,
         updateCartQuantity,
         removeFromCart,
+        acceptQuotedPrices,
         clearCart,
         addDemoOrder,
         pendingConflictProduct,
         isMerchantConflictOpen,
         replaceCartWithProduct,
         cancelMerchantConflict,
+        savedProducts,
         wishlist,
         toggleWishlist,
         addresses,

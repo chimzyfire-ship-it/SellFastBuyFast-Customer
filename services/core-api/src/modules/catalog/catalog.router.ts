@@ -121,13 +121,15 @@ const parentCategory = alias(categories, 'parent_category');
 const pageQuery = z.object({
   pageSize: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).optional(),
   after: z.string().uuid().optional(),
+  merchantId: z.string().uuid().optional(),
+  q: z.string().trim().min(1).max(120).optional(),
 });
 
 // GET /v1/catalog/products
 catalogRouter.get('/products', async (req: Request, res: Response) => {
   try {
     const { categoryId, categorySlug, subCategorySlug, featured, search } = req.query;
-    const { pageSize, after } = pageQuery.parse(req.query);
+    const { pageSize, after, merchantId, q } = pageQuery.parse(req.query);
     if (after && !pageSize) throw errors.validation('A page size is required with a cursor.');
 
     // Approval controls listing visibility. Store registration is reviewed separately;
@@ -143,6 +145,20 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
     }
     if (typeof subCategorySlug === 'string' && subCategorySlug) {
       conditions.push(isNotNull(categories.parentId), eq(categories.slug, subCategorySlug));
+    }
+    if (merchantId) conditions.push(eq(products.merchantId, merchantId));
+    if (q) {
+      // Match the existing GIN index, including prefixes while shoppers type.
+      const tokens = q.match(/[\p{L}\p{N}]+/gu) ?? [];
+      const term = tokens.join(' ');
+      const prefix = tokens.map(token => token + ':*').join(' & ');
+      conditions.push(tokens.length ? or(
+        sql`to_tsvector('english', coalesce(${products.title}, '') || ' ' || coalesce(${products.brand}, '') || ' ' || coalesce(${products.description}, ''))
+            @@ to_tsquery('english', ${prefix})`,
+        inArray(products.merchantId, db.select({ id: merchants.id }).from(merchants).where(ilike(merchants.businessName, '%' + term + '%'))),
+        ilike(categories.name, '%' + term + '%'),
+        ilike(parentCategory.name, '%' + term + '%'),
+      )! : sql`false`);
     }
     if (after) {
       conditions.push(gt(products.id, after));
@@ -230,6 +246,7 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
 catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+    if (!z.string().uuid().safeParse(id).success) throw errors.notFound('Product not found.');
 
     const [product] = await db
       .select({
@@ -239,6 +256,8 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
         merchantSlug: merchants.slug,
         merchantVacationMode: merchants.vacationMode,
         categoryId: products.categoryId,
+        categorySlug: sql<string | null>`coalesce(${parentCategory.slug}, ${categories.slug})`,
+        subCategorySlug: sql<string | null>`case when ${categories.parentId} is not null then ${categories.slug} end`,
         brandId: products.brandId,
         title: products.title,
         slug: products.slug,
@@ -259,6 +278,8 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
       })
       .from(products)
       .innerJoin(merchants, eq(products.merchantId, merchants.id))
+      .leftJoin(categories, eq(products.categoryId, categories.id))
+      .leftJoin(parentCategory, eq(categories.parentId, parentCategory.id))
       .where(and(
         eq(products.id, id),
         eq(products.status, 'published'),
@@ -301,7 +322,7 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
         media,
       }
     });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: { code: 'CATALOG_ERROR', message: err.message } });
+  } catch (err) {
+    sendError(res, err);
   }
 });

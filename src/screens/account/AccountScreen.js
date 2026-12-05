@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Image,
   SafeAreaView,
-  Platform,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,15 +16,9 @@ import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function AccountScreen() {
   const { user, signOut, orders, wishlist, notifications, showToast } = useApp();
-  const { navigate, openModal } = useNavigation();
+  const { navigate } = useNavigation();
 
   const unreadNotifsCount = notifications.filter((n) => !n.read).length;
-
-  const handleOpenVouchers = () => {
-    openModal('voucher-selector', {
-      onSelectVoucher: (v) => showToast && showToast(`Voucher ${v.code} applied`),
-    });
-  };
 
   const handleSellerInfo = () => {
     Alert.alert(
@@ -138,24 +131,6 @@ export default function AccountScreen() {
               <View style={styles.menuTextWrap}>
                 <Text style={styles.menuTitle}>Returns & Refunds</Text>
                 <Text style={styles.menuSub}>Track return requests and refund updates</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.menuItem, { borderBottomWidth: 0 }]}
-              activeOpacity={0.75}
-              onPress={handleOpenVouchers}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="pricetag-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Vouchers & Store Credits</Text>
-                <Text style={styles.menuSub}>Apply promo codes & view balances</Text>
-              </View>
-              <View style={[styles.badgePill, { backgroundColor: '#FAF4E8' }]}>
-                <Text style={[styles.badgeText, { color: '#8C682A' }]}>₦ 15,000</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color="#7E827A" />
             </TouchableOpacity>

@@ -39,7 +39,6 @@ export default function HomeScreen() {
   } = useApp();
   const { navigate, openModal } = useNavigation();
 
-  const [activeCategory, setActiveCategory] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
   const [campaigns, setCampaigns] = useState([]);
   useEffect(() => {
@@ -73,9 +72,6 @@ export default function HomeScreen() {
   };
 
   const productsToDisplay = liveProducts || [];
-  const filteredProducts = productsToDisplay.filter((p) =>
-    activeCategory === "all" ? true : p.category === activeCategory,
-  );
 
   return (
     <ScrollView
@@ -127,13 +123,9 @@ export default function HomeScreen() {
       {/* 3. Category Segmented Card Dock */}
       <CategoryNav
         categories={liveCategories}
-        activeCategoryId={activeCategory}
+        activeCategoryId="all"
         onSelectCategory={(id) => {
-          if (id === "more") {
-            navigate("category", { categorySlug: "all" });
-          } else {
-            setActiveCategory(id);
-          }
+          if (id !== "all") navigate("category", { categorySlug: id === "more" ? "all" : id });
         }}
       />
 
@@ -155,9 +147,7 @@ export default function HomeScreen() {
       <View style={styles.sectionHeader}>
         <View style={styles.titleTextWrapper}>
           <Text style={styles.sectionTitle}>
-            {activeCategory === "all"
-              ? "Top Picks For You"
-              : `${liveCategories.find((c) => c.id === activeCategory)?.name || activeCategory} Collection`}
+            Top Picks For You
           </Text>
           <Text style={styles.sectionSub}>
             Handpicked quality, just for you
@@ -167,7 +157,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           style={styles.seeAllContainer}
           activeOpacity={0.75}
-          onPress={() => navigate("category", { categorySlug: activeCategory })}
+          onPress={() => navigate("category", { categorySlug: "all" })}
           accessibilityRole="button"
           accessibilityLabel="View all products"
         >
@@ -195,7 +185,7 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.horizontalProductsContent}
           >
-            {filteredProducts.map((item) => (
+            {productsToDisplay.map((item) => (
               <ProductCard
                 key={item.id}
                 product={item}
@@ -209,7 +199,7 @@ export default function HomeScreen() {
 
           {/* 2-Column Grid of Remaining Curated Items */}
           <View style={styles.productGrid}>
-            {filteredProducts.slice(3).map((item) => (
+            {productsToDisplay.slice(3).map((item) => (
               <ProductCard
                 key={item.id}
                 product={item}

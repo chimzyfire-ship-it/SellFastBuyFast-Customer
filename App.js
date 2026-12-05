@@ -35,7 +35,6 @@ import SearchFiltersModal from './src/screens/discovery/SearchFiltersModal';
 import MerchantConflictModal from './src/screens/checkout/MerchantConflictModal';
 import PaystackPaymentScreen from './src/screens/checkout/PaystackPaymentScreen';
 import ProductReviewsModal from './src/components/ProductReviewsModal';
-import VoucherSelectorModal from './src/components/VoucherSelectorModal';
 import ImageGalleryModal from './src/components/ImageGalleryModal';
 import InvoiceViewerModal from './src/components/InvoiceViewerModal';
 import ProductQuickLookModal from './src/components/ProductQuickLookModal';
@@ -264,7 +263,6 @@ function AppContent() {
       <MerchantConflictModal />
       <PaystackPaymentScreen />
       <ProductReviewsModal />
-      <VoucherSelectorModal />
       <ImageGalleryModal />
       <InvoiceViewerModal />
       <ProductQuickLookModal />

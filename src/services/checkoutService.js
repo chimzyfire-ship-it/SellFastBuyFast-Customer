@@ -1,3 +1,4 @@
+import { bagSubtotalMinor } from './cartPricing';
 import { apiRequest, createIdempotencyKey } from './apiClient';
 
 const redirectUrl = 'sellfastbuyfast://payment/callback';
@@ -36,7 +37,7 @@ export async function getDeliveryQuote(cart, address) {
   if (demoDelivery) {
     return {
       demo: true, feeMinor: 450000, courierName: 'Demo delivery',
-      subtotalMinor: cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0),
+      subtotalMinor: bagSubtotalMinor(cart),
     };
   }
   return apiRequest('/v1/orders/delivery-quote', {

@@ -48,7 +48,10 @@ export async function parcelForQuote(exec: typeof db | Tx, input: Input) {
       and not m.vacation_mode and p.status='published'
       and ${inArray(sql`v.id`, [...quantities.keys()])}
     order by v.id`) as unknown as ParcelLine[];
-  if (lines.length !== quantities.size || !lines[0].pickup) {
+  if (lines.length !== quantities.size) {
+    throw errors.conflict('ITEM_UNAVAILABLE', 'One or more items in your bag are unavailable for checkout.');
+  }
+  if (!lines[0].pickup) {
     throw errors.conflict('DELIVERY_UNAVAILABLE', 'Pickup is unavailable for this bag.');
   }
 
@@ -74,7 +77,8 @@ export async function parcelForQuote(exec: typeof db | Tx, input: Input) {
     input.merchantId, input.deliveryAddress, lines.map(({ pickupVersion, ...line }) =>
       pickupVersion ? [line, quantities.get(line.id), pickupVersion] : [line, quantities.get(line.id)]),
   ])).digest('hex');
-  return { inputHash, subtotalMinor, dimension, items, pickup: lines[0].pickup, category, sla: lines[0].sla };
+  const itemPrices = lines.map(line => ({ variantId: line.id, unitPriceMinor: Number(line.price) }));
+  return { inputHash, itemPrices, subtotalMinor, dimension, items, pickup: lines[0].pickup, category, sla: lines[0].sla };
 }
 
 const providerUnavailable = () => errors.unavailable('DELIVERY_PROVIDER_UNAVAILABLE', 'Delivery rates are temporarily unavailable. Please try again.');
@@ -134,6 +138,6 @@ export async function quoteDelivery(input: Input, buyerId: string, email: string
     requestToken: data.request_token, courierId: String(rate.courier_id), serviceCode: rate.service_code,
     courierName: rate.courier_name, deliveryEta: rate.delivery_eta, expiresAt: new Date(Date.now() + 15 * 60000),
   }).returning({ id: deliveryQuotes.id, expiresAt: deliveryQuotes.expiresAt });
-  return { ...quote, subtotalMinor: parcel.subtotalMinor, feeMinor: rate.feeMinor, currency: 'NGN',
+  return { ...quote, itemPrices: parcel.itemPrices, subtotalMinor: parcel.subtotalMinor, feeMinor: rate.feeMinor, currency: 'NGN',
     courierName: rate.courier_name, pickupDate, deliveryEta: rate.delivery_eta ?? null };
 }

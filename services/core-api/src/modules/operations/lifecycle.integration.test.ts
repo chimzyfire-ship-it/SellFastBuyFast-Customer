@@ -666,6 +666,25 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.deepEqual([...first.items, ...last.items].map(p => p.id), all.body.data.map((p: any) => p.id));
       assert.equal((await request(path + '&after=bad&pageSize=1', null)).status, 400);
       assert.equal((await request(path + '&pageSize=100000', null)).status, 400);
+      const lookup = async (query: string) => {
+        const result = await request('/v1/catalog/products?pageSize=24&' + query, null);
+        assert.equal(result.status, 200, JSON.stringify(result.body));
+        return result.body.data.items.map((item: { id: string }) => item.id);
+      };
+      assert.deepEqual(await lookup('q=CATALOGUE%20dre'), [dress]);
+      assert.ok((await lookup('q=Lifecycle%20Store')).includes(dress));
+      assert.deepEqual(await lookup('q=Catalogue&merchantId=' + merchant), [coat, dress, jacket].sort());
+      assert.deepEqual(await lookup('q=Catalogue&merchantId=' + id()), []);
+      assert.deepEqual(await lookup('q=%25'), []);
+      const detail = '/v1/catalog/products/' + dress;
+      const live = (await request(detail, null)).body.data;
+      assert.deepEqual([live.id, live.merchantId, live.subCategorySlug], [dress, merchant, 'dresses']);
+      await db.execute(sql`update products set status='draft' where id=${dress}`);
+      assert.equal((await request(detail, null)).status, 404);
+      assert.equal((await request('/v1/catalog/products/missing', null)).status, 404);
+      assert.deepEqual(await lookup('q=Catalogue%20dress'), []);
+      assert.ok(!(await lookup('merchantId=' + merchant)).includes(dress));
+      assert.ok(!(await lookup('categorySlug=fashion')).includes(dress));
     });
     await t.test('Checkout uses a single buyer-bound, unexpired courier quote', async (t) => {
       const input = {
@@ -703,11 +722,15 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       rates = [{...courier, service_type: 'dropoff'}];
       assert.equal((await quote()).body.error.code, 'DELIVERY_UNAVAILABLE');
       rates = [courier];
+      await db.execute(sql`update products set status='draft' where id=${product}`);
+      assert.equal((await quote()).body.error.code, 'ITEM_UNAVAILABLE');
+      await db.execute(sql`update products set status='published' where id=${product}`);
       const response = await quote();
       assert.equal(response.status, 200, JSON.stringify(response.body));
       const saved = response.body.data;
       assert.equal(saved.feeMinor, 310075);
       assert.equal(saved.subtotalMinor, 20000);
+      assert.deepEqual(saved.itemPrices, [{ variantId: variant, unitPriceMinor: 10000 }]);
       assert.equal(JSON.stringify(saved).includes('internal-only'), false);
 
       config.paymentMode = 'paystack';
@@ -729,6 +752,10 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
       assert.equal(initialize.mock.callCount(), 0);
       await db.execute(sql`update delivery_pickups set version=0 where merchant_id=${merchant}`);
+      await db.execute(sql`update product_variants set price_minor=10001 where id=${variant}`);
+      assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
+      assert.equal(initialize.mock.callCount(), 0);
+      await db.execute(sql`update product_variants set price_minor=10000 where id=${variant}`);
       const retryKey = id();
       const placed = await submit(checkout, buyer, retryKey);
       assert.equal(placed.status, 201, JSON.stringify(placed.body));
