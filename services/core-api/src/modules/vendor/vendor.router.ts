@@ -2,7 +2,7 @@ import { reviewCommand, requireFinancialEnabled } from '../admin/admin.legacy.js
 import crypto from 'node:crypto';
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import {
   auditEvents,
@@ -16,6 +16,8 @@ import {
   profiles,
   returnRequests,
 } from '../../db/schema.js';
+import { applicableRules, listingPricing, platformPricing } from '../orders/listingPricing.js';
+import { commission, includedVat } from '../orders/pricing.js';
 import { encryptKycValue } from '../../lib/kyc.js';
 import { errors, sendError } from '../../lib/errors.js';
 import { supabaseAdmin } from '../../lib/supabase.js';
@@ -393,6 +395,34 @@ vendorRouter.put('/merchant/:merchantId/pickup', async (req: Request, res: Respo
   }
 });
 
+vendorRouter.post('/merchant/:merchantId/pricing-preview', async (req,res) => {
+  try {
+    const merchant = await merchantForRequest(req, req.params.merchantId);
+    const input = z.object({ categoryId:z.string().uuid(), productId:z.string().uuid().optional(),
+      prices:z.array(z.number().int().safe().nonnegative()).min(1).max(101) }).parse(req.body);
+    let legacy: number | null = null;
+    if (input.productId) {
+      const [product] = await db.execute(sql`select p.category_id,t.rate_bps from products p left join product_vat_rates t on t.product_id=p.id
+        where p.id=${input.productId} and p.merchant_id=${merchant.id}`);
+      if (!product) throw errors.notFound('Product not found.');
+      if (product.category_id === input.categoryId && product.rate_bps != null) legacy = Number(product.rate_bps);
+    }
+    const rules = await applicableRules(db,merchant.id,[input.categoryId],input.productId ? [input.productId] : []);
+    const rule = listingPricing(rules,input.categoryId,input.productId ?? null,legacy);
+    const platform = platformPricing(rules);
+    const [scheduled] = await db.execute(sql`select effective_at,commission_bps from listing_pricing_rules
+      where effective_at>statement_timestamp() and (merchant_id is null or
+        (merchant_id=${merchant.id} and category_id=${input.categoryId} and (product_id is null or product_id=${input.productId ?? null})))
+      order by effective_at,id desc limit 1`);
+    res.json({success:true,data:{...rule,upcoming:scheduled ?? null,items:input.prices.map(price => {
+      const fee = rule.commissionBps === null ? null : commission(price,rule.commissionBps);
+      return {price,fee,proceeds:fee === null ? null : price-fee,
+        commissionVat:fee === null || platform.commissionVatBps === null ? null : includedVat(fee,platform.commissionVatBps),
+        vat:rule.vatBps === null ? null : includedVat(price,rule.vatBps)};
+    })}});
+  } catch(e) { sendError(res,e); }
+});
+
 vendorRouter.get('/merchant/:merchantId/overview', async (req: Request, res: Response) => {
   try {
     const merchant = await merchantForRequest(req, req.params.merchantId);
@@ -426,6 +456,7 @@ vendorRouter.get('/merchant/:merchantId/overview', async (req: Request, res: Res
       open: returnRows.filter((request) => ['requested', 'approved', 'received', 'refund_initiated'].includes(request.status)).length,
       requested: returnRows.filter((request) => request.status === 'requested').length,
     };
+    const pricing = platformPricing(await applicableRules(db,merchantId,[],[]));
     const role = req.user!.merchantRoles[merchantId];
     const verification = verificationRows[0] ?? { status: 'not_submitted', rejectionReason: null, updatedAt: null };
 
@@ -439,6 +470,7 @@ vendorRouter.get('/merchant/:merchantId/overview', async (req: Request, res: Res
           canEditProfile: role === 'owner' || role === 'manager',
           canSubmitRegistration: role === 'owner',
         },
+        commissionRateBps: pricing.policyVersion ? pricing.platformCommissionBps : null,
         catalogue,
         fulfilment,
         returnRequests: returnsSummary,

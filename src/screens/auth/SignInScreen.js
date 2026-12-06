@@ -12,14 +12,13 @@ import { COLORS } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import AuthLayout from '../../components/auth/AuthLayout';
-import SocialAuthButtons from '../../components/auth/SocialAuthButtons';
 
 export default function SignInScreen() {
-  const { signIn, intendedRoute, setIntendedRoute, showToast } = useApp();
-  const { navigate, reset } = useNavigation();
+  const { signIn } = useApp();
+  const { navigate } = useNavigation();
 
-  const [email, setEmail] = useState('amina.bello@example.ng');
-  const [password, setPassword] = useState('••••••••');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -28,7 +27,7 @@ export default function SignInScreen() {
   const validateForm = () => {
     const newErrors = {};
     if (!email.trim()) {
-      newErrors.email = 'Email address or phone number is required';
+      newErrors.email = 'Email address is required';
     }
     if (!password) {
       newErrors.password = 'Password is required';
@@ -44,30 +43,9 @@ export default function SignInScreen() {
     setIsLoading(true);
 
     try {
-      const res = await signIn(email, password);
-      if (res?.success !== false) {
-        if (intendedRoute) {
-          const target = intendedRoute;
-          setIntendedRoute(null);
-          reset(target.name, target.params);
-        } else {
-          reset('home');
-        }
-      }
+      await signIn(email.trim(), password);
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleSocialSignIn = (provider) => {
-    signIn('social.user@example.ng', 'password123');
-    showToast(`Signed in with ${provider}`);
-    if (intendedRoute) {
-      const target = intendedRoute;
-      setIntendedRoute(null);
-      reset(target.name, target.params);
-    } else {
-      reset('home');
     }
   };
 
@@ -80,7 +58,7 @@ export default function SignInScreen() {
       <View style={styles.formContainer}>
         {/* Email or Phone Input */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Email Address or Phone Number</Text>
+          <Text style={styles.label}>Email address</Text>
           <View
             style={[
               styles.inputWrapper,
@@ -204,19 +182,6 @@ export default function SignInScreen() {
             </View>
           )}
         </TouchableOpacity>
-
-        {/* Divider */}
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or continue with</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        {/* Professional Google & Apple Button Pills */}
-        <SocialAuthButtons
-          onGooglePress={() => handleSocialSignIn('Google')}
-          onApplePress={() => handleSocialSignIn('Apple')}
-        />
 
         {/* Switch to Sign Up */}
         <View style={styles.cardFooter}>

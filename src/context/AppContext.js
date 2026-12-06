@@ -1,7 +1,8 @@
 import { bagLineKey } from '../services/cartPricing';
-import { demoDelivery } from '../services/checkoutService';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { AppState } from 'react-native';
+import { ActivityIndicator, AppState, Button, SafeAreaView, Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createShoppingStorage } from '../services/shoppingStorage';
 import { PRODUCTS, CATEGORIES } from '../data/mockData';
 import { supabase } from '../lib/supabase';
 import { fetchLiveCategories, fetchLiveProducts } from '../services/catalogService';
@@ -44,7 +45,66 @@ function mapAuthUser(authUser) {
   };
 }
 
-export const AppProvider = ({ children }) => {
+const shoppingStorage = createShoppingStorage(AsyncStorage);
+
+export function AppProvider({ children }) {
+  const [authUser, setAuthUser] = useState(undefined);
+  const handoff = useRef(null);
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+  if (authUser === undefined) return <ActivityIndicator accessibilityLabel="Opening your account" />;
+  return <ShoppingSession key={authUser?.id || 'guest'} authUser={authUser} handoff={handoff}>{children}</ShoppingSession>;
+}
+
+function ShoppingSession({ children, authUser, handoff }) {
+  const owner = authUser?.id;
+  const [initial, setInitial] = useState(owner ? undefined : {});
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!owner) return;
+    let current = true;
+    setError('');
+    shoppingStorage.load(owner).then(stored => {
+      if (!current) return;
+      const guest = handoff.current;
+      handoff.current = null;
+      setInitial({
+        ...stored,
+        cart: stored?.cart?.length ? stored.cart : guest?.cart || [],
+        guestCart: stored?.cart?.length && guest?.cart?.length ? guest.cart : null,
+        savedProducts: [...new Map([...(stored?.savedProducts || []), ...(guest?.savedProducts || [])].map(p => [p.id, p])).values()],
+        route: guest?.route || { name: 'home' },
+      });
+    }).catch(() => { if (current) setError('Your saved shopping could not be opened.'); });
+    return () => { current = false; };
+  }, [owner, attempt, handoff]);
+  if (error) return <SafeAreaView>
+    <Text accessibilityRole="alert">{error}</Text>
+    <Button title="Try again" onPress={() => setAttempt(n => n + 1)} />
+    <Button title="Continue without saving this visit" onPress={() => {
+      handoff.current = null;
+      setInitial({ sessionOnly: true, route: { name: 'home' } });
+      setError('');
+    }} />
+  </SafeAreaView>;
+  if (!initial) return <ActivityIndicator accessibilityLabel="Opening saved shopping" />;
+  if (initial.guestCart) {
+    const choose = cart => setInitial({ ...initial, guestCart: null, cart, route: { name: 'bag' } });
+    return <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16 }}>
+      <Text accessibilityRole="header">Which bag would you like to keep?</Text>
+      <Button title={'Saved bag · ' + initial.cart[0].product.merchant} onPress={() => choose(initial.cart)} />
+      <Button title={'Bag from this visit · ' + initial.guestCart[0].product.merchant} onPress={() => choose(initial.guestCart)} />
+    </SafeAreaView>;
+  }
+  return <ShopperProvider initial={initial} authUser={authUser} handoff={handoff}>{children}</ShopperProvider>;
+}
+
+const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   // Live Catalogue State
   const [liveCategories, setLiveCategories] = useState(MOCKS_ENABLED ? CATEGORIES : []);
   const [liveProducts, setLiveProducts] = useState(MOCKS_ENABLED ? PRODUCTS : []);
@@ -53,51 +113,33 @@ export const AppProvider = ({ children }) => {
   const [isLoadingCatalogue, setIsLoadingCatalogue] = useState(false);
 
   // Authentication State
-  const [user, setUser] = useState(GUEST_USER);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authLoading, setAuthLoading] = useState(true);
+  const user = authUser ? mapAuthUser(authUser) : GUEST_USER;
+  const isAuthenticated = Boolean(authUser);
+  const [authLoading, setAuthLoading] = useState(false);
 
   // Intent preservation for Auth redirect
   const [intendedRoute, setIntendedRoute] = useState(null);
 
   // Cart / Bag state (v1 rule: single merchant per bag)
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState(initial.cart || []);
 
   // Wishlist / Saved items
-  const [savedProducts, setSavedProducts] = useState(MOCKS_ENABLED ? PRODUCTS.filter(p => ['p1', 'p4'].includes(p.id)) : []);
+  const [savedProducts, setSavedProducts] = useState(initial.savedProducts || []);
   const wishlist = savedProducts.map(product => product.id);
 
   // Saved Addresses
-  const [addresses, setAddresses] = useState(demoDelivery ? [
-    {
-      id: 'addr_1',
-      title: 'Home (Primary)',
-      recipient: 'Amina Bello',
-      phone: '+234 803 123 4567',
-      street: '14b Admiralty Way, Victoria Island',
-      city: 'Lagos',
-      state: 'Lagos State',
-      isDefault: true,
-    },
-    {
-      id: 'addr_2',
-      title: 'Work Studio',
-      recipient: 'Amina Bello',
-      phone: '+234 803 123 4567',
-      street: 'Plot 88, Commercial Avenue, Yaba',
-      city: 'Lagos',
-      state: 'Lagos State',
-      isDefault: false,
-    },
-  ] : []);
-  const [selectedAddressId, setSelectedAddressId] = useState('addr_1');
-
+  const [addresses, setAddresses] = useState(initial.addresses || []);
+  const [selectedAddressId, setSelectedAddressId] = useState(initial.selectedAddressId ?? addresses.find(a => a.isDefault)?.id ?? null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveAttempt, setSaveAttempt] = useState(0);
   useEffect(() => {
-    if (!demoDelivery) {
-      setAddresses([]);
-      setSelectedAddressId(null);
-    }
-  }, [user.id]);
+    if (!user.id || initial.sessionOnly) return;
+    let current = true;
+    shoppingStorage.save(user.id, { cart, savedProducts, addresses, selectedAddressId })
+      .then(() => { if (current) setSaveFailed(false); })
+      .catch(() => { if (current) setSaveFailed(true); });
+    return () => { current = false; };
+  }, [user.id, initial.sessionOnly, cart, savedProducts, addresses, selectedAddressId, saveAttempt]);
 
   // Orders State
   const [orders, setOrders] = useState([]);
@@ -177,57 +219,27 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     loadCatalogueData();
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        setUser(mapAuthUser(session.user));
-        setIsAuthenticated(true);
-        void refreshOrders().catch(() => {});
-        void refreshCustomerCare().catch(() => {});
-      } else {
-        setUser(GUEST_USER);
-        setIsAuthenticated(false);
-      }
-      setAuthLoading(false);
-    });
+    if (isAuthenticated) {
+      void refreshOrders().catch(() => {});
+      void refreshCustomerCare().catch(() => {});
+    }
+  }, [loadCatalogueData, refreshCustomerCare, refreshOrders, isAuthenticated]);
 
-    // Listen for Auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setUser(mapAuthUser(session.user));
-        setIsAuthenticated(true);
-        void refreshOrders().catch(() => {});
-        void refreshCustomerCare().catch(() => {});
-      } else {
-        setUser(GUEST_USER);
-        setIsAuthenticated(false);
-        setOrders([]);
-        setTickets([]);
-        setReturnRequests([]);
-        setDisputes([]);
-        setNotifications([]);
-      }
-    });
-
-    return () => {
-      subscription?.unsubscribe();
-    };
-  }, [loadCatalogueData, refreshCustomerCare, refreshOrders]);
-
-  // Auth Methods (Supabase Powered with Local Fallback)
+  function rememberGuest() {
+    if (!isAuthenticated) handoff.current = { cart, savedProducts, route: intendedRoute };
+  }
+  // Auth methods
   const signIn = async (emailOrPhone, password) => {
     setAuthLoading(true);
     try {
       if (!emailOrPhone.includes('@')) throw new Error('Sign in with your email address.');
-      const { data, error } = await supabase.auth.signInWithPassword({ email: emailOrPhone, password });
+      rememberGuest();
+      const { data, error } = await supabase.auth.signInWithPassword({ email: emailOrPhone.trim(), password });
       if (error) throw error;
       if (!data?.user) throw new Error('Sign in did not return a user session.');
-      setUser(mapAuthUser(data.user));
-      setIsAuthenticated(true);
-      await refreshOrders().catch(() => []);
-      await refreshCustomerCare().catch(() => ({}));
-      showToast('Signed in successfully');
       return { success: true };
     } catch (err) {
+      handoff.current = null;
       showToast(err.message || 'Failed to sign in');
       return { success: false, error: err.message };
     } finally {
@@ -239,18 +251,19 @@ export const AppProvider = ({ children }) => {
     setAuthLoading(true);
     try {
       if (!email.includes('@')) throw new Error('A valid email address is required.');
+      rememberGuest();
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: email.trim(),
         password,
         options: { data: { full_name: name, phone }, emailRedirectTo: `${process.env.EXPO_PUBLIC_ACCOUNT_URL || 'https://www.sellfastbuyfast.com'}/account-access.html` },
       });
       if (error) throw error;
       if (!data?.user) throw new Error('Account creation did not return a user.');
-      setUser(mapAuthUser(data.user));
-      setIsAuthenticated(Boolean(data.session));
+      if (!data.session) handoff.current = null;
       showToast(data.session ? 'Account created successfully' : 'Check your email to confirm your account');
       return { success: true, requiresEmailConfirmation: !data.session };
     } catch (err) {
+      handoff.current = null;
       showToast(err.message || 'Failed to create account');
       return { success: false, error: err.message };
     } finally {
@@ -260,18 +273,11 @@ export const AppProvider = ({ children }) => {
 
   const signOut = async () => {
     try {
-      await supabase.auth.signOut();
-    } catch {
-      // ignore
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    } catch (error) {
+      showToast(error.message || 'Could not sign out. Please try again.');
     }
-    setUser(GUEST_USER);
-    setIsAuthenticated(false);
-    setOrders([]);
-    setTickets([]);
-    setReturnRequests([]);
-    setDisputes([]);
-    setNotifications([]);
-    showToast('Signed out of account');
   };
 
   // Wishlist Methods
@@ -371,7 +377,7 @@ export const AppProvider = ({ children }) => {
     } else {
       setAddresses([...addresses, created]);
     }
-    showToast('Address saved successfully');
+    showToast('Address added');
     return created.id;
   };
 
@@ -497,6 +503,7 @@ export const AppProvider = ({ children }) => {
       value={{
         user,
         isAuthenticated,
+        initialRoute: initial.route,
         authLoading,
         signIn,
         signUp,
@@ -545,6 +552,8 @@ export const AppProvider = ({ children }) => {
         showToast,
       }}
     >
+      {saveFailed && <SafeAreaView><Text accessibilityRole="alert">Changes are on this screen only. Saving to this device failed.</Text>
+        <Button title="Retry saving" onPress={() => setSaveAttempt(n => n + 1)} /></SafeAreaView>}
       {children}
     </AppContext.Provider>
   );

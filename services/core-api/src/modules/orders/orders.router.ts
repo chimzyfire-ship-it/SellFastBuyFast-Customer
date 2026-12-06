@@ -26,6 +26,7 @@ import { PaystackClient } from '../../lib/paystack.js';
 import { transitionOrder } from './orderStateMachine.js';
 import { recordInventoryTransaction } from '../inventory/inventory.service.js';
 
+import { commission, includedVat, pricingUnavailable } from './pricing.js';
 import { deliveryInput, parcelForQuote, quoteDelivery } from '../fulfilment/deliveryQuote.js';
 
 export const ordersRouter = Router();
@@ -91,6 +92,7 @@ ordersRouter.post(
         const [merchant] = await tx
           .select({
             id: merchants.id,
+            name: merchants.businessName,
             status: merchants.status,
             registrationState: merchants.registrationState,
             vacationMode: merchants.vacationMode,
@@ -123,12 +125,13 @@ ordersRouter.post(
             priceMinor: productVariants.priceMinor,
             productId: products.id,
             productTitle: products.title,
+            categoryId: products.categoryId,
             productStatus: products.status,
             merchantId: products.merchantId,
           })
           .from(productVariants)
           .innerJoin(products, eq(productVariants.productId, products.id))
-          .where(inArray(productVariants.id, variantIds));
+          .where(inArray(productVariants.id, variantIds)).for('share');
 
         if (dbVariants.length !== variantIds.length) {
           throw errors.validation('One or more items in cart are invalid.');
@@ -151,38 +154,38 @@ ordersRouter.post(
           }
         }
 
-        // Server-side totals: single commission source (per-line, sum preserved)
-        const bps = config.pricing.platformCommissionBps;
-        let subtotalMinor = 0;
-        let platformCommissionMinor = 0;
-
-        const lineItemsData = items.map((item) => {
-          const v = dbVariants.find((d) => d.variantId === item.variantId)!;
-          const lineTotal = v.priceMinor * item.quantity;
-          const lineCommission = Math.round((lineTotal * bps) / 10_000);
-          subtotalMinor += lineTotal;
-          platformCommissionMinor += lineCommission;
-          return {
-            variantId: v.variantId,
-            productTitle: v.productTitle,
-            variantTitle: v.variantTitle,
-            unitPriceMinor: v.priceMinor,
-            quantity: item.quantity,
-            totalMinor: lineTotal,
-            commissionMinor: lineCommission,
-          };
-        });
-
         const [quote] = await tx.select().from(deliveryQuotes).where(and(
           eq(deliveryQuotes.id, parseResult.data.deliveryQuoteId),
           eq(deliveryQuotes.buyerId, buyerId), isNull(deliveryQuotes.orderId),
           sql`${deliveryQuotes.expiresAt} > clock_timestamp()`,
         )).for('update');
-        if (!quote || quote.subtotalMinor !== subtotalMinor ||
-            quote.inputHash !== (await parcelForQuote(tx, parseResult.data)).inputHash) {
+        const parcel = quote && await parcelForQuote(tx, parseResult.data);
+        if (!parcel || parcel.inputHash !== quote.inputHash || parcel.subtotalMinor !== quote.subtotalMinor) {
           throw errors.conflict('DELIVERY_QUOTE_STALE', 'Please refresh your delivery quote before payment.');
         }
+
+        const { platformCommissionBps, deliveryVatBps, commissionVatBps, policyVersion } = parcel.pricing;
+        if (platformCommissionBps === null || deliveryVatBps === null || commissionVatBps === null || !policyVersion) {
+          throw pricingUnavailable();
+        }
+        const lineItemsData = items.map(item => {
+          const v = dbVariants.find(row => row.variantId === item.variantId)!;
+          const tax = parcel.taxLines.find(line => line.variantId === item.variantId)!;
+          if (tax.rate === null || tax.amount === null) throw pricingUnavailable();
+          const totalMinor = v.priceMinor * item.quantity;
+          return {
+            variantId: v.variantId, productTitle: v.productTitle, variantTitle: v.variantTitle,
+            unitPriceMinor: v.priceMinor, quantity: item.quantity, totalMinor,
+            pricingRuleVersion: tax.version, vatTreatment: tax.treatment,
+            commissionRateBps: tax.commissionBps!, commissionMinor: commission(totalMinor, tax.commissionBps!),
+            categoryIdAtCheckout: v.categoryId, vatRateBps: tax.rate, includedVatMinor: tax.amount,
+          };
+        });
+        const subtotalMinor = parcel.subtotalMinor;
+        const platformCommissionMinor = lineItemsData.reduce((sum, line) => sum + line.commissionMinor, 0);
         const deliveryFeeMinor = quote.feeMinor;
+        const deliveryVatMinor = includedVat(deliveryFeeMinor, deliveryVatBps);
+        const includedVatMinor = lineItemsData.reduce((sum, line) => sum + line.includedVatMinor, deliveryVatMinor);
         const totalAmountMinor = subtotalMinor + deliveryFeeMinor;
 
         const orderNumber = newOrderNumber();
@@ -192,6 +195,9 @@ ordersRouter.post(
           .insert(orders)
           .values({
             orderNumber,
+            pricingPolicyVersion: policyVersion, merchantNameAtCheckout: merchant.name,
+            includedVatMinor, deliveryVatRateBps: deliveryVatBps, deliveryVatMinor,
+            commissionVatRateBps: commissionVatBps, commissionVatMinor: includedVat(platformCommissionMinor, commissionVatBps),
             buyerId,
             merchantId,
             deliveryAddress,
@@ -292,11 +298,31 @@ ordersRouter.post(
   }
 );
 
+// A receipt can only reference a payment whose amount and currency were verified.
+const buyerOrderFields = {
+  order: {
+    id: orders.id, orderNumber: orders.orderNumber, merchantId: orders.merchantId, buyerId: orders.buyerId,
+    status: orders.status, currency: orders.currency, createdAt: orders.createdAt, updatedAt: orders.updatedAt,
+    deliveryAddress: orders.deliveryAddress, returnWindowEndsAt: orders.returnWindowEndsAt, trackingCode: orders.trackingCode,
+    subtotalMinor: orders.subtotalMinor, deliveryFeeMinor: orders.deliveryFeeMinor, totalAmountMinor: orders.totalAmountMinor,
+    includedVatMinor: orders.includedVatMinor, deliveryVatMinor: orders.deliveryVatMinor, paymentMethod: orders.paymentMethod,
+  },
+  merchantName: sql<string>`coalesce(${orders.merchantNameAtCheckout}, ${merchants.businessName})`,
+  paymentReference: sql<string | null>`(select provider_reference from payment_attempts
+    where order_id=${orders.id} and status='successful' order by updated_at, id limit 1)`,
+};
+
+const buyerLineFields = {
+  id: orderLines.id, orderId: orderLines.orderId, variantId: orderLines.variantId, productTitle: orderLines.productTitle,
+  variantTitle: orderLines.variantTitle, unitPriceMinor: orderLines.unitPriceMinor, quantity: orderLines.quantity,
+  totalMinor: orderLines.totalMinor, includedVatMinor: orderLines.includedVatMinor, vatRateBps: orderLines.vatRateBps,
+};
+
 // GET /v1/orders
 ordersRouter.get('/', requireAuth, async (req: Request, res: Response) => {
   try {
     const list = await db
-      .select({ order: orders, merchantName: merchants.businessName })
+      .select(buyerOrderFields)
       .from(orders)
       .innerJoin(merchants, eq(merchants.id, orders.merchantId))
       .where(eq(orders.buyerId, req.user!.id))
@@ -305,13 +331,13 @@ ordersRouter.get('/', requireAuth, async (req: Request, res: Response) => {
 
     const ids = list.map((item) => item.order.id);
     const lines = ids.length > 0
-      ? await db.select().from(orderLines).where(inArray(orderLines.orderId, ids))
+      ? await db.select(buyerLineFields).from(orderLines).where(inArray(orderLines.orderId, ids))
       : [];
     res.json({
       success: true,
-      data: list.map(({ order, merchantName }) => ({
+      data: list.map(({ order, merchantName, paymentReference }) => ({
         ...order,
-        merchantName,
+        merchantName, paymentReference,
         lines: lines.filter((line) => line.orderId === order.id),
       })),
     });
@@ -326,15 +352,13 @@ ordersRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
     const { id } = req.params;
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw errors.validation('Invalid order id.');
 
-    const [order] = await db
-      .select()
-      .from(orders)
-      .where(eq(orders.id, id))
-      .limit(1);
+    const [record] = await db.select(buyerOrderFields).from(orders)
+      .innerJoin(merchants, eq(merchants.id, orders.merchantId))
+      .where(and(eq(orders.id, id), eq(orders.buyerId, req.user!.id))).limit(1);
+    if (!record) throw errors.notFound('Order not found.');
+    const { order, merchantName, paymentReference } = record;
 
-    if (!order || order.buyerId !== req.user!.id) throw errors.notFound('Order not found.');
-
-    const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id));
+    const lines = await db.select(buyerLineFields).from(orderLines).where(eq(orderLines.orderId, order.id));
     const events = await db
       .select()
       .from(orderStatusEvents)
@@ -350,7 +374,7 @@ ordersRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
 
     const [quote] = await db.select({ deliveryEta: deliveryQuotes.deliveryEta, courierName: deliveryQuotes.courierName })
       .from(deliveryQuotes).where(eq(deliveryQuotes.orderId, id)).limit(1);
-    res.json({ success: true, data: { ...order, lines, statusEvents: events, shipment, shipmentEvents: logisticsEvents, deliveryQuote: quote ?? null } });
+    res.json({ success: true, data: { ...order, merchantName, paymentReference, lines, statusEvents: events, shipment, shipmentEvents: logisticsEvents, deliveryQuote: quote ?? null } });
   } catch (err) {
     sendError(res, err);
   }
@@ -364,7 +388,7 @@ ordersRouter.post('/:id/cancel', requireAuth, idempotency('order-cancel'), async
     const parsed = CancelSchema.safeParse(req.body);
     if (!parsed.success) throw errors.validation(parsed.error.message);
 
-    const cancelled = await db.transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       const [order] = await tx.select().from(orders).where(eq(orders.id, id)).limit(1).for('update');
       if (!order || order.buyerId !== req.user!.id) throw errors.notFound('Order not found.');
 
@@ -407,15 +431,13 @@ ordersRouter.post('/:id/cancel', requireAuth, idempotency('order-cancel'), async
         payload: { orderId: id, wasPaid: order.status === 'payment_confirmed', reason: parsed.data.reason },
       });
 
-      return { order };
+      if (order.status === 'payment_confirmed') {
+        await tx.insert(outboxEvents).values({
+          type: 'refund.requested',
+          payload: { orderId: id, reason: parsed.data.reason ?? 'buyer_cancel_after_payment' },
+        });
+      }
     });
-
-    if (cancelled.order.status === 'payment_confirmed') {
-      await db.insert(outboxEvents).values({
-        type: 'refund.requested',
-        payload: { orderId: id, reason: parsed.data.reason ?? 'buyer_cancel_after_payment' },
-      });
-    }
 
     res.json({ success: true, data: { orderId: id, status: 'cancelled' } });
   } catch (err) {

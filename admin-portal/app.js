@@ -481,6 +481,14 @@ function detail(data) {
       );
     if (r.tab === "fulfilment")
       body = `<div class="stack">${panel(
+        "Order amounts",
+        facts([
+          ["Items", money(data.pricing?.subtotalMinor)],
+          ["Delivery", money(data.pricing?.deliveryFeeMinor)],
+          ["VAT included in total", money(data.pricing?.includedVatMinor)],
+          ["Order total", money(data.pricing?.totalAmountMinor)],
+        ]),
+      )}${panel(
         "Order items",
         simpleTable(
           ["Product", "Variant", "Quantity", "Line total"],
@@ -899,9 +907,49 @@ function simpleTable(headings, rows) {
         "Details will appear when they are recorded by the service.",
       );
 }
+async function pricingDialog(listing) {
+  const actor = state.viewer.id;
+  const data = await state.api.request('/v1/admin/pricing');
+  if (state.viewer?.id !== actor || state.route.section !== 'settings') return;
+  const rate = (name,label,bps,required=true) => field(name,label,bps == null ? '' : bps/100,'number',
+    'min="0" max="100" step="0.01" ' + (required ? 'required' : ''));
+  const scopeFields = listing
+    ? select('reviewListing','Listings awaiting tax review',[['','Choose a listing or enter its scope below'],
+        ...data.review.filter(p=>p.category_id).map(p=>[p.id,p.title+' · '+p.merchant+' · '+p.category])]) +
+      field('merchantSlug','Verified supplier’s store slug','','text','required') +
+      select('categoryId','Product category',data.categories.map(c=>[c.id,c.name+' · '+c.slug])) +
+      field('productId','Product ID · clear to cover future uploads in this category') +
+      select('treatment','Goods VAT treatment',['review','taxable','zero-rated','exempt']) +
+      rate('goodsVat','Goods VAT (%) for taxable goods',null,false) +
+      rate('commission','Commission override (%) · blank uses the default',null,false)
+    : rate('commission','Merchant commission (%)',data.base.platformCommissionBps ?? 700) +
+      rate('delivery','VAT included in courier charge (%)',data.base.deliveryVatBps) +
+      rate('feeVat','VAT included in commission (%)',data.base.commissionVatBps);
+  showDialog(listing ? 'Supplier and category pricing' : 'Marketplace pricing',
+    `<form data-form="pricing-preview" data-scope="${listing?'listing':'platform'}">${scopeFields}
+    ${field('effective','Effective time (local) · blank applies immediately','','datetime-local')}
+    ${textarea('reason','Reason and approval reference','','required minlength="10" maxlength="500"')}
+    ${formFoot('Preview change')}</form>` + panel('Recent pricing changes',simpleTable(
+      ['Scope','Effective','Commission','Goods VAT','Reason'], data.changes.map(r=>[
+        [r.merchant,r.category,r.product].filter(Boolean).join(' · ') || 'Marketplace',date(r.effective_at),
+        r.commission_bps == null ? 'Default' : r.commission_bps/100+'%',r.treatment, r.reason]))));
+  if (listing) {
+    const form = dialog.querySelector('form');
+    form.elements.reviewListing.onchange = () => {
+      const item = data.review.find(p=>p.id === form.elements.reviewListing.value);
+      if (!item) return;
+      form.elements.merchantSlug.value = item.merchant;
+      form.elements.categoryId.value = item.category_id;
+      form.elements.productId.value = item.id;
+    };
+  }
+}
+
 function renderSettings() {
   render(
     heading("settings") +
+      (state.viewer.roles.includes('operations_admin') ? panel('Pricing and tax',
+        button('Marketplace rates','platform-pricing') + button('Supplier and category rules','listing-pricing')) : '') +
       `<div class="detail-grid"><div class="stack">${panel(
         "Your workspace",
         `<form data-form="preferences">${select(
@@ -1281,6 +1329,7 @@ document.addEventListener("click", async (event) => {
     else if (action === "menu")
       setMenu(!document.querySelector("#sidebar").classList.contains("open"));
     else if (action === "menu-close") setMenu(false);
+    else if (action === "platform-pricing" || action === "listing-pricing") await pricingDialog(action === "listing-pricing");
     else if (action === "search") searchDialog();
     else if (action === "command") commandDialog(target.dataset.key);
     else if (action === "create-content") contentDialog();
@@ -1346,6 +1395,30 @@ document.addEventListener("submit", async (event) => {
         requests.get(form),
         "The service confirmed your request.",
       );
+      return;
+    }
+    if (kind === 'pricing-preview') {
+      const bps = v => v ? Math.round(Number(v)*100) : null;
+      const listing = form.dataset.scope === 'listing';
+      const body = {scope:form.dataset.scope,commissionBps:bps(values.commission),deliveryVatBps:bps(values.delivery),
+        commissionVatBps:bps(values.feeVat), treatment:values.treatment || null,
+        goodsVatBps:listing && ['zero-rated','exempt'].includes(values.treatment) ? 0 : bps(values.goodsVat),
+        reason:values.reason,effectiveAt:values.effective ? new Date(values.effective).toISOString() : null};
+      if (listing) Object.assign(body,{merchantSlug:values.merchantSlug.trim(), categoryId:values.categoryId,
+        productId:values.productId.trim() || undefined});
+      const result = await state.api.request('/v1/admin/pricing/preview',{method:'POST',key:crypto.randomUUID(),body});
+      if (!form.isConnected || !dialog.open) return;
+      showDialog('Confirm pricing change',simpleTable(['₦10,750 sale','Current','Proposed'],[
+        ['Merchant proceeds',money(result.current.proceeds),money(result.proposed.proceeds)],
+        ['Included goods VAT',money(result.current.vat),money(result.proposed.vat)]]) +
+        facts([['Commission',values.commission ? values.commission+'%' : 'Default'],['Delivery VAT',values.delivery],
+          ['Commission VAT',values.feeVat],['Goods treatment',values.treatment],['Merchant',values.merchantSlug],
+          ['Effective',values.effective || 'Immediately'],['Reason',values.reason]]) +
+        '<form data-form="pricing-activate">'+formFoot('Confirm change')+'</form>',{...body,revision:result.revision});
+      return;
+    }
+    if (kind === 'pricing-activate') {
+      await mutate(form,{path:'/v1/admin/pricing/activate',body:modalTask},'Pricing change recorded.');
       return;
     }
     if (kind === "accept-invitation") {

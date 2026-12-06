@@ -22,7 +22,7 @@ export default function SignUpScreen() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [agreed, setAgreed] = useState(true);
+  const [agreed, setAgreed] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -92,7 +92,7 @@ export default function SignUpScreen() {
     <AuthLayout
       activeTab="signup"
       title="Create Account"
-      subtitle="Join thousands of shoppers & creators across Nigeria"
+      subtitle="Create your shopper account"
     >
       <View style={styles.formContainer}>
         {/* Full Name */}

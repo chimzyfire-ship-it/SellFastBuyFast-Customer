@@ -182,6 +182,8 @@ export async function completeDeliveredOrder(
       "An open return blocks merchant fund release.",
     );
 
+  const commissionVat = order.commissionVatMinor ?? 0;
+  const netCommission = order.platformCommissionMinor - commissionVat;
   const merchantShare = order.subtotalMinor - order.platformCommissionMinor;
   if (!Number.isSafeInteger(merchantShare) || merchantShare < 0) {
     throw errors.internal(
@@ -202,15 +204,16 @@ export async function completeDeliveredOrder(
           direction: "debit",
           amountMinor: order.subtotalMinor,
         },
-        ...(order.platformCommissionMinor > 0
+        ...(netCommission > 0
           ? [
               {
                 accountCode: "4000",
                 direction: "credit" as const,
-                amountMinor: order.platformCommissionMinor,
+                amountMinor: netCommission,
               },
             ]
           : []),
+        ...(commissionVat > 0 ? [{ accountCode: "2042", direction: "credit" as const, amountMinor: commissionVat }] : []),
         ...(merchantShare > 0
           ? [
               {

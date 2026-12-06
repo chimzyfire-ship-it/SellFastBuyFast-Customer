@@ -77,12 +77,9 @@ export const isProduction =
   value("NODE_ENV") === "production" || value("VERCEL_ENV") === "production";
 const paymentMode =
   value("PAYMENT_MODE") === "paystack" ? "paystack" : "mock";
-const platformCommissionBps = boundedInteger(
-  "PLATFORM_COMMISSION_BPS",
-  500,
-  0,
-  10_000,
-);
+function configuredRate(name: string) {
+  return value(name) ? boundedInteger(name, 0, 0, 10_000) : null;
+}
 const returnWindowDays = boundedInteger("RETURN_WINDOW_DAYS", 7, 1, 30);
 
 export const config = {
@@ -111,7 +108,10 @@ export const config = {
   kycEncryptionKey: value("KYC_ENCRYPTION_KEY"),
 
   pricing: {
-    platformCommissionBps,
+    platformCommissionBps: configuredRate("PLATFORM_COMMISSION_BPS"),
+    deliveryVatBps: configuredRate("DELIVERY_INCLUDED_VAT_BPS"),
+    commissionVatBps: configuredRate("COMMISSION_INCLUDED_VAT_BPS"),
+    policyVersion: value("PRICING_POLICY_VERSION"),
     currency: "NGN",
   },
 

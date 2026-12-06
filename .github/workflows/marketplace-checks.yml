@@ -33,6 +33,7 @@ jobs:
       - run: node --check vendor-portal/app.js && node --check vendor-portal/account-access.js
       - run: node --test vendor-portal/tests/*.test.mjs
       - run: npm ci
+      - run: node --test tests/*.test.mjs
       - name: Build shopper bundles for Android, iOS and web
         run: npm run build:shopper
         env:

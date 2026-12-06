@@ -12,13 +12,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
-import { useApp } from '../../context/AppContext';
 
 export default function OrderConfirmationScreen() {
   const { currentRoute, navigate, reset } = useNavigation();
-  const { showToast } = useApp();
 
-  const orderId = currentRoute.params?.orderId || 'ORD-2026-8891';
+
+  const orderId = currentRoute.params?.orderId;
   const order = currentRoute.params?.order;
 
   // Spring & Stagger Animations
@@ -53,10 +52,7 @@ export default function OrderConfirmationScreen() {
     ]).start();
   }, []);
 
-  const handleCopyRef = () => {
-    showToast && showToast('Order ID copied to clipboard');
-  };
-
+  if (!order) return <SafeAreaView><Text>Order confirmation is unavailable.</Text></SafeAreaView>;
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -82,21 +78,18 @@ export default function OrderConfirmationScreen() {
             },
           ]}
         >
-          <Text style={styles.titleText}>Payment Verified</Text>
+          <Text style={styles.titleText}>{order?.apiStatus === 'demo' ? 'Demo checkout complete' : 'Payment verified'}</Text>
           <Text style={styles.subtitleText}>
-            Your payment of <Text style={styles.highlightAmount}>₦ {order?.totalAmount?.toLocaleString() || '0'}</Text> has been independently verified and your order is ready for merchant acceptance.
+            {order?.apiStatus === 'demo' ? 'No payment was collected.' : `Your payment of ₦${order.totalAmount.toLocaleString()} has been verified.`}
           </Text>
 
           {/* Order Reference Box */}
-          <TouchableOpacity style={styles.orderRefBox} onPress={handleCopyRef} activeOpacity={0.8}>
+          <View style={styles.orderRefBox}>
             <View style={styles.refTextCol}>
               <Text style={styles.refLabel}>ORDER REFERENCE ID</Text>
-              <Text style={styles.refValue}>{orderId}</Text>
+              <Text selectable style={styles.refValue}>{order?.orderNumber || orderId}</Text>
             </View>
-            <View style={styles.copyIconBadge}>
-              <Ionicons name="copy-outline" size={15} color="#0F382C" />
-            </View>
-          </TouchableOpacity>
+          </View>
 
           {/* Delivery & Merchant Summary Card */}
           <View style={styles.card}>
@@ -106,7 +99,7 @@ export default function OrderConfirmationScreen() {
               </View>
               <View style={styles.cardRowText}>
                 <Text style={styles.cardRowLabel}>Fulfilling Merchant</Text>
-                <Text style={styles.cardRowValue}>{order?.merchantName || 'SellFast Direct Official'}</Text>
+                <Text style={styles.cardRowValue}>{order?.merchantName}</Text>
               </View>
               <View style={styles.verifiedBadge}>
                 <Ionicons name="shield-checkmark" size={11} color="#0F382C" />
@@ -135,7 +128,7 @@ export default function OrderConfirmationScreen() {
               <View style={styles.cardRowText}>
                 <Text style={styles.cardRowLabel}>Delivery Destination</Text>
                 <Text style={styles.cardRowValue}>
-                  {order?.shippingAddress?.recipient || 'Amina Bello'} ({order?.shippingAddress?.street || '14b Admiralty Way, Lagos'})
+                  {[order?.shippingAddress?.recipient, order?.shippingAddress?.street].filter(Boolean).join(' · ')}
                 </Text>
               </View>
             </View>

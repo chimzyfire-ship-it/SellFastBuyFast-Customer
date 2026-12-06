@@ -67,6 +67,10 @@ export default function PaystackPaymentScreen() {
         order: {
           id: orderId,
           totalAmount,
+          subtotalMinor: quote.subtotalMinor,
+          deliveryFeeMinor: quote.feeMinor,
+          totalAmountMinor: quote.subtotalMinor + quote.feeMinor,
+          includedVatMinor: quote.includedVatMinor ?? null,
           merchantName,
           status: 'Placed',
           apiStatus: 'demo',

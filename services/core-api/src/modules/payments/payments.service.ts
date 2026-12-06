@@ -155,7 +155,7 @@ export async function completeSuccessfulPayment(input: VerifiedPayment) {
           { accountCode: '1000', direction: 'debit', amountMinor: order.totalAmountMinor },
           { accountCode: '2001', direction: 'credit', amountMinor: order.subtotalMinor },
           ...(order.deliveryFeeMinor > 0
-            ? [{ accountCode: '4010', direction: 'credit' as const, amountMinor: order.deliveryFeeMinor }]
+            ? [{ accountCode: order.pricingPolicyVersion ? '2041' : '4010', direction: 'credit' as const, amountMinor: order.deliveryFeeMinor }]
             : []),
         ],
       },

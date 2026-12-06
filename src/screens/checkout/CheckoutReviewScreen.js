@@ -191,6 +191,12 @@ export default function CheckoutReviewScreen() {
             <Text style={styles.priceVal}>₦ {deliveryFee.toLocaleString()}</Text>
           </View>
 
+          {quote.includedVatMinor != null && (
+            <View style={styles.priceRow}>
+              <Text style={styles.priceLabel}>VAT included in total</Text>
+              <Text style={styles.priceVal}>₦ {(quote.includedVatMinor / 100).toLocaleString()}</Text>
+            </View>
+          )}
           <View style={styles.divider} />
 
           <View style={styles.totalPriceRow}>
@@ -208,7 +214,7 @@ export default function CheckoutReviewScreen() {
           onPress={handlePayPress}
         >
           <Ionicons name="construct-outline" size={16} color="#C69B56" />
-          <Text style={styles.payBtnText}>{process.env.EXPO_PUBLIC_PAYMENT_MODE === 'paystack' ? 'Continue to payment' : 'Payment demo'} • ₦ {total.toLocaleString()}</Text>
+          <Text style={styles.payBtnText}>{process.env.EXPO_PUBLIC_PAYMENT_MODE === 'paystack' ? 'Pay' : 'Payment demo'} ₦ {total.toLocaleString()}</Text>
           <View style={styles.btnIconBadge}>
             <Ionicons name="arrow-forward" size={14} color="#0F382C" />
           </View>

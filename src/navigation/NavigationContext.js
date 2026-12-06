@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
+import { Linking } from 'react-native';
 import { useApp } from '../context/AppContext';
 
 const NavigationContext = createContext();
@@ -35,11 +36,11 @@ const DEMO_GUEST_ROUTES = new Set([
 const isCheckoutDemo = process.env.EXPO_PUBLIC_PAYMENT_MODE !== 'paystack';
 
 export const NavigationProvider = ({ children }) => {
-  const { isAuthenticated, setIntendedRoute, showToast } = useApp();
+  const { initialRoute, isAuthenticated, setIntendedRoute, showToast } = useApp();
 
   // App launch default set to 'onboarding' for high-impact slider intro experience
-  const [currentRoute, setCurrentRoute] = useState({ name: 'onboarding', params: {} });
-  const [routeHistory, setRouteHistory] = useState([{ name: 'onboarding', params: {} }]);
+  const [currentRoute, setCurrentRoute] = useState(initialRoute || { name: 'onboarding', params: {} });
+  const [routeHistory, setRouteHistory] = useState([currentRoute]);
 
   // Active overlay modal state
   const [activeModal, setActiveModal] = useState(null);
@@ -101,6 +102,19 @@ export const NavigationProvider = ({ children }) => {
       else setActiveTab(routeName);
     }
   };
+
+  React.useEffect(() => {
+    let active = true;
+    const openAccount = url => {
+      if (active && url === 'sellfastbuyfast://account/sign-in') {
+        setActiveModal(null);
+        reset(isAuthenticated ? 'account' : 'auth-signin');
+      }
+    };
+    Linking.getInitialURL().then(openAccount).catch(() => {});
+    const subscription = Linking.addEventListener('url', event => openAccount(event.url));
+    return () => { active = false; subscription.remove(); };
+  }, [isAuthenticated]);
 
   const openModal = (modalName, params = {}) => {
     setActiveModal({ name: modalName, params });

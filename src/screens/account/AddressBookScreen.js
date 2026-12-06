@@ -30,6 +30,7 @@ export default function AddressBookScreen() {
   const [street, setStreet] = useState('');
   const [stateName, setStateName] = useState('');
   const [city, setCity] = useState('');
+  const [landmark, setLandmark] = useState('');
   const [formError, setFormError] = useState('');
 
   const handleSave = () => {
@@ -42,6 +43,7 @@ export default function AddressBookScreen() {
       title: title || 'Home',
       recipient,
       phone: phone.trim(),
+      landmark: landmark.trim(),
       street,
       city: city.trim(),
       state: stateName,
@@ -52,6 +54,7 @@ export default function AddressBookScreen() {
     setRecipient('');
     setPhone('');
     setStreet('');
+    setLandmark('');
     setCity('');
     setStateName('');
     if (fromCheckout) {
@@ -233,6 +236,10 @@ export default function AddressBookScreen() {
             <View style={styles.inputGroup}>
               <Text style={styles.label}>City or LGA</Text>
               <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="e.g. Ikeja" />
+            </View>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Nearby landmark (optional)</Text>
+              <TextInput style={styles.input} value={landmark} maxLength={240} onChangeText={setLandmark} placeholder="e.g. Opposite the post office" />
             </View>
             {!!formError && <Text accessibilityRole="alert" style={styles.label}>{formError}</Text>}
             <TouchableOpacity

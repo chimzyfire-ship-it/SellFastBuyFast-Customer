@@ -1,4 +1,4 @@
-import { apiRequest, createIdempotencyKey } from './apiClient';
+import { apiRequest } from './apiClient';
 
 const STATUS_LABELS = {
   pending_payment: 'Awaiting Payment',
@@ -23,6 +23,12 @@ export function formatOrder(order) {
     merchantId: order.merchantId,
     status: STATUS_LABELS[order.status] || order.status,
     apiStatus: order.status,
+    subtotalMinor: order.subtotalMinor,
+    totalAmountMinor: order.totalAmountMinor,
+    deliveryFeeMinor: order.deliveryFeeMinor,
+    includedVatMinor: order.includedVatMinor ?? null,
+    paymentReference: order.paymentReference,
+    returnWindowEndsAt: order.returnWindowEndsAt,
     totalAmount: Number(order.totalAmountMinor) / 100,
     deliveryFee: Number(order.deliveryFeeMinor) / 100,
     estimatedDelivery: order.deliveryQuote?.deliveryEta,
@@ -35,6 +41,9 @@ export function formatOrder(order) {
     items: lines.map((line) => ({
       id: line.variantId,
       name: line.productTitle,
+      variant: line.variantTitle,
+      lineTotalMinor: line.totalMinor,
+      unitPriceMinor: line.unitPriceMinor,
       quantity: line.quantity,
       price: Number(line.unitPriceMinor) / 100,
     })),
@@ -60,7 +69,7 @@ export async function getOrder(orderId) {
 export function cancelOrder(orderId, reason) {
   return apiRequest(`/v1/orders/${orderId}/cancel`, {
     method: 'POST',
-    idempotencyKey: createIdempotencyKey('cancel'),
+    idempotencyKey: 'cancel-' + orderId,
     body: { reason },
   });
 }

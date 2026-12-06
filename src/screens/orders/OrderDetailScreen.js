@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { getOrder } from '../../services/orderService';
 import {
   StyleSheet,
   Text,
@@ -15,19 +16,37 @@ import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function OrderDetailScreen() {
-  const { orders } = useApp();
+  const { orders, returnRequests } = useApp();
   const { currentRoute, goBack, navigate, openModal } = useNavigation();
 
-  const orderId = currentRoute.params?.orderId || 'ORD-2026-8891';
-  const order = orders.find((o) => o.id === orderId) || currentRoute.params?.order || orders[0] || {
-    id: orderId,
-    status: 'Placed',
-    merchantName: 'SellFast Tech',
-    estimatedDelivery: '3 Days',
-    totalAmount: 154500,
-    deliveryFee: 4500,
-    items: [],
-  };
+  const orderId = currentRoute.params?.orderId;
+  const summary = orders.find(item => item.id === orderId);
+  const [detail, setDetail] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!orderId || summary) return;
+    let active = true;
+    setFailed(false);
+    getOrder(orderId).then(result => { if (active) setDetail(result); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [orderId, summary, attempt]);
+  const order = summary || (detail?.id === orderId ? detail : null);
+  if (!order) return (
+    <SafeAreaView style={styles.container}><View style={styles.card}>
+      <Text style={styles.cardSectionTitle}>{orderId && !failed ? 'Opening order…' : 'Order details are unavailable.'}</Text>
+      {failed && <TouchableOpacity accessibilityRole="button" onPress={() => setAttempt(n => n + 1)}>
+        <Text style={styles.invoiceActionText}>Retry</Text>
+      </TouchableOpacity>}
+      <TouchableOpacity accessibilityRole="button" onPress={() => navigate('orders-list')}>
+        <Text style={styles.invoiceActionText}>My orders</Text>
+      </TouchableOpacity>
+    </View></SafeAreaView>
+  );
+  const existingReturn = returnRequests.find(request => request.orderId === orderId);
+  const canReturn = order.apiStatus === 'delivered' && (!order.returnWindowEndsAt || Date.parse(order.returnWindowEndsAt) > Date.now());
+  const canCancel = ['pending_payment', 'payment_confirmed'].includes(order.apiStatus);
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -46,9 +65,9 @@ export default function OrderDetailScreen() {
 
   const statusStyle = getStatusBadge(order.status);
   const items = order.items || [];
-  const subtotal = order.totalAmount ? order.totalAmount - (order.deliveryFee ?? 0) : 150000;
+  const subtotal = order.subtotalMinor / 100;
   const deliveryFee = order.deliveryFee ?? 0;
-  const totalAmount = order.totalAmount || 154500;
+  const totalAmount = order.totalAmount;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -81,7 +100,7 @@ export default function OrderDetailScreen() {
           <View style={styles.statusTopRow}>
             <View>
               <Text style={styles.orderRefKicker}>ORDER REFERENCE</Text>
-              <Text style={styles.orderIdText}>{order.id}</Text>
+              <Text style={styles.orderIdText}>{order.orderNumber || order.id}</Text>
             </View>
 
             <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
@@ -96,7 +115,7 @@ export default function OrderDetailScreen() {
             <Ionicons name="calendar-outline" size={15} color="#7E827A" />
             <Text style={styles.deliveryEtaText}>
               Estimated Delivery:{' '}
-              <Text style={styles.deliveryEtaBold}>{order.estimatedDelivery || 'Within 2 to 3 Business Days'}</Text>
+              <Text style={styles.deliveryEtaBold}>{order.estimatedDelivery || 'Awaiting courier update'}</Text>
             </Text>
           </View>
 
@@ -122,7 +141,7 @@ export default function OrderDetailScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.merchantKicker}>FULFILLING MERCHANT</Text>
-              <Text style={styles.merchantName}>{order.merchantName || 'SellFast Direct Official'}</Text>
+              <Text style={styles.merchantName}>{order.merchantName}</Text>
             </View>
             <View style={styles.verifiedTag}>
               <Ionicons name="shield-checkmark" size={11} color="#0F382C" />
@@ -136,7 +155,7 @@ export default function OrderDetailScreen() {
             onPress={() => openModal('invoice-viewer', { order })}
           >
             <Ionicons name="receipt-outline" size={17} color="#C69B56" />
-            <Text style={styles.invoiceActionText}>View Official Tax Invoice / Receipt</Text>
+            <Text style={styles.invoiceActionText}>{order.paymentReference ? 'View payment receipt' : 'View order summary'}</Text>
             <Ionicons name="chevron-forward" size={15} color="#7E827A" />
           </TouchableOpacity>
         </View>
@@ -144,35 +163,27 @@ export default function OrderDetailScreen() {
         {/* Ordered Items List */}
         <View style={styles.card}>
           <Text style={styles.cardSectionTitle}>
-            Ordered Items ({items.length || 1})
+            Ordered Items ({items.length})
           </Text>
 
           <View style={styles.itemsList}>
-            {items.length > 0 ? (
-              items.map((item, idx) => {
-                const productName = item.product?.name || item.name || 'Smart Watch Series 9';
-                const productImage =
-                  item.product?.image ||
-                  item.image ||
-                  'https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=800&q=80';
-                const priceFormatted =
-                  item.product?.formattedPrice ||
-                  (item.price ? `₦ ${item.price.toLocaleString()}` : '₦ 150,000');
-                const variantText = `${item.size || item.product?.sizes?.[0] || 'Standard'}${
-                  item.color ? ' • Color' : ''
-                }`;
+            {items.map((item, idx) => {
+                const productName = item.product?.name || item.name;
+                const productImage = item.product?.image || item.image;
+                const priceFormatted = item.product?.formattedPrice || `₦ ${item.price.toLocaleString()}`;
+                const variantText = item.variant || item.size;
 
                 return (
                   <View key={idx} style={styles.itemRow}>
                     <View style={styles.itemThumbWrap}>
-                      <Image source={{ uri: productImage }} style={styles.itemThumb} resizeMode="cover" />
+                      {productImage && <Image source={{ uri: productImage }} style={styles.itemThumb} resizeMode="cover" />}
                     </View>
 
                     <View style={styles.itemDetailsCol}>
                       <Text style={styles.itemName} numberOfLines={2}>
                         {productName}
                       </Text>
-                      <Text style={styles.itemVariant}>Variant: {variantText}</Text>
+                      {variantText && <Text style={styles.itemVariant}>{variantText}</Text>}
                       <View style={styles.priceQtyRow}>
                         <Text style={styles.itemPrice}>{priceFormatted}</Text>
                         <View style={styles.qtyBadge}>
@@ -182,31 +193,7 @@ export default function OrderDetailScreen() {
                     </View>
                   </View>
                 );
-              })
-            ) : (
-              <View style={styles.itemRow}>
-                <View style={styles.itemThumbWrap}>
-                  <Image
-                    source={{
-                      uri: 'https://images.unsplash.com/photo-1546868871-7041f2a55e12?auto=format&fit=crop&w=800&q=80',
-                    }}
-                    style={styles.itemThumb}
-                    resizeMode="cover"
-                  />
-                </View>
-
-                <View style={styles.itemDetailsCol}>
-                  <Text style={styles.itemName}>Smart Watch Series 9</Text>
-                  <Text style={styles.itemVariant}>Variant: 41mm • Aluminum</Text>
-                  <View style={styles.priceQtyRow}>
-                    <Text style={styles.itemPrice}>₦ 150,000</Text>
-                    <View style={styles.qtyBadge}>
-                      <Text style={styles.qtyBadgeText}>Qty: 1</Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-            )}
+            })}
           </View>
         </View>
 
@@ -231,28 +218,29 @@ export default function OrderDetailScreen() {
             <Text style={styles.totalVal}>₦ {totalAmount.toLocaleString()}</Text>
           </View>
 
-          <View style={styles.escrowNoticeRow}>
-            <Ionicons name="shield-checkmark" size={13} color="#157347" />
-            <Text style={styles.escrowNoticeText}>
-              Payment handling is shown only after the payment module is enabled
-            </Text>
-          </View>
+          {order.includedVatMinor != null && <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>VAT included in total</Text>
+            <Text style={styles.priceVal}>₦ {(order.includedVatMinor / 100).toLocaleString()}</Text>
+          </View>}
         </View>
 
         {/* Actions Grid (Request Return & Support Ticket) */}
         <View style={styles.actionsGrid}>
-          <TouchableOpacity
+          {(existingReturn || canReturn) && <TouchableOpacity
             style={styles.actionCard}
             activeOpacity={0.8}
-            onPress={() => navigate('return-request', { orderId: order.id })}
+            onPress={() => existingReturn ? navigate('return-status', { orderId, returnId: existingReturn.id }) : navigate('return-request', { orderId })}
           >
             <View style={styles.actionIconCircle}>
               <Ionicons name="return-up-back-outline" size={20} color="#0F382C" />
             </View>
-            <Text style={styles.actionCardTitle}>Request Return</Text>
-            <Text style={styles.actionCardSub}>Subject to the marketplace return policy</Text>
-          </TouchableOpacity>
-
+            <Text style={styles.actionCardTitle}>{existingReturn ? 'View return' : 'Request return'}</Text>
+            <Text style={styles.actionCardSub}>{order.returnWindowEndsAt ? `Return window closes ${new Date(order.returnWindowEndsAt).toLocaleDateString()} ` : 'View request details'}</Text>
+          </TouchableOpacity>}
+          {canCancel && <TouchableOpacity style={styles.actionCard} accessibilityRole="button" onPress={() => navigate('order-cancel', { orderId })}>
+            <Text style={styles.actionCardTitle}>Cancel order</Text>
+            <Text style={styles.actionCardSub}>Available before merchant acceptance</Text>
+          </TouchableOpacity>}
           <TouchableOpacity
             style={styles.actionCard}
             activeOpacity={0.8}
@@ -262,11 +250,11 @@ export default function OrderDetailScreen() {
               <Ionicons name="chatbubbles-outline" size={20} color="#0F382C" />
             </View>
             <Text style={styles.actionCardTitle}>Support Ticket</Text>
-            <Text style={styles.actionCardSub}>24/7 VIP concierge help</Text>
+            <Text style={styles.actionCardSub}>Contact support about this order</Text>
           </TouchableOpacity>
         </View>
 
-        {['processing', 'in_transit', 'delivered', 'completed'].includes(order.apiStatus) && (
+        {['processing', 'in_transit', 'delivered'].includes(order.apiStatus) && (
           <TouchableOpacity
             style={styles.disputeCard}
             activeOpacity={0.8}

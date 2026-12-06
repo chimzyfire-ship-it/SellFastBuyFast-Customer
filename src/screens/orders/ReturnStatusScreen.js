@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -20,6 +20,8 @@ export default function ReturnStatusScreen() {
   const returnId = currentRoute.params?.returnId;
   const orderId = currentRoute.params?.orderId;
   const request = returnRequests.find((item) => item.id === returnId);
+
+  useEffect(() => { void refreshCustomerCare().catch(() => {}); }, [returnId, refreshCustomerCare]);
 
   if (!returnId) {
     return (
@@ -101,6 +103,10 @@ export default function ReturnStatusScreen() {
           </View>
         </View>
 
+        {request?.decisionNote && <View style={styles.timelineCard}>
+          <Text style={styles.cardTitle}>Review decision</Text>
+          <Text style={styles.stepSub}>{request.decisionNote}</Text>
+        </View>}
         <View style={styles.timelineCard}>
           <Text style={styles.cardTitle}>Case Lifecycle</Text>
 
@@ -124,9 +130,16 @@ export default function ReturnStatusScreen() {
         <View style={styles.pendingNote}>
           <Ionicons name="information-circle-outline" size={18} color={COLORS.emeraldPrimary} />
           <Text style={styles.pendingNoteText}>
-            This page does not claim or initiate a refund. Payment adjustments will be added in the dedicated payment module.
+            Contact support about return delivery or a refund using this order reference.
           </Text>
         </View>
+        <TouchableOpacity accessibilityRole="button" style={styles.listRefreshButton} onPress={() => refreshCustomerCare().catch(() => {})}>
+          <Text style={styles.refundText}>Refresh status</Text>
+        </TouchableOpacity>
+        {request && <TouchableOpacity accessibilityRole="button" style={styles.listRefreshButton}
+          onPress={() => navigate('create-ticket', { orderId: request.orderId })}>
+          <Text style={styles.refundText}>Contact support</Text>
+        </TouchableOpacity>}
       </ScrollView>
     </SafeAreaView>
   );
