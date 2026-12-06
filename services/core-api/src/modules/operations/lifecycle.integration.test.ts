@@ -46,7 +46,10 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
   });
   await pg.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;
  CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}');
- CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT null::uuid$$;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS
+ $$SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
+ GRANT USAGE ON SCHEMA auth TO authenticated;
+ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon, authenticated;
  CREATE SCHEMA storage;CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
   const migrations = path.resolve(
     __dirname,
@@ -820,6 +823,29 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.deepEqual([receipt.totalAmountMinor, receipt.includedVatMinor, receipt.deliveryVatMinor,
         receipt.paymentReference], [330075, 1395, 0, null]);
       assert.equal(receipt.platformCommissionMinor, undefined);
+      assert.equal(receipt.commissionVatMinor, undefined);
+      assert.equal(receipt.lines[0].commissionRateBps, undefined);
+      const buyerOrders = (await request('/v1/orders', buyer)).body.data;
+      const buyerOrder = buyerOrders.find((row: { id: string }) => row.id === orderId);
+      assert.equal(buyerOrder.totalAmountMinor, 330075);
+      assert.equal(buyerOrder.platformCommissionMinor, undefined);
+      assert.equal(buyerOrder.lines[0].commissionMinor, undefined);
+
+      // Exercise the direct database role as well as the Core API projection.
+      await pg.query("select set_config('request.jwt.claim.sub', $1, false)", [buyer]);
+      await pg.exec('set role authenticated');
+      try {
+        const ownOrder = await pg.query('select id from public.orders where id = $1', [orderId]);
+        assert.deepEqual(ownOrder.rows, [{ id: orderId }]);
+        const ownLines = await pg.query('select order_id from public.order_lines where order_id = $1', [orderId]);
+        assert.ok(ownLines.rows.length > 0);
+        await assert.rejects(pg.query('select platform_commission_minor, commission_vat_minor from public.orders'), { code: '42501' });
+        await assert.rejects(pg.query('select commission_minor, commission_rate_bps from public.order_lines'), { code: '42501' });
+        await pg.query("select set_config('request.jwt.claim.sub', $1, false)", [outsider]);
+        assert.deepEqual((await pg.query('select id from public.orders where id = $1', [orderId])).rows, []);
+      } finally {
+        await pg.exec('reset role');
+      }
       const vendorOrders = (await request('/v1/fulfilment/merchant/' + merchant + '/orders', merchantUser)).body.data;
       const merchantOrder = vendorOrders.find((row: { id: string }) => row.id === orderId);
       assert.deepEqual([merchantOrder.platformCommissionMinor, merchantOrder.commissionVatMinor,

@@ -31,6 +31,10 @@ For example, under an illustrative 7.5% inclusive goods VAT rule and the 7% laun
 
 Merchandise proceeds are the amount after platform commission, before the merchant’s own costs and tax remittance. The included VAT is already part of the selling price. The shopper sees ₦10,750.00 for this item throughout browsing and checkout.
 
+## What the shopper sees
+
+The shopper sees the item price, the quoted delivery fee, and the total they authorize. Receipts show the amount paid and any applicable VAT included in that amount. The merchant portal shows the signed-in merchant’s own commission and estimated proceeds. Authorized operations and finance staff can access the breakdown they need for reconciliation.
+
 ## How the rules reach checkout
 
 - The Core API resolves the applicable rule from the listing’s category, relevant product details, and verified supplier status. Product Studio uses that result for each variant. Vendors supply product facts without having to choose a tax percentage.
