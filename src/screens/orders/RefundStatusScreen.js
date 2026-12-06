@@ -19,7 +19,7 @@ export default function RefundStatusScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={goBack}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{refundId ? `Refund #${refundId}` : 'Payment Adjustments'}</Text>

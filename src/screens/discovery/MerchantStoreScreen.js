@@ -18,7 +18,7 @@ export default function MerchantStoreScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={goBack}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>{merchantName || 'Merchant store'}</Text>

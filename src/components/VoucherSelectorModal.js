@@ -1,9 +1,9 @@
+import AppModal from './AppModal';
 import React from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
@@ -54,10 +54,10 @@ export default function VoucherSelectorModal() {
   };
 
   return (
-    <Modal visible={visible} animationType="slide">
+    <AppModal onRequestClose={closeModal} visible={visible} animationType="slide">
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={closeModal} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" onPress={closeModal} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={COLORS.emeraldPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Available Vouchers & Offers</Text>
@@ -89,7 +89,7 @@ export default function VoucherSelectorModal() {
           ))}
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

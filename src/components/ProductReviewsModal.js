@@ -1,9 +1,9 @@
+import AppModal from './AppModal';
 import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   ScrollView,
   TextInput,
@@ -73,10 +73,10 @@ export default function ProductReviewsModal() {
   };
 
   return (
-    <Modal visible={visible} animationType="slide">
+    <AppModal onRequestClose={closeModal} visible={visible} animationType="slide">
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={closeModal} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" onPress={closeModal} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={COLORS.emeraldPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle} numberOfLines={1}>
@@ -126,7 +126,7 @@ export default function ProductReviewsModal() {
               <Text style={styles.label}>Your Rating</Text>
               <View style={styles.starSelectRow}>
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <TouchableOpacity key={star} onPress={() => setNewRating(star)}>
+                  <TouchableOpacity accessibilityLabel={`Rate ${star} out of 5`} accessibilityRole="button" key={star} onPress={() => setNewRating(star)}>
                     <Ionicons
                       name={star <= newRating ? 'star' : 'star-outline'}
                       size={28}
@@ -137,7 +137,7 @@ export default function ProductReviewsModal() {
               </View>
 
               <Text style={styles.label}>Your Name</Text>
-              <TextInput
+              <TextInput accessibilityLabel="Your name"
                 style={styles.input}
                 placeholder="e.g. Amina B."
                 placeholderTextColor={COLORS.textMuted}
@@ -146,7 +146,7 @@ export default function ProductReviewsModal() {
               />
 
               <Text style={styles.label}>Review Feedback</Text>
-              <TextInput
+              <TextInput accessibilityLabel="Your review"
                 style={styles.textArea}
                 multiline
                 numberOfLines={3}
@@ -197,7 +197,7 @@ export default function ProductReviewsModal() {
           ))}
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -8,7 +8,6 @@ export default function BottomNav({
   onSelectTab,
   cartCount = 0,
   wishlistCount = 0,
-  activeOrdersCount = 0,
 }) {
   const TABS = [
     {
@@ -47,7 +46,7 @@ export default function BottomNav({
 
   return (
     <View style={styles.container}>
-      <View style={styles.navBar}>
+      <View style={styles.navBar} accessibilityRole="tablist">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -57,6 +56,7 @@ export default function BottomNav({
               activeOpacity={0.75}
               onPress={() => onSelectTab(tab.id)}
               accessibilityRole="tab"
+              accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge} items` : tab.label}
               accessibilityState={{ selected: isActive }}
             >
               <View style={styles.iconWrapper}>
@@ -89,17 +89,13 @@ export default function BottomNav({
 
 const styles = StyleSheet.create({
   container: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: 'transparent',
     paddingHorizontal: Platform.OS === 'ios' ? 12 : 0,
     paddingBottom: Platform.OS === 'ios' ? 10 : 0,
   },
   navBar: {
     flexDirection: 'row',
-    height: Platform.OS === 'ios' ? 70 : 64,
+    minHeight: Platform.OS === 'ios' ? 70 : 64,
     backgroundColor: '#FFFFFF',
     borderRadius: Platform.OS === 'ios' ? 28 : 0,
     borderTopWidth: 1,
@@ -117,6 +113,7 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     flex: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -149,9 +146,10 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontFamily: 'PlusJakartaSans-Medium',
     fontWeight: '500',
-    color: '#7E827A',
+    color: '#5C6057',
     marginTop: 2,
     includeFontPadding: false,
+    textAlign: 'center',
   },
   tabLabelActive: {
     color: COLORS.emeraldPrimary,

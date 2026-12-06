@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Image,
   SafeAreaView,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
@@ -26,7 +25,7 @@ export default function BagScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -85,7 +84,7 @@ export default function BagScreen() {
                     {/* Quantity Stepper & Remove */}
                     <View style={styles.actionRow}>
                       <View style={styles.qtyControlBox}>
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           style={styles.qtyBtn}
                           accessibilityLabel={'Decrease quantity of ' + (item.size || item.product.name)}
                           onPress={() => updateCartQuantity(bagLineKey(item), item.quantity - 1)}
@@ -96,7 +95,7 @@ export default function BagScreen() {
 
                         <Text style={styles.qtyCount}>{item.quantity}</Text>
 
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           style={styles.qtyBtn}
                           accessibilityLabel={'Increase quantity of ' + (item.size || item.product.name)}
                           onPress={() => updateCartQuantity(bagLineKey(item), item.quantity + 1)}
@@ -106,7 +105,7 @@ export default function BagScreen() {
                         </TouchableOpacity>
                       </View>
 
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityLabel={`Remove ${item.product.name} from bag`} accessibilityRole="button"
                         style={styles.trashBtn}
                         onPress={() => removeFromCart(bagLineKey(item))}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -214,7 +213,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 18,
-    paddingBottom: 110,
+    paddingBottom: 24,
   },
   merchantCard: {
     backgroundColor: '#FFFFFF',
@@ -471,16 +470,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   bottomCheckoutBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#ECE8E1',
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 14,
+    paddingBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.06,
