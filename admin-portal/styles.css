@@ -2457,3 +2457,14 @@ th {
     padding: 24px 12px;
   }
 }
+
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+@media (pointer: coarse) {
+  .topbar :is(.btn, .icon-btn), .dialog-head .icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

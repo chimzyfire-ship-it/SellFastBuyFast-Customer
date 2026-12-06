@@ -7,18 +7,15 @@ import {
   TouchableOpacity,
   Image,
   SafeAreaView,
-  Dimensions,
-  Platform,
+  useWindowDimensions,
   Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { fetchProduct } from '../../services/catalogService';
+import WishlistIcon from '../../components/WishlistIcon';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
-
-const { width } = Dimensions.get('window');
-const ARCH_WIDTH = Math.floor((width - 40) * 0.58);
 
 const PRODUCT_ARCH_IMAGES = {
   p1: require('../../../assets/product-smartwatch-arch.jpg'),
@@ -55,6 +52,9 @@ function ProductLoader({ id }) {
 }
 
 function ProductDetails({ listing }) {
+  const { width } = useWindowDimensions();
+  const compact = width < 520;
+  const imageWidth = Math.min(Math.floor((width - 40) * (compact ? 1 : 0.58)), 420);
   const { wishlist, toggleWishlist, addToCart } = useApp();
   const { goBack, navigate, openModal } = useNavigation();
   const [variantId, setVariantId] = useState(listing.defaultVariantId);
@@ -66,9 +66,11 @@ function ProductDetails({ listing }) {
     sizes: [variant.optionSize || variant.title], colors: variant.optionColor ? [variant.optionColor] : [] } : listing;
   const unavailable = Boolean(product.merchantVacationMode || (listing.variants && !variant?.availableQuantity));
   const isWishlisted = wishlist.includes(product.id);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
-  const images = listing.images ? listing.images.map(uri => ({ uri })) :
-    [PRODUCT_ARCH_IMAGES[listing.id] || { uri: listing.image }];
+  const bundledImage = PRODUCT_ARCH_IMAGES[listing.id];
+  const imageUrls = listing.images?.length ? listing.images : [listing.image].filter(Boolean);
+  const images = bundledImage ? [bundledImage] : imageUrls.map(uri => ({ uri }));
   const handleAddToCart = () => addToCart(product, variant ? variant.optionColor : demoColor,
     variant ? variant.optionSize || variant.title : demoSize);
   const handleBuyNow = () => { if (handleAddToCart()) navigate('bag'); };
@@ -89,7 +91,7 @@ function ProductDetails({ listing }) {
     <SafeAreaView style={styles.container}>
       {/* Floating Top Header Bar */}
       <View style={styles.topHeader}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.circleBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -99,20 +101,17 @@ function ProductDetails({ listing }) {
         </TouchableOpacity>
 
         <View style={styles.topHeaderRight}>
-          <TouchableOpacity
+          <TouchableOpacity accessibilityLabel={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'} accessibilityRole="button"
+            accessibilityState={{ selected: isWishlisted }}
             style={styles.circleBtn}
             onPress={() => toggleWishlist(product)}
             activeOpacity={0.75}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons
-              name={isWishlisted ? 'heart' : 'heart-outline'}
-              size={20}
-              color={isWishlisted ? COLORS.badgeRed : '#0F382C'}
-            />
+            <WishlistIcon selected={isWishlisted} size={20} />
           </TouchableOpacity>
 
-          <TouchableOpacity
+          <TouchableOpacity accessibilityLabel="Share product" accessibilityRole="button"
             style={styles.circleBtn}
             onPress={handleShare}
             activeOpacity={0.75}
@@ -128,9 +127,9 @@ function ProductDetails({ listing }) {
         showsVerticalScrollIndicator={false}
       >
         {/* Split Showcase Header */}
-        <View style={styles.heroSection}>
+        <View style={[styles.heroSection, compact && styles.heroSectionCompact]}>
           {/* Left Column: Metadata, Hierarchy & Price */}
-          <View style={styles.heroLeftCol}>
+          <View style={[styles.heroLeftCol, compact && styles.heroLeftColCompact]}>
             <Text style={styles.productNameTitle}>{product.name}</Text>
             <Text style={styles.priceHeadingText}>{product.formattedPrice}</Text>
             {product.merchantId ? <TouchableOpacity accessibilityRole="button" style={styles.sizePill}
@@ -140,21 +139,20 @@ function ProductDetails({ listing }) {
           </View>
 
           {/* Right Column: Cathedral Arched Showcase Frame with Horizontal Sliding Angle Gallery */}
-          <View style={[styles.heroRightCol, { width: ARCH_WIDTH }]}>
+          {images.length > 0 && <View style={[styles.heroRightCol, { width: imageWidth }]}>
             <View style={styles.archedFrame}>
-              {images.length ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={event => setActiveSlide(Math.round(event.nativeEvent.contentOffset.x / ARCH_WIDTH))}>
-                {images.map((source, index) => <TouchableOpacity key={index} style={[styles.archSlide, { width: ARCH_WIDTH }]}
+              <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={event => setActiveSlide(Math.round(event.nativeEvent.contentOffset.x / imageWidth))}>
+                {images.map((source, index) => <TouchableOpacity accessibilityRole="button" key={index} style={[styles.archSlide, { width: imageWidth }]}
                   accessibilityLabel="View product photo" onPress={() => handleOpenGallery(source)}>
                   <Image source={source} style={styles.archImage} resizeMode="cover" />
                 </TouchableOpacity>)}
-              </ScrollView> : <Text style={styles.placeholderSub}>No photo available</Text>}
+              </ScrollView>
             </View>
-          </View>
+          </View>}
         </View>
 
-        {/* Carousel Dash Dynamic Pagination Indicators */}
-        <View style={styles.carouselDashRow}>
+        {images.length > 1 && <View style={styles.carouselDashRow}>
           {images.map((_, idx) => {
             const isActive = activeSlide === idx;
             return (
@@ -167,7 +165,7 @@ function ProductDetails({ listing }) {
               />
             );
           })}
-        </View>
+        </View>}
 
         <View style={styles.bentoSelectorsCard}>
           <View style={styles.selectorCol}>
@@ -195,7 +193,15 @@ function ProductDetails({ listing }) {
         {/* Bento About This Item Section */}
         <View style={styles.bentoAboutSection}>
           <Text style={styles.aboutTitle}>About This Item</Text>
-          <Text style={styles.aboutBody}>{product.description}</Text>
+          <Text style={styles.aboutBody} numberOfLines={descriptionExpanded || product.description?.length < 220 ? undefined : 3}>{product.description}</Text>
+          {product.description?.length >= 220 && <TouchableOpacity accessibilityRole="button"
+            accessibilityLabel={descriptionExpanded ? 'Show less' : 'Read more'}
+            aria-expanded={descriptionExpanded}
+            accessibilityState={{ expanded: descriptionExpanded }} style={styles.descriptionAction}
+            onPress={() => setDescriptionExpanded(expanded => !expanded)}>
+            <Text style={styles.descriptionActionLabel}>{descriptionExpanded ? 'Show less' : 'Read more'}</Text>
+            <Ionicons name={descriptionExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.emeraldPrimary} />
+          </TouchableOpacity>}
 
         </View>
       </ScrollView>
@@ -282,15 +288,18 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   scrollContent: {
-    paddingBottom: 120,
+    paddingBottom: 24,
   },
   heroSection: {
     flexDirection: 'row',
     paddingHorizontal: 20,
     paddingTop: 6,
+    paddingBottom: 18,
     gap: 12,
     alignItems: 'center',
   },
+  heroSectionCompact: { flexDirection: 'column' },
+  heroLeftColCompact: { alignSelf: 'stretch' },
   heroLeftCol: {
     flex: 1.0,
     justifyContent: 'center',
@@ -341,19 +350,11 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  placeholderSub: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
-    textAlign: 'center',
-    marginTop: 2,
-  },
   carouselDashRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 14,
     marginBottom: 16,
   },
   dashDot: {
@@ -431,6 +432,8 @@ const styles = StyleSheet.create({
     color: '#0F382C',
     marginBottom: 8,
   },
+  descriptionAction: { minHeight: 48, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  descriptionActionLabel: { color: COLORS.emeraldPrimary, fontWeight: '700' },
   aboutBody: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Regular',
@@ -439,16 +442,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   bottomStickyBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#ECE8E1',
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 14,
+    paddingBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

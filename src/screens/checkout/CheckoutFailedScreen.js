@@ -1,11 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   StyleSheet,
   Text,
   View,
   TouchableOpacity,
   SafeAreaView,
-  Animated,
+  ScrollView,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,45 +16,21 @@ export default function CheckoutFailedScreen() {
   const { currentRoute, navigate } = useNavigation();
   const reason = currentRoute.params?.reason || 'Transaction was canceled or could not be authorized by your issuing bank.';
 
-  // Animation values
-  const scaleShieldAnim = useRef(new Animated.Value(0)).current;
-  const fadeContentAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.spring(scaleShieldAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 45,
-      useNativeDriver: true,
-    }).start();
-
-    Animated.timing(fadeContentAnim, {
-      toValue: 1,
-      duration: 450,
-      delay: 150,
-      useNativeDriver: true,
-    }).start();
-  }, []);
+  const pending = currentRoute.params?.pending;
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        {/* Animated Shield Warning */}
-        <Animated.View
-          style={[
-            styles.iconCircleOuter,
-            { transform: [{ scale: scaleShieldAnim }] },
-          ]}
-        >
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.iconCircleOuter}>
           <View style={styles.iconCircleInner}>
-            <Ionicons name="close" size={36} color="#FFFFFF" />
+            <Ionicons name={pending ? "time-outline" : "close"} size={36} color="#FFFFFF" />
           </View>
-        </Animated.View>
+        </View>
 
-        <Animated.View style={[styles.contentBlock, { opacity: fadeContentAnim }]}>
-          <Text style={styles.titleText}>Payment Not Completed</Text>
+        <View style={styles.contentBlock}>
+          <Text style={styles.titleText}>{pending ? 'Payment confirmation pending' : 'Payment not completed'}</Text>
           <Text style={styles.subtitleText}>
-            No funds were debited from your account. Your shopping bag items remain safely preserved.
+            {pending ? 'Check your order status before making another payment.' : 'Your items are still in your bag.'}
           </Text>
 
           {/* Provider / Gateway Explanation Card */}
@@ -71,10 +47,10 @@ export default function CheckoutFailedScreen() {
             <TouchableOpacity
               style={styles.retryBtn}
               activeOpacity={0.88}
-              onPress={() => navigate('checkout-review')}
+              onPress={() => navigate(pending ? 'orders' : 'checkout-delivery')}
             >
               <Ionicons name="refresh" size={17} color="#FFFFFF" />
-              <Text style={styles.retryBtnText}>Retry Checkout Payment</Text>
+              <Text style={styles.retryBtnText}>{pending ? 'View my orders' : 'Review delivery and retry'}</Text>
               <View style={styles.btnIconBadge}>
                 <Ionicons name="arrow-forward" size={13} color="#0F382C" />
               </View>
@@ -88,8 +64,8 @@ export default function CheckoutFailedScreen() {
               <Text style={styles.bagBtnText}>Return to Shopping Bag</Text>
             </TouchableOpacity>
           </View>
-        </Animated.View>
-      </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -100,7 +76,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',

@@ -73,7 +73,7 @@ export default function SignInScreen() {
                 color={errors.email ? COLORS.badgeRed : focusedField === 'email' ? COLORS.emeraldPrimary : COLORS.textSecondary}
               />
             </View>
-            <TextInput
+            <TextInput accessibilityLabel="Email address"
               style={styles.input}
               placeholder="e.g. amina.bello@example.ng"
               placeholderTextColor={COLORS.textMuted}
@@ -89,7 +89,7 @@ export default function SignInScreen() {
               autoCorrect={false}
             />
             {email.length > 0 && (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityLabel="Clear email address" accessibilityRole="button"
                 onPress={() => setEmail('')}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
@@ -130,7 +130,7 @@ export default function SignInScreen() {
                 color={errors.password ? COLORS.badgeRed : focusedField === 'password' ? COLORS.emeraldPrimary : COLORS.textSecondary}
               />
             </View>
-            <TextInput
+            <TextInput accessibilityLabel="Password"
               style={styles.input}
               placeholder="Enter your password"
               placeholderTextColor={COLORS.textMuted}
@@ -143,7 +143,7 @@ export default function SignInScreen() {
               }}
               secureTextEntry={!showPassword}
             />
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={styles.eyeButton}
               onPress={() => setShowPassword(!showPassword)}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}

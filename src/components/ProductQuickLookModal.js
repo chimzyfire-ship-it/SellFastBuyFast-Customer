@@ -1,12 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import AppModal from './AppModal';
+import React from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   Image,
-  Animated,
   Dimensions,
   Share,
   Platform,
@@ -27,70 +26,16 @@ const PRODUCT_ARCH_IMAGES = {
 };
 
 export default function ProductQuickLookModal() {
-  const { wishlist, toggleWishlist, addToCart, showToast } = useApp();
+  const { wishlist, toggleWishlist, addToCart } = useApp();
   const { activeModal, closeModal, navigate } = useNavigation();
 
   const visible = activeModal?.name === 'product-quicklook';
   const product = activeModal?.params?.product;
   const isWishlisted = product ? wishlist.includes(product.id) : false;
 
-  const scaleAnim = useRef(new Animated.Value(0.88)).current;
-  const translateYAnim = useRef(new Animated.Value(24)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (visible && product) {
-      try {
-        const Haptics = require('expo-haptics');
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      } catch (e) {}
-
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          friction: 6,
-          tension: 50,
-          useNativeDriver: true,
-        }),
-        Animated.spring(translateYAnim, {
-          toValue: 0,
-          friction: 6,
-          tension: 50,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      scaleAnim.setValue(0.88);
-      translateYAnim.setValue(24);
-      fadeAnim.setValue(0);
-    }
-  }, [visible, product]);
-
   if (!visible || !product) return null;
 
   const imageSource = PRODUCT_ARCH_IMAGES[product.id] || { uri: product.image };
-
-  const handleDismiss = () => {
-    Animated.parallel([
-      Animated.timing(scaleAnim, {
-        toValue: 0.92,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      closeModal();
-    });
-  };
 
   const handleViewDetails = () => {
     closeModal();
@@ -99,13 +44,11 @@ export default function ProductQuickLookModal() {
 
   const handleQuickAdd = () => {
     addToCart(product, product.colors?.[0] || '#1C1C1E', product.sizes?.[0] || 'Standard');
-    showToast && showToast(`Added ${product.name} to bag`);
     closeModal();
   };
 
   const handleToggleWishlist = () => {
     toggleWishlist(product);
-    showToast && showToast(isWishlisted ? 'Removed from wishlist' : 'Saved to wishlist');
   };
 
   const handleShare = async () => {
@@ -117,23 +60,17 @@ export default function ProductQuickLookModal() {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="none">
+    <AppModal onRequestClose={closeModal} visible={visible} transparent>
       <View style={styles.overlay}>
         <TouchableOpacity
+          accessible={false}
+          importantForAccessibility="no"
           style={styles.backdropTap}
           activeOpacity={1}
-          onPress={handleDismiss}
+          onPress={closeModal}
         />
 
-        <Animated.View
-          style={[
-            styles.contentContainer,
-            {
-              opacity: fadeAnim,
-              transform: [{ scale: scaleAnim }, { translateY: translateYAnim }],
-            },
-          ]}
-        >
+        <View style={styles.contentContainer} accessibilityViewIsModal>
           {/* Main Product Peek Card */}
           <View style={styles.previewCard}>
             {/* Arched Image Header */}
@@ -227,9 +164,9 @@ export default function ProductQuickLookModal() {
               <Text style={styles.menuText}>Share Curated Piece</Text>
             </TouchableOpacity>
           </View>
-        </Animated.View>
+        </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -6,16 +6,20 @@ import {
   Image,
   TouchableOpacity,
   ScrollView,
-  Dimensions,
-  Platform,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../theme/colors";
 
-const { width } = Dimensions.get("window");
-const CARD_WIDTH = width - 40;
+import { useReducedMotion } from "./AppModal";
+
+const CARD_GAP = 12;
 
 export default function HeroCarousel({ onCtaPress, campaigns = [] }) {
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.max(1, width - 40);
+  const step = cardWidth + CARD_GAP;
+  const reducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollViewRef = useRef(null);
   const slides = campaigns.map((c) => ({
@@ -26,9 +30,15 @@ export default function HeroCarousel({ onCtaPress, campaigns = [] }) {
     image: c.imageUrl,
   }));
 
+  const current = Math.min(activeIndex, slides.length - 1);
+  const showSlide = index => {
+    setActiveIndex(index);
+    scrollViewRef.current?.scrollTo({ x: index * step, animated: !reducedMotion });
+  };
+
   const handleScroll = (event) => {
     const contentOffsetX = event.nativeEvent.contentOffset.x;
-    const index = Math.round(contentOffsetX / CARD_WIDTH);
+    const index = Math.round(contentOffsetX / step);
     if (index !== activeIndex && index >= 0 && index < slides.length) {
       setActiveIndex(index);
     }
@@ -40,17 +50,17 @@ export default function HeroCarousel({ onCtaPress, campaigns = [] }) {
       <ScrollView
         ref={scrollViewRef}
         horizontal
-        pagingEnabled
+        bounces={slides.length > 1}
         showsHorizontalScrollIndicator={false}
         onScroll={handleScroll}
-        scrollEventThrottle={16}
+        scrollEventThrottle={64}
         decelerationRate="fast"
-        snapToInterval={CARD_WIDTH + 12}
-        snapToAlignment="center"
+        snapToInterval={step}
+        snapToAlignment="start"
         contentContainerStyle={styles.scrollContent}
       >
         {slides.map((slide) => (
-          <View key={slide.id} style={styles.card}>
+          <View key={slide.id} style={[styles.card, { width: cardWidth }]}>
             {/* Left Content Area */}
             <View style={styles.contentContainer}>
               <Text style={styles.subtitle}>{slide.subtitle}</Text>
@@ -64,6 +74,8 @@ export default function HeroCarousel({ onCtaPress, campaigns = [] }) {
               <TouchableOpacity
                 style={styles.ctaButtonPill}
                 activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel={`Explore ${slide.title}`}
                 onPress={() => onCtaPress && onCtaPress(slide)}
               >
                 <Text style={styles.buttonText}>{slide.buttonText}</Text>
@@ -94,25 +106,17 @@ export default function HeroCarousel({ onCtaPress, campaigns = [] }) {
         ))}
       </ScrollView>
 
-      {/* Pagination Dots */}
-      <View style={styles.pagination}>
-        {slides.map((_, index) => (
-          <TouchableOpacity
-            key={index}
-            onPress={() => {
-              setActiveIndex(index);
-              scrollViewRef.current?.scrollTo({
-                x: index * (CARD_WIDTH + 12),
-                animated: true,
-              });
-            }}
-            style={[
-              styles.dot,
-              activeIndex === index ? styles.activeDot : styles.inactiveDot,
-            ]}
-          />
-        ))}
-      </View>
+      {slides.length > 1 && <View style={styles.pagination}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous promotion" disabled={current === 0}
+          style={[styles.pageButton, current === 0 && styles.disabled]} onPress={() => showSlide(current - 1)}>
+          <Ionicons name="chevron-back" size={18} color={COLORS.emeraldPrimary} />
+        </TouchableOpacity>
+        <Text style={styles.pageCount} accessibilityLiveRegion="polite">{current + 1} of {slides.length}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Next promotion" disabled={current === slides.length - 1}
+          style={[styles.pageButton, current === slides.length - 1 && styles.disabled]} onPress={() => showSlide(current + 1)}>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.emeraldPrimary} />
+        </TouchableOpacity>
+      </View>}
     </View>
   );
 }
@@ -123,11 +127,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    gap: 12,
+    gap: CARD_GAP,
   },
   card: {
-    width: CARD_WIDTH,
-    height: 200,
+    minHeight: 200,
     backgroundColor: "#EBE7DF",
     borderRadius: 24,
     flexDirection: "row",
@@ -176,6 +179,7 @@ const styles = StyleSheet.create({
   },
   ctaButtonPill: {
     backgroundColor: "#0F382C",
+    minHeight: 48,
     paddingVertical: 6,
     paddingLeft: 14,
     paddingRight: 6,
@@ -209,7 +213,6 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     flex: 1,
-    height: "100%",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -225,16 +228,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     gap: 6,
   },
-  dot: {
-    height: 5,
-    borderRadius: 2.5,
-  },
-  activeDot: {
-    width: 18,
-    backgroundColor: "#0F382C",
-  },
-  inactiveDot: {
-    width: 5,
-    backgroundColor: "#D5D0C5",
-  },
+  pageButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: "#F5F3ED" },
+  pageCount: { color: COLORS.emeraldPrimary, paddingHorizontal: 8 },
+  disabled: { opacity: 0.4 },
 });

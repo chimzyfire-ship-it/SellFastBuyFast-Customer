@@ -1,3 +1,4 @@
+import AppModal from './AppModal';
 import React, { useState } from 'react';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -6,7 +7,6 @@ import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
@@ -60,7 +60,7 @@ export default function InvoiceViewerModal() {
     </View>
   ));
   return (
-    <Modal visible onRequestClose={closeModal} animationType="slide">
+    <AppModal visible onRequestClose={closeModal} animationType="slide">
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close document" onPress={closeModal} style={styles.headerIconBtn}>
@@ -92,7 +92,7 @@ export default function InvoiceViewerModal() {
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

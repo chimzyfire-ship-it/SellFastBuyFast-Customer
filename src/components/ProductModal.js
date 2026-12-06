@@ -1,6 +1,6 @@
+import AppModal from './AppModal';
 import React, { useState } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -26,7 +26,7 @@ export default function ProductModal({
   const [selectedSize, setSelectedSize] = useState(product.sizes ? product.sizes[0] : null);
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       animationType="slide"
       transparent={true}
@@ -41,11 +41,11 @@ export default function ProductModal({
 
           {/* Close & Wishlist Controls */}
           <View style={styles.topControls}>
-            <TouchableOpacity style={styles.iconCircle} onPress={onClose}>
+            <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" style={styles.iconCircle} onPress={onClose}>
               <Ionicons name="close" size={20} color={COLORS.textPrimary} />
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityLabel={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'} accessibilityRole="button"
               style={styles.iconCircle}
               onPress={() => onToggleWishlist(product.id)}
             >
@@ -152,7 +152,7 @@ export default function ProductModal({
           </View>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

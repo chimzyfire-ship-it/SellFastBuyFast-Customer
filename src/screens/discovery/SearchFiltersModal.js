@@ -1,9 +1,9 @@
+import AppModal from '../../components/AppModal';
 import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
@@ -29,10 +29,10 @@ export default function SearchFiltersModal() {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false}>
+    <AppModal onRequestClose={closeModal} visible={visible} animationType="slide" transparent={false}>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={closeModal} style={styles.closeButton}>
+          <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" onPress={closeModal} style={styles.closeButton}>
             <Ionicons name="close" size={24} color={COLORS.emeraldPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Filter & Sort</Text>
@@ -152,7 +152,7 @@ export default function SearchFiltersModal() {
           </TouchableOpacity>
         </View>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

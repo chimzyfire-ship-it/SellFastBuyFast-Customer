@@ -2,15 +2,14 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
-  SafeAreaView,
-  StatusBar as RNStatusBar,
   Text,
-  Platform,
+  ActivityIndicator,
   ImageBackground,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
+import { ReducedMotionProvider } from './src/components/AppModal';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { Asset } from 'expo-asset';
 import { useFonts, PlayfairDisplay_700Bold, PlayfairDisplay_600SemiBold } from '@expo-google-fonts/playfair-display';
 import {
   PlusJakartaSans_400Regular,
@@ -83,7 +82,7 @@ import CreateDisputeScreen from './src/screens/orders/CreateDisputeScreen';
 
 function AppContent() {
   const { currentRoute, navigate } = useNavigation();
-  const { cart, wishlist = [], activeOrdersCount, unreadNotifsCount, toastMessage, showToast, isOffline } = useApp();
+  const { cart, wishlist = [], unreadNotifsCount, toast, dismissToast, isOffline } = useApp();
 
   const [activeTab, setActiveTab] = useState('home');
 
@@ -213,7 +212,7 @@ function AppContent() {
         <ErrorBoundary key={currentRoute.name} routeKey={currentRoute.name} onReset={() => navigate('home')}>
           {renderScreen()}
         </ErrorBoundary>
-        <AnimatedToast message={toastMessage} onDismiss={() => showToast && showToast(null)} />
+        <AnimatedToast key={toast?.id} toast={toast} onDismiss={dismissToast} />
       </View>
     );
   }
@@ -256,7 +255,7 @@ function AppContent() {
       </View>
 
       {/* Animated Spring Toast Feedback */}
-      <AnimatedToast message={toastMessage} onDismiss={() => showToast && showToast(null)} />
+      <AnimatedToast key={toast?.id} toast={toast} onDismiss={dismissToast} />
 
       {/* Global Modals */}
       <SearchFiltersModal />
@@ -274,7 +273,6 @@ function AppContent() {
           onSelectTab={selectTab}
           cartCount={Array.isArray(cart) ? cart.reduce((total, i) => total + (i.quantity || 1), 0) : 0}
           wishlistCount={Array.isArray(wishlist) ? wishlist.length : 0}
-          activeOrdersCount={activeOrdersCount || 0}
         />
       )}
     </SafeAreaView>
@@ -292,9 +290,7 @@ function AppContent() {
 }
 
 export default function App() {
-  const [assetsLoaded, setAssetsLoaded] = useState(false);
-
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     'PlayfairDisplay-Bold': PlayfairDisplay_700Bold,
     'PlayfairDisplay-SemiBold': PlayfairDisplay_600SemiBold,
     'PlusJakartaSans-Regular': PlusJakartaSans_400Regular,
@@ -304,44 +300,31 @@ export default function App() {
     'PlusJakartaSans-ExtraBold': PlusJakartaSans_800ExtraBold,
   });
 
-  useEffect(() => {
-    async function preloadAssets() {
-      try {
-        await Asset.loadAsync([
-          require('./assets/sellfastbuyfast-logo.png'),
-          require('./assets/onboarding-slide1.png'),
-          require('./assets/onboarding-slide2.png'),
-          require('./assets/onboarding-slide3.jpg'),
-          require('./assets/app-bg.jpg'),
-          require('./assets/auth-bg.jpg'),
-          require('./assets/product-smartwatch-arch.jpg'),
-          require('./assets/product-sneakers-arch.jpg'),
-          require('./assets/product-perfume-arch.jpg'),
-          require('./assets/product-handbag-arch.jpg'),
-        ]);
-      } catch (e) {
-        console.warn('Asset preloading:', e);
-      } finally {
-        setAssetsLoaded(true);
-      }
-    }
-    preloadAssets();
-  }, []);
-
-  if (!fontsLoaded || !assetsLoaded) {
-    return null;
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={styles.startup} accessibilityLiveRegion="polite">
+        <ActivityIndicator color={COLORS.emeraldPrimary} />
+        <Text style={styles.startupLabel}>Opening SellFastBuyFast…</Text>
+      </View>
+    );
   }
 
   return (
-    <AppProvider>
-      <NavigationProvider>
-        <AppContent />
-      </NavigationProvider>
-    </AppProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <ReducedMotionProvider>
+        <AppProvider>
+          <NavigationProvider>
+            <AppContent />
+          </NavigationProvider>
+        </AppProvider>
+      </ReducedMotionProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  startup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#F5F2EB' },
+  startupLabel: { color: COLORS.emeraldPrimary },
   fullScreenEdgeToEdge: {
     flex: 1,
     backgroundColor: '#072019',
@@ -357,7 +340,6 @@ const styles = StyleSheet.create({
   safeContainer: {
     flex: 1,
     backgroundColor: 'transparent',
-    paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight : 0,
   },
   screenWrapper: {
     flex: 1,

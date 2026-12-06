@@ -1,6 +1,6 @@
+import AppModal from './AppModal';
 import React from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -28,7 +28,7 @@ export default function CartModal({
   const formattedSubtotal = `₦ ${subtotal.toLocaleString()}`;
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       animationType="slide"
       transparent={true}
@@ -42,7 +42,7 @@ export default function CartModal({
 
           <View style={styles.headerRow}>
             <Text style={styles.headerTitle}>Shopping Bag ({cartItems.length})</Text>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+            <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" style={styles.closeBtn} onPress={onClose}>
               <Ionicons name="close" size={20} color={COLORS.textPrimary} />
             </TouchableOpacity>
           </View>
@@ -76,7 +76,7 @@ export default function CartModal({
 
                       {/* Quantity Controls */}
                       <View style={styles.quantityRow}>
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityLabel="Decrease quantity" accessibilityRole="button"
                           style={styles.qtyBtn}
                           onPress={() => onUpdateQuantity(item.product.id, item.quantity - 1)}
                         >
@@ -85,7 +85,7 @@ export default function CartModal({
 
                         <Text style={styles.qtyText}>{item.quantity}</Text>
 
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityLabel="Increase quantity" accessibilityRole="button"
                           style={styles.qtyBtn}
                           onPress={() => onUpdateQuantity(item.product.id, item.quantity + 1)}
                         >
@@ -94,7 +94,7 @@ export default function CartModal({
                       </View>
                     </View>
 
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityLabel="Remove item" accessibilityRole="button"
                       style={styles.removeBtn}
                       onPress={() => onRemoveItem(item.product.id)}
                     >
@@ -128,7 +128,7 @@ export default function CartModal({
           )}
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

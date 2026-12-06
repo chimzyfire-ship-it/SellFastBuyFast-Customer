@@ -64,7 +64,7 @@ export default function PasswordRecoveryScreen() {
                   color={error ? COLORS.badgeRed : focusedField === 'email' ? COLORS.emeraldPrimary : COLORS.textSecondary}
                 />
               </View>
-              <TextInput
+              <TextInput accessibilityLabel="Email address"
                 style={styles.input}
                 placeholder="e.g. amina.bello@example.ng"
                 placeholderTextColor={COLORS.textMuted}

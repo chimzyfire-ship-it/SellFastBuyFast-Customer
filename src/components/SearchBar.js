@@ -8,7 +8,7 @@ export default function SearchBar({ value, onChangeText, onScanPress, onFilterPr
     <View style={styles.container}>
       <View style={styles.inputWrapper}>
         <Ionicons name="search-outline" size={19} color="#7E827A" style={styles.searchIcon} />
-        <TextInput
+        <TextInput accessibilityLabel="Search products"
           style={styles.input}
           placeholder="Search authentic luxury, designers, tech..."
           placeholderTextColor="#8F948B"
@@ -17,13 +17,13 @@ export default function SearchBar({ value, onChangeText, onScanPress, onFilterPr
           returnKeyType="search"
         />
         {value?.length > 0 && (
-          <TouchableOpacity onPress={() => onChangeText('')} style={styles.clearButton}>
+          <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => onChangeText('')} style={styles.clearButton}>
             <Ionicons name="close-circle" size={17} color="#8F948B" />
           </TouchableOpacity>
         )}
       </View>
 
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button"
         style={styles.filterButton}
         activeOpacity={0.85}
         onPress={onFilterPress || onScanPress}

@@ -710,6 +710,53 @@ function formatRelativeTime(value) {
    RENDER DISPATCHER
    ========================================================================== */
 
+let returnModalFocus = null;
+let workspaceDialogOpen = false;
+
+function configureWorkspaceDialog() {
+  const backdrop = root.querySelector?.('.modal-backdrop, .lightbox-backdrop');
+  const panel = backdrop?.firstElementChild;
+  if (!panel) {
+    const restoreFocus = returnModalFocus;
+    returnModalFocus = null;
+    if (workspaceDialogOpen) restoreFocus?.();
+    workspaceDialogOpen = false;
+    return;
+  }
+  workspaceDialogOpen = true;
+  const heading = panel.querySelector('h2, h3, .lightbox-caption');
+  if (heading) heading.id = 'workspace-dialog-title';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  if (heading) panel.setAttribute('aria-labelledby', heading.id);
+  else panel.setAttribute('aria-label', 'Merchant workspace');
+  panel.tabIndex = -1;
+  const shell = root.querySelector('.portal-shell');
+  if (shell) shell.inert = true;
+  const initial = panel.querySelector('[data-action="close-modal"]') || panel;
+  initial.focus();
+}
+
+function rememberDialogTrigger(button) {
+  const attributes = Array.from(button.attributes || []).filter(attribute =>
+    attribute.name.startsWith('data-') && attribute.name !== 'data-lucide');
+  if (!attributes.length) return;
+  const matchingButtons = () => Array.from(root.querySelectorAll('[data-action]')).filter(element =>
+    attributes.every(({ name, value }) => element.getAttribute(name) === value));
+  const index = matchingButtons().indexOf(button);
+  returnModalFocus = () => {
+    const target = matchingButtons()[index] || root.querySelector('.page-content');
+    target?.focus();
+  };
+}
+
+function dismissWorkspaceDialog() {
+  if (state.busy) return;
+  state.modal = null;
+  state.formError = '';
+  render();
+}
+
 function render() {
   let mainContentHtml = '';
 
@@ -745,6 +792,7 @@ function render() {
   }
 
   hydrateIcons();
+  configureWorkspaceDialog();
 }
 
 /* ==========================================================================
@@ -1234,7 +1282,7 @@ function renderNotificationsDropdown() {
   const unreadCount = state.unreadNotificationsCount || 0;
 
   return `
-    <div class="notifications-dropdown-menu" role="dialog" aria-label="Notifications">
+    <section class="notifications-dropdown-menu" id="merchant-notifications" aria-label="Notifications">
       <div class="notifications-header">
         <div class="notifications-header-title">
           <strong>Notifications</strong>
@@ -1256,13 +1304,13 @@ function renderNotificationsDropdown() {
           const iconColorClass = isRejected ? 'notif-icon-danger' : isPublished ? 'notif-icon-success' : 'notif-icon-info';
 
           return `
-            <div class="notification-item ${isUnread ? 'unread' : ''} ${isRejected ? 'rejection-item' : ''}" data-action="read-notification" data-id="${escapeAttribute(n.id)}">
+            <div class="notification-item ${isUnread ? 'unread' : ''} ${isRejected ? 'rejection-item' : ''}">
               <div class="notification-icon-wrap ${iconColorClass}">
                 ${icon(iconName)}
               </div>
               <div class="notification-content">
                 <div class="notification-title-row">
-                  <strong class="notification-title">${escapeHtml(n.title || 'Notification')}</strong>
+                  <button class="notification-title notification-link" type="button" data-action="read-notification" data-id="${escapeAttribute(n.id)}">${escapeHtml(n.title || 'Notification')}</button>
                   <span class="notification-time">${formatRelativeTime(n.createdAt)}</span>
                 </div>
                 <p class="notification-body">${escapeHtml(n.body || '')}</p>
@@ -1285,7 +1333,7 @@ function renderNotificationsDropdown() {
           </div>
         `}
       </div>
-    </div>
+    </section>
   `;
 }
 
@@ -1306,7 +1354,7 @@ function renderShellHtml() {
       <div class="sidebar-backdrop ${state.sidebarOpen ? 'open' : ''}" data-action="toggle-sidebar"></div>
 
       <!-- Left Sidebar Navigation -->
-      <aside class="sidebar ${state.sidebarOpen ? 'open' : ''} ${state.sidebarCollapsed ? 'collapsed' : ''}">
+      <aside id="merchant-navigation" class="sidebar ${state.sidebarOpen ? 'open' : ''} ${state.sidebarCollapsed ? 'collapsed' : ''}">
         <div style="display:flex;flex-direction:column;min-height:0;flex:1;">
           <div class="sidebar-top">
             <a href="#" class="sidebar-floating-brand" data-action="navigate" data-view="dashboard" title="SellFastBuyFast">
@@ -1354,7 +1402,7 @@ function renderShellHtml() {
             <button class="desktop-collapse-btn" type="button" data-action="toggle-collapse" title="${state.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}">
               ${icon(state.sidebarCollapsed ? 'panel-left-open' : 'panel-left-close')}
             </button>
-            <button class="mobile-menu-btn" type="button" data-action="toggle-sidebar" aria-label="Toggle navigation">
+            <button class="mobile-menu-btn" type="button" data-action="toggle-sidebar" aria-label="Toggle navigation" aria-controls="merchant-navigation" aria-expanded="${state.sidebarOpen}">
               ${icon('menu')}
             </button>
             <div class="topbar-breadcrumbs">
@@ -1371,7 +1419,7 @@ function renderShellHtml() {
             <div class="topbar-divider"></div>
             <!-- Notification Bell with Unread Badge & Dropdown -->
             <div class="notifications-dropdown-wrap">
-              <button class="btn btn-quiet btn-sm notification-bell-btn ${state.unreadNotificationsCount > 0 ? 'has-unread' : ''}" type="button" data-action="toggle-notifications" title="Notifications (${state.unreadNotificationsCount} unread)">
+              <button class="btn btn-quiet btn-sm notification-bell-btn ${state.unreadNotificationsCount > 0 ? 'has-unread' : ''}" type="button" data-action="toggle-notifications" aria-expanded="${state.notificationsOpen}" ${state.notificationsOpen ? 'aria-controls="merchant-notifications"' : ''} title="Notifications (${state.unreadNotificationsCount} unread)">
                 ${icon('bell')}
                 ${state.unreadNotificationsCount > 0 ? `<span class="notification-badge">${state.unreadNotificationsCount > 99 ? '99+' : state.unreadNotificationsCount}</span>` : ''}
               </button>
@@ -1386,7 +1434,7 @@ function renderShellHtml() {
         </header>
 
         <!-- Dynamic Content View (The ONLY scrollable container!) -->
-        <div class="page-content">
+        <div class="page-content" tabindex="-1">
           ${state.partialDataError ? `<div class="error-summary" role="alert">${icon('alert-circle')} <span>${escapeHtml(state.partialDataError)}</span><button class="btn btn-secondary btn-sm" type="button" data-action="refresh-current">Try again</button></div>` : ''}
           ${renderCurrentView()}
         </div>
@@ -3623,7 +3671,7 @@ function renderModal() {
               <h3 class="modal-title">Update Stock Quantity</h3>
               <p class="table-sub-text">${escapeHtml(title)} ${sku ? `· SKU: ${escapeHtml(sku)}` : ''}</p>
             </div>
-            <button class="modal-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+            <button class="modal-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           </div>
           <div class="modal-body">
             ${error}
@@ -3664,7 +3712,7 @@ function renderModal() {
               <h3 class="modal-title">Record Courier Dispatch</h3>
               <p class="table-sub-text">Dispatch parcel for ${escapeHtml(state.modal.orderNumber)}</p>
             </div>
-            <button class="modal-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+            <button class="modal-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           </div>
           <div class="modal-body">
             ${error}
@@ -3715,7 +3763,7 @@ function renderModal() {
               <h3 class="modal-title">${isApprove ? 'Approve Customer Return' : 'Decline Customer Return'}</h3>
               <p class="table-sub-text">Customer and Operations moderation will receive this record.</p>
             </div>
-            <button class="modal-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+            <button class="modal-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           </div>
           <div class="modal-body">
             ${error}
@@ -3773,7 +3821,7 @@ function renderModal() {
               <h3 class="modal-title">Order ${escapeHtml(order.orderNumber)}</h3>
               <p class="table-sub-text">Placed on ${formatDate(order.createdAt)}</p>
             </div>
-            <button class="modal-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+            <button class="modal-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           </div>
           <div class="modal-body" style="max-height:75vh;overflow-y:auto;">
             <!-- Timeline Tracker -->
@@ -3854,7 +3902,7 @@ function renderModal() {
     return `
       <div class="lightbox-backdrop">
         <div class="lightbox-content">
-          <button class="lightbox-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+          <button class="lightbox-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           <img src="${escapeAttribute(state.modal.imageUrl)}" alt="${escapeAttribute(state.modal.title || 'Evidence')}" class="lightbox-img" />
           <div class="lightbox-caption">${escapeHtml(state.modal.title || 'Evidence Documentation')}</div>
         </div>
@@ -3870,7 +3918,7 @@ function renderModal() {
               <h3 class="modal-title">${escapeHtml(state.modal.title || 'Product Image')}</h3>
               <p class="table-sub-text">SKU: ${escapeHtml(state.modal.sku || 'N/A')}</p>
             </div>
-            <button class="modal-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+            <button class="modal-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           </div>
           <div class="product-lightbox-img-wrap">
             <img src="${escapeAttribute(state.modal.imageUrl)}" alt="${escapeAttribute(state.modal.title)}" class="product-lightbox-img" />
@@ -3902,7 +3950,7 @@ function renderModal() {
               </div>
               <h3 class="modal-title">Delete Product Listing?</h3>
             </div>
-            <button class="modal-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+            <button class="modal-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           </div>
           <div class="modal-body">
             <p style="font-size:13.5px;color:var(--ink-secondary);line-height:1.5;">
@@ -3929,7 +3977,7 @@ function renderModal() {
               <h3 class="modal-title">${isEnabling ? 'Pause Orders (Enable Vacation Mode)' : 'Resume Store Operations'}</h3>
               <p class="table-sub-text">${isEnabling ? 'Temporarily pause customer checkout and incoming orders.' : 'Reactivate customer checkout and order acceptance.'}</p>
             </div>
-            <button class="modal-close-btn" type="button" data-action="close-modal">${icon('x')}</button>
+            <button class="modal-close-btn" type="button" data-action="close-modal" aria-label="Close dialog">${icon('x')}</button>
           </div>
           <div class="modal-body">
             ${error}
@@ -4549,28 +4597,57 @@ document.addEventListener('mousedown', (event) => {
   }
 });
 
-document.addEventListener('click', async (event) => {
-  // Dismiss modal when clicking on outside backdrop
-  if (event.target.classList && (event.target.classList.contains('modal-backdrop') || event.target.classList.contains('lightbox-backdrop'))) {
-    state.modal = null;
-    state.formError = '';
-    render();
+document.addEventListener('keydown', event => {
+  const panel = root.querySelector?.('.modal-backdrop [aria-modal="true"], .lightbox-backdrop [aria-modal="true"]');
+  if (event.key === 'Escape') {
+    if (panel) {
+      event.preventDefault();
+      dismissWorkspaceDialog();
+    } else if (state.sidebarOpen) {
+      state.sidebarOpen = false;
+      render();
+      root.querySelector('.mobile-menu-btn')?.focus();
+    } else if (state.notificationsOpen) {
+      hideNotifications();
+      root.querySelector('[data-action="toggle-notifications"]')?.focus();
+    }
     return;
   }
-
-  // Dismiss notifications dropdown when clicking outside
-  if (state.notificationsOpen && !event.target.closest('.notifications-dropdown-container')) {
-    state.notificationsOpen = false;
-    render();
+  if (!panel || event.key !== 'Tab') return;
+  const controls = Array.from(panel.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'))
+    .filter(element => element.getClientRects().length);
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (!first || !controls.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    (event.shiftKey ? last || panel : first || panel).focus();
   }
+});
+
+function hideNotifications() {
+  state.notificationsOpen = false;
+  root.querySelector('#merchant-notifications')?.remove();
+  const toggle = root.querySelector('[data-action="toggle-notifications"]');
+  toggle?.setAttribute('aria-expanded', 'false');
+  toggle?.removeAttribute('aria-controls');
+}
+
+document.addEventListener('click', async (event) => {
+  if (event.target.matches?.('.modal-backdrop, .lightbox-backdrop')) {
+    dismissWorkspaceDialog();
+    return;
+  }
+  if (state.notificationsOpen && !event.target.closest('.notifications-dropdown-wrap')) hideNotifications();
 
   const button = event.target.closest('[data-action]');
   if (!button) return;
+  if (!state.modal && button.getAttribute?.('data-action')) rememberDialogTrigger(button);
   const action = button.dataset.action;
 
   if (action === 'toggle-notifications') {
     state.notificationsOpen = !state.notificationsOpen;
     render();
+    root.querySelector('[data-action="toggle-notifications"]')?.focus();
     return;
   }
 
@@ -4609,6 +4686,7 @@ document.addEventListener('click', async (event) => {
   if (action === 'toggle-sidebar') {
     state.sidebarOpen = !state.sidebarOpen;
     render();
+    root.querySelector(state.sidebarOpen ? '.sidebar .nav-item' : '.mobile-menu-btn')?.focus();
     return;
   }
 
@@ -4692,7 +4770,7 @@ document.addEventListener('click', async (event) => {
     state.sidebarOpen = false;
     state.formError = '';
     render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    root.querySelector('.page-content')?.focus({ preventScroll: true });
     return;
   }
 
@@ -4881,9 +4959,7 @@ document.addEventListener('click', async (event) => {
       if (!state.busy) closeDeliveryForm();
       return;
     }
-    state.modal = null;
-    state.formError = '';
-    render();
+    dismissWorkspaceDialog();
     return;
   }
 
@@ -4977,7 +5053,7 @@ document.addEventListener('click', async (event) => {
     } else {
       state.activeView = 'add-product';
       render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      root.querySelector('.page-content')?.focus({ preventScroll: true });
     }
     return;
   }
