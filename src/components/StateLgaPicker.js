@@ -1,9 +1,9 @@
+import AppModal from './AppModal';
 import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
@@ -74,10 +74,10 @@ export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
   };
 
   return (
-    <Modal visible={visible} animationType="slide">
+    <AppModal onRequestClose={onClose} visible={visible} animationType="slide">
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={COLORS.emeraldPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Select Location (36 States + FCT)</Text>
@@ -86,7 +86,7 @@ export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
 
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={18} color={COLORS.textSecondary} />
-          <TextInput
+          <TextInput accessibilityLabel="Search states or local government areas"
             style={styles.input}
             placeholder="Search state or city (e.g. Lagos, Abuja, Rivers, Kano)..."
             placeholderTextColor={COLORS.textMuted}
@@ -114,7 +114,7 @@ export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
           ))}
         </ScrollView>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

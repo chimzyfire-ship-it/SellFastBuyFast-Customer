@@ -41,14 +41,14 @@ export default function ReturnRequestScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={goBack}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Return Request</Text>
         <View style={{ width: 22 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.sectionTitle}>{orderId ? `Request Return for Order #${orderId}` : 'Select an order to request a return'}</Text>
         <Text style={styles.subTitle}>
           Describe the issue and keep the item and packaging. Wait for return instructions before sending it back.
@@ -74,7 +74,7 @@ export default function ReturnRequestScreen() {
 
         <View style={styles.card}>
           <Text style={styles.cardLabel}>What happened?</Text>
-          <TextInput
+          <TextInput accessibilityLabel="Return details"
             style={styles.descriptionInput}
             value={description}
             onChangeText={setDescription}

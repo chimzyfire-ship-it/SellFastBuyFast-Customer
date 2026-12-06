@@ -43,14 +43,14 @@ export default function CancelOrderScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={goBack}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Cancel Order #{orderId}</Text>
         <View style={{ width: 22 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.sectionTitle}>Select Cancellation Reason</Text>
         <Text style={styles.subTitle}>
           Under SellFastBuyFast v1 policy, cancellation is available prior to merchant fulfillment acceptance.
@@ -76,7 +76,7 @@ export default function CancelOrderScreen() {
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Additional Context (Optional)</Text>
-          <TextInput
+          <TextInput accessibilityLabel="Cancellation details"
             style={styles.textArea}
             multiline
             numberOfLines={4}

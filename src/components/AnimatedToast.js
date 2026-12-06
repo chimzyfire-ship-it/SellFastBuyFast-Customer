@@ -1,170 +1,63 @@
-import React, { useEffect, useRef } from 'react';
-import {
-  StyleSheet,
-  Text,
-  View,
-  Animated,
-  TouchableOpacity,
-  Platform,
-  SafeAreaView,
-} from 'react-native';
+import React, { useEffect } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
 
-export default function AnimatedToast({ message, onDismiss }) {
-  const translateYAnim = useRef(new Animated.Value(-100)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.92)).current;
+import { useReducedMotion } from './AppModal';
+
+const entrance = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
+const exit = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+const confirmPulse = {
+  '0%': { transform: [{ scale: 1 }] },
+  '45%': { transform: [{ scale: 1.12 }] },
+  '100%': { transform: [{ scale: 1 }] },
+};
+
+export default function AnimatedToast({ toast, onDismiss }) {
+  const { top } = useSafeAreaInsets();
 
   useEffect(() => {
-    if (message) {
-      // 1. Spring-based Slide Down & Scale Pop
-      Animated.parallel([
-        Animated.spring(translateYAnim, {
-          toValue: 0,
-          friction: 6,
-          tension: 50,
-          useNativeDriver: true,
-        }),
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          friction: 6,
-          tension: 50,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 1,
-          duration: 250,
-          useNativeDriver: true,
-        }),
-      ]).start();
-
-      // 2. Auto-dismiss slide out after 3.2s
-      const timer = setTimeout(() => {
-        handleDismiss();
-      }, 3200);
-
-      return () => clearTimeout(timer);
+    if (!toast) return;
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibilityWithOptions(toast.message, { queue: true });
     }
-  }, [message]);
+    const timer = setTimeout(() => onDismiss(toast.id), 4500);
+    return () => clearTimeout(timer);
+  }, [toast, onDismiss]);
 
-  const handleDismiss = () => {
-    Animated.parallel([
-      Animated.timing(translateYAnim, {
-        toValue: -100,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacityAnim, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      onDismiss && onDismiss();
-    });
-  };
+  if (!toast) return null;
+  return <ToastCard toast={toast} top={top} onDismiss={onDismiss} />;
+}
 
-  if (!message) return null;
-
-  const isWelcome = message.toLowerCase().includes('welcome');
-
+function ToastCard({ toast, top, onDismiss }) {
+  const reduced = useReducedMotion();
+  const success = toast.kind === 'success';
   return (
-    <SafeAreaView style={styles.safeWrapper} pointerEvents="box-none">
-      <Animated.View
-        style={[
-          styles.toastContainer,
-          {
-            opacity: opacityAnim,
-            transform: [{ translateY: translateYAnim }, { scale: scaleAnim }],
-          },
-        ]}
-      >
-        <TouchableOpacity
-          style={styles.toastCard}
-          activeOpacity={0.9}
-          onPress={handleDismiss}
-        >
-          <View style={styles.iconCircle}>
-            <Ionicons
-              name={isWelcome ? 'sparkles' : 'checkmark-circle'}
-              size={18}
-              color="#C69B56"
-            />
-          </View>
-
-          <View style={styles.textCol}>
-            {isWelcome && <Text style={styles.welcomeKicker}>AUTHENTICATED</Text>}
-            <Text style={styles.messageText}>{message}</Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={handleDismiss}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.closeBtn}
-          >
-            <Ionicons name="close" size={16} color="rgba(255, 255, 255, 0.6)" />
-          </TouchableOpacity>
+    <View style={[styles.overlay, { top: top + 8 }]} pointerEvents="box-none">
+      <Animated.View entering={entrance} exiting={exit} style={styles.card}>
+        <Animated.View style={[styles.icon, success && !reduced && styles.confirm]} accessible={false}>
+          <Ionicons name={success ? 'checkmark-circle' : 'information-circle-outline'} size={21} color="#E2BA7B" />
+        </Animated.View>
+        <Text style={styles.message} accessibilityLiveRegion="polite" role="status">{toast.message}</Text>
+        <TouchableOpacity accessibilityLabel="Dismiss message" accessibilityRole="button"
+          onPress={() => onDismiss(toast.id)} style={styles.close}>
+          <Ionicons name="close" size={19} color="#FFFFFF" />
         </TouchableOpacity>
       </Animated.View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeWrapper: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 10 : 30,
-    left: 0,
-    right: 0,
-    zIndex: 9999,
-    alignItems: 'center',
+  overlay: { position: 'absolute', left: 12, right: 12, alignItems: 'center', zIndex: 50 },
+  card: {
+    width: '100%', maxWidth: 420, flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#0F382C', borderRadius: 18, paddingLeft: 14, paddingVertical: 4, gap: 10,
+    borderWidth: 1, borderColor: '#C69B56', elevation: 10,
   },
-  toastContainer: {
-    width: '90%',
-    maxWidth: 420,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  toastCard: {
-    backgroundColor: '#0F382C',
-    borderRadius: 22,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderWidth: 1.5,
-    borderColor: '#C69B56',
-  },
-  iconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(198, 155, 86, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textCol: {
-    flex: 1,
-  },
-  welcomeKicker: {
-    fontSize: 9.5,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
-    letterSpacing: 1,
-  },
-  messageText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-  },
-  closeBtn: {
-    padding: 4,
-  },
+  icon: { alignItems: 'center', justifyContent: 'center', width: 32, height: 32 },
+  confirm: { animationName: confirmPulse, animationDuration: 220, animationTimingFunction: 'ease-out' },
+  message: { flex: 1, color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', paddingVertical: 8 },
+  close: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

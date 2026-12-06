@@ -12,15 +12,15 @@ import CatalogueResults from '../../components/CatalogueResults';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function SearchScreen() {
-  const { goBack } = useNavigation();
-  const [query, setQuery] = useState('');
+  const { goBack, currentRoute } = useNavigation();
+  const [query, setQuery] = useState(currentRoute.params?.query || '');
   const term = query.trim();
 
   return (
     <SafeAreaView style={styles.container}>
       {/* Top Search Header Bar */}
       <View style={styles.searchHeader}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -43,9 +43,9 @@ export default function SearchScreen() {
             autoCapitalize="none"
           />
           {query.length > 0 && (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button"
+              style={styles.clearButton}
               onPress={() => setQuery('')}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Ionicons name="close-circle" size={18} color="#8F948B" />
             </TouchableOpacity>
@@ -85,15 +85,16 @@ const styles = StyleSheet.create({
   },
   inputWrapper: {
     flex: 1,
-    height: 46,
+    minHeight: 48,
     backgroundColor: '#F5F3ED',
     borderRadius: 23,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingLeft: 14,
     borderWidth: 1,
     borderColor: '#E8E4DA',
   },
+  clearButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   searchIcon: {
     marginRight: 6,
   },

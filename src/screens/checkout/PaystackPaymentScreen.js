@@ -1,7 +1,7 @@
+import AppModal from '../../components/AppModal';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   SafeAreaView,
   StyleSheet,
   Text,
@@ -123,10 +123,10 @@ export default function PaystackPaymentScreen() {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false}>
+    <AppModal onRequestClose={() => { if (!busy) closeModal(); }} visible={visible} animationType="slide" transparent={false}>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity style={styles.closeButton} onPress={closeModal} disabled={busy}>
+          <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" style={styles.closeButton} onPress={closeModal} disabled={busy}>
             <Ionicons name="close" size={22} color="#FFFFFF" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{PAYMENTS_DEFERRED ? 'Payment Demo' : 'Secure Paystack Checkout'}</Text>
@@ -199,7 +199,7 @@ export default function PaystackPaymentScreen() {
           )}
         </View>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

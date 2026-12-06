@@ -88,7 +88,7 @@ export default function VerifyOTPScreen() {
         {/* 6-Digit OTP Boxes */}
         <View style={styles.otpRow}>
           {[0, 1, 2, 3, 4, 5].map((index) => (
-            <TextInput
+            <TextInput accessibilityLabel={`Code digit ${index + 1}`}
               key={index}
               ref={(ref) => (inputRefs.current[index] = ref)}
               style={[

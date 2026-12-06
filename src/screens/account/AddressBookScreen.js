@@ -1,3 +1,4 @@
+import AppModal from '../../components/AppModal';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -7,7 +8,6 @@ import {
   TouchableOpacity,
   SafeAreaView,
   TextInput,
-  Modal,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -67,7 +67,7 @@ export default function AddressBookScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -78,7 +78,7 @@ export default function AddressBookScreen() {
 
         <Text style={styles.headerTitle}>Delivery Addresses</Text>
 
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Add address" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={() => setIsAddModalOpen(true)}
           activeOpacity={0.75}
@@ -156,10 +156,10 @@ export default function AddressBookScreen() {
       </ScrollView>
 
       {/* Add Address Slide-Up Modal */}
-      <Modal visible={isAddModalOpen} animationType="slide">
+      <AppModal onRequestClose={() => setIsAddModalOpen(false)} visible={isAddModalOpen} animationType="slide">
         <SafeAreaView style={styles.modalSafeArea}>
           <View style={styles.modalHeader}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button"
               style={styles.headerIconBtn}
               onPress={() => setIsAddModalOpen(false)}
             >
@@ -177,7 +177,7 @@ export default function AddressBookScreen() {
           >
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Address Label</Text>
-              <TextInput
+              <TextInput accessibilityLabel="Address label"
                 style={styles.input}
                 value={title}
                 onChangeText={setTitle}
@@ -188,7 +188,7 @@ export default function AddressBookScreen() {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Recipient Full Name</Text>
-              <TextInput
+              <TextInput accessibilityLabel="Recipient name"
                 style={styles.input}
                 value={recipient}
                 onChangeText={setRecipient}
@@ -199,7 +199,7 @@ export default function AddressBookScreen() {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Phone Number</Text>
-              <TextInput
+              <TextInput accessibilityLabel="Phone number"
                 style={styles.input}
                 value={phone}
                 onChangeText={setPhone}
@@ -224,7 +224,7 @@ export default function AddressBookScreen() {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Street Address & House Number</Text>
-              <TextInput
+              <TextInput accessibilityLabel="Street address"
                 style={styles.input}
                 value={street}
                 onChangeText={setStreet}
@@ -235,11 +235,11 @@ export default function AddressBookScreen() {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>City or LGA</Text>
-              <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="e.g. Ikeja" />
+              <TextInput accessibilityLabel="City" style={styles.input} value={city} onChangeText={setCity} placeholder="e.g. Ikeja" />
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Nearby landmark (optional)</Text>
-              <TextInput style={styles.input} value={landmark} maxLength={240} onChangeText={setLandmark} placeholder="e.g. Opposite the post office" />
+              <TextInput accessibilityLabel="Nearby landmark" style={styles.input} value={landmark} maxLength={240} onChangeText={setLandmark} placeholder="e.g. Opposite the post office" />
             </View>
             {!!formError && <Text accessibilityRole="alert" style={styles.label}>{formError}</Text>}
             <TouchableOpacity
@@ -251,7 +251,7 @@ export default function AddressBookScreen() {
             </TouchableOpacity>
           </ScrollView>
         </SafeAreaView>
-      </Modal>
+      </AppModal>
 
       {/* State & LGA Picker Modal */}
       <StateLgaPicker

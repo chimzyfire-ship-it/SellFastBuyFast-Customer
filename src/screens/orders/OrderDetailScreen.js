@@ -73,7 +73,7 @@ export default function OrderDetailScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -84,7 +84,7 @@ export default function OrderDetailScreen() {
 
         <Text style={styles.headerTitle}>Order Details</Text>
 
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="View receipt" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={() => openModal('invoice-viewer', { order })}
           activeOpacity={0.75}

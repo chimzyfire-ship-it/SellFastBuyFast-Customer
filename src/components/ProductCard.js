@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -6,15 +6,12 @@ import {
   Image,
   TouchableOpacity,
   Platform,
-  Dimensions,
-  Animated,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
+import WishlistIcon from './WishlistIcon';
 import { useNavigation } from '../navigation/NavigationContext';
-
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = Math.floor((width - 40 - 14) / 2);
 
 const PRODUCT_ARCH_IMAGES = {
   p1: require('../../assets/product-smartwatch-arch.jpg'),
@@ -31,52 +28,24 @@ export default function ProductCard({
   cardWidth,
 }) {
   const { openModal } = useNavigation();
-  const itemWidth = cardWidth || CARD_WIDTH;
+  const { width } = useWindowDimensions();
+  const itemWidth = cardWidth || Math.floor((width - 54) / 2);
   const imageSource = PRODUCT_ARCH_IMAGES[product.id] || (product.image ? { uri: product.image } : null);
 
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-
-  const handlePressIn = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 0.96,
-      friction: 8,
-      tension: 60,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      friction: 8,
-      tension: 60,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handleLongPress = () => {
-    try {
-      const Haptics = require('expo-haptics');
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    } catch (e) {}
-
-    if (product.variants) {
-      onPress?.(product);
-    } else if (openModal) {
-      openModal('product-quicklook', { product });
-    }
-  };
+  const handleLongPress = product.variants || !openModal
+    ? undefined
+    : () => openModal('product-quicklook', { product });
 
   return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+    <View style={{ width: itemWidth }}>
       <TouchableOpacity
         style={[styles.cardContainer, { width: itemWidth }]}
         activeOpacity={0.92}
         onPress={() => onPress && onPress(product)}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
         onLongPress={handleLongPress}
-        delayLongPress={280}
+        accessibilityRole="button"
+        accessibilityLabel={`${product.name}, ${product.formattedPrice}`}
+        delayLongPress={380}
       >
         {/* Product Image on Clean Soft Neutral Surface */}
         <View style={[styles.imageContainer, { height: itemWidth - 20 }]}>
@@ -85,21 +54,6 @@ export default function ProductCard({
             style={styles.productImage}
             resizeMode="cover"
           />}
-
-          {/* Floating Heart Button */}
-          <TouchableOpacity
-            style={styles.wishlistButton}
-            activeOpacity={0.75}
-            onPress={() => onToggleWishlist && onToggleWishlist(product)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            accessibilityLabel={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-          >
-            <Ionicons
-              name={isWishlisted ? 'heart' : 'heart-outline'}
-              size={16}
-              color={isWishlisted ? COLORS.badgeRed : '#2C302D'}
-            />
-          </TouchableOpacity>
         </View>
 
         {/* Product Details */}
@@ -115,7 +69,18 @@ export default function ProductCard({
           </Text>
         </View>
       </TouchableOpacity>
-    </Animated.View>
+      <TouchableOpacity
+        accessibilityRole="button"
+        style={styles.wishlistButton}
+        activeOpacity={0.75}
+        accessibilityState={{ selected: Boolean(isWishlisted) }}
+        onPress={() => onToggleWishlist?.(product)}
+        hitSlop={6}
+        accessibilityLabel={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+      >
+        <WishlistIcon selected={isWishlisted} size={16} color="#2C302D" />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -148,8 +113,8 @@ const styles = StyleSheet.create({
   },
   wishlistButton: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: 16,
+    right: 16,
     width: 28,
     height: 28,
     borderRadius: 14,

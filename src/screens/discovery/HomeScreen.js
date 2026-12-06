@@ -6,7 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/colors";
@@ -24,15 +24,15 @@ import {
   HeroSkeleton,
 } from "../../components/SkeletonLoader";
 
-const { width } = Dimensions.get("window");
-const HORIZONTAL_CARD_WIDTH = Math.floor((width - 40 - 20) / 2.3);
 
 export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const horizontalCardWidth = Math.min(260, Math.floor((width - 60) / 2.3));
   const {
     wishlist,
     toggleWishlist,
-    showToast,
     liveProducts,
+    productLoadFailed,
     liveCategories,
     isLoadingCatalogue,
     loadCatalogueData,
@@ -59,9 +59,6 @@ export default function HomeScreen() {
     setRefreshing(true);
     try {
       await loadCatalogueData();
-      showToast("Catalogue refreshed from Supabase");
-    } catch {
-      showToast("Offline fallback active");
     } finally {
       setRefreshing(false);
     }
@@ -86,6 +83,12 @@ export default function HomeScreen() {
         />
       }
     >
+      {productLoadFailed && <View style={styles.loadError}>
+        <Text accessibilityLiveRegion="polite" style={styles.loadErrorText}>Couldn’t refresh products.</Text>
+        <TouchableOpacity accessibilityRole="button" style={styles.retry} onPress={onRefresh} disabled={refreshing}>
+          <Text style={styles.retryLabel}>{refreshing ? 'Refreshing…' : 'Try again'}</Text>
+        </TouchableOpacity>
+      </View>}
       {/* 1. Search Bar with Filter Button */}
       <TouchableOpacity
         activeOpacity={0.9}
@@ -189,7 +192,7 @@ export default function HomeScreen() {
               <ProductCard
                 key={item.id}
                 product={item}
-                cardWidth={HORIZONTAL_CARD_WIDTH}
+                cardWidth={horizontalCardWidth}
                 isWishlisted={wishlist.includes(item.id)}
                 onToggleWishlist={toggleWishlist}
                 onPress={handleSelectProduct}
@@ -216,8 +219,12 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  loadError: { marginHorizontal: 20, paddingHorizontal: 12, backgroundColor: '#F7EEE2', borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  loadErrorText: { flex: 1, color: '#634520' },
+  retry: { minHeight: 48, justifyContent: 'center' },
+  retryLabel: { fontWeight: '700', color: COLORS.emeraldPrimary },
   scrollContent: {
-    paddingBottom: 110,
+    paddingBottom: 24,
   },
   searchTouchable: {
     width: "100%",
