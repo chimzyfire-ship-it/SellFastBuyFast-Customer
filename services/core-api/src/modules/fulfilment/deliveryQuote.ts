@@ -6,6 +6,8 @@ import { deliveryQuotes } from '../../db/schema.js';
 import { config } from '../../lib/config.js';
 import { errors } from '../../lib/errors.js';
 
+import { applicableRules, listingPricing, platformPricing } from '../orders/listingPricing.js';
+import { includedVat, pricingUnavailable } from '../orders/pricing.js';
 import { packedMeasurements } from './parcelMeasurements.js';
 
 export const deliveryInput = z.object({
@@ -28,19 +30,20 @@ type Input = z.infer<typeof deliveryInput>;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type ParcelLine = {
   id: string; title: string; price: string; weight: string | null; dimensions: string;
-  pickup: number | null; pickupVersion: number | null; category: number | null; sla: string;
+  productId: string; categoryId: string; vatBps: number | null; pickup: number | null; pickupVersion: number | null; category: number | null; sla: string;
 };
 
 export async function parcelForQuote(exec: typeof db | Tx, input: Input) {
   const quantities = new Map(input.items.map(item => [item.variantId, item.quantity]));
   const lines = await exec.execute(sql`
-    select v.id, p.title, v.price_minor::text as price, p.weight_kg::text as weight,
+    select v.id, p.title, p.id as "productId", p.category_id as "categoryId", tax.rate_bps as "vatBps", v.price_minor::text as price, p.weight_kg::text as weight,
       p.dimensions_cm as dimensions, pickup.address_code as pickup, pickup.version as "pickupVersion",
       coalesce(exact.provider_category_id, parent.provider_category_id) as category,
       m.fulfillment_sla as sla
     from product_variants v join products p on p.id=v.product_id
     join merchants m on m.id=p.merchant_id
     left join delivery_pickups pickup on pickup.merchant_id=m.id
+    left join product_vat_rates tax on tax.product_id=p.id
     left join categories c on c.id=p.category_id
     left join delivery_package_categories exact on exact.category_id=c.id
     left join delivery_package_categories parent on parent.category_id=c.parent_id
@@ -73,12 +76,18 @@ export async function parcelForQuote(exec: typeof db | Tx, input: Input) {
     return { name: line.title, description: line.title, unit_weight: line.weight, unit_amount: (Number(line.price) / 100).toFixed(2), quantity };
   });
   if (!Number.isSafeInteger(subtotalMinor)) throw errors.validation('Bag value exceeds the supported amount.');
+  const rules = await applicableRules(exec, input.merchantId, lines.map(l => l.categoryId), lines.map(l => l.productId));
+  const pricing = platformPricing(rules);
+  const taxLines = lines.map(line => {
+    const rule = listingPricing(rules, line.categoryId, line.productId, line.vatBps);
+    return { ...rule, variantId: line.id, rate: rule.vatBps,
+      amount: rule.vatBps === null ? null : includedVat(Number(line.price) * quantities.get(line.id)!, rule.vatBps) };
+  });
   const inputHash = createHash('sha256').update(JSON.stringify([
-    input.merchantId, input.deliveryAddress, lines.map(({ pickupVersion, ...line }) =>
-      pickupVersion ? [line, quantities.get(line.id), pickupVersion] : [line, quantities.get(line.id)]),
+    pricing, taxLines, input.merchantId, input.deliveryAddress, lines.map(line => [line, quantities.get(line.id)]),
   ])).digest('hex');
   const itemPrices = lines.map(line => ({ variantId: line.id, unitPriceMinor: Number(line.price) }));
-  return { inputHash, itemPrices, subtotalMinor, dimension, items, pickup: lines[0].pickup, category, sla: lines[0].sla };
+  return { pricing, inputHash, taxLines, itemPrices, subtotalMinor, dimension, items, pickup: lines[0].pickup, category, sla: lines[0].sla };
 }
 
 const providerUnavailable = () => errors.unavailable('DELIVERY_PROVIDER_UNAVAILABLE', 'Delivery rates are temporarily unavailable. Please try again.');
@@ -107,6 +116,10 @@ const pickupRate = z.object({
 export async function quoteDelivery(input: Input, buyerId: string, email: string) {
   if (!config.fulfilment.shipbubbleApiKey) throw providerUnavailable();
   const parcel = await parcelForQuote(db, input);
+  const pricing = parcel.pricing;
+  const classified = parcel.taxLines.every(line => line.amount !== null) && pricing.deliveryVatBps !== null;
+  if (config.paymentMode === 'paystack' && (!classified || !pricing.policyVersion ||
+      pricing.platformCommissionBps === null || pricing.commissionVatBps === null)) throw pricingUnavailable();
   const address = input.deliveryAddress;
   const recipient = await providerPost('address/validate', {
     name: address.contactName, phone: address.contactPhone, email,
@@ -133,11 +146,15 @@ export async function quoteDelivery(input: Input, buyerId: string, email: string
   const rate = rates.sort((a, b) => a.feeMinor - b.feeMinor)[0];
   if (!rate) throw errors.conflict('DELIVERY_UNAVAILABLE', 'No doorstep delivery is available for this parcel and address.');
   if (typeof data.request_token !== 'string' || !data.request_token) throw providerUnavailable();
+  if (!Number.isSafeInteger(parcel.subtotalMinor + rate.feeMinor)) throw errors.validation('Order value exceeds the supported amount.');
   const [quote] = await db.insert(deliveryQuotes).values({
     buyerId, inputHash: parcel.inputHash, subtotalMinor: parcel.subtotalMinor, feeMinor: rate.feeMinor,
     requestToken: data.request_token, courierId: String(rate.courier_id), serviceCode: rate.service_code,
     courierName: rate.courier_name, deliveryEta: rate.delivery_eta, expiresAt: new Date(Date.now() + 15 * 60000),
   }).returning({ id: deliveryQuotes.id, expiresAt: deliveryQuotes.expiresAt });
-  return { ...quote, itemPrices: parcel.itemPrices, subtotalMinor: parcel.subtotalMinor, feeMinor: rate.feeMinor, currency: 'NGN',
+  const includedVatMinor = classified && pricing.policyVersion
+    ? parcel.taxLines.reduce((sum, line) => sum + line.amount!, includedVat(rate.feeMinor, pricing.deliveryVatBps!))
+    : null;
+  return { ...quote, includedVatMinor, itemPrices: parcel.itemPrices, subtotalMinor: parcel.subtotalMinor, feeMinor: rate.feeMinor, currency: 'NGN',
     courierName: rate.courier_name, pickupDate, deliveryEta: rate.delivery_eta ?? null };
 }

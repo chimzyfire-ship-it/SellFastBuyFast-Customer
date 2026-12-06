@@ -1,3 +1,4 @@
+import { pricingRouter } from './pricing.router.js';
 import { operationalHealth } from "../operations/runtime.js";
 import { textArray } from "./admin.policy.js";
 import { Router, Request, Response, NextFunction } from "express";
@@ -75,6 +76,7 @@ adminRouter.use((req, res, next) => {
     })
     .catch(next);
 });
+adminRouter.use("/pricing", pricingRouter);
 adminRouter.get(
   "/overview",
   handle(async (req, res) => {

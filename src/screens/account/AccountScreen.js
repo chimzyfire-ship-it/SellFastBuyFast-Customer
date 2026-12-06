@@ -15,7 +15,7 @@ import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function AccountScreen() {
-  const { user, signOut, orders, wishlist, notifications, showToast } = useApp();
+  const { user, isAuthenticated, signOut, orders, wishlist, notifications, showToast } = useApp();
   const { navigate } = useNavigation();
 
   const unreadNotifsCount = notifications.filter((n) => !n.read).length;
@@ -52,18 +52,18 @@ export default function AccountScreen() {
           <View style={styles.profileTopRow}>
             <View style={styles.avatarWrapper}>
               <Image source={{ uri: user.avatar }} style={styles.avatar} />
-              <View style={styles.verifiedBadgeCircle}>
+              {user.verified && <View style={styles.verifiedBadgeCircle}>
                 <Ionicons name="checkmark" size={10} color="#FFFFFF" />
-              </View>
+              </View>}
             </View>
 
             <View style={styles.profileTextCol}>
               <View style={styles.nameRow}>
                 <Text style={styles.nameText}>{user.name}</Text>
-                <View style={styles.buyerTierPill}>
+                {user.verified && <View style={styles.buyerTierPill}>
                   <Ionicons name="sparkles" size={10} color="#C69B56" />
                   <Text style={styles.buyerTierText}>Verified</Text>
-                </View>
+                </View>}
               </View>
 
               <Text style={styles.emailText}>{user.email}</Text>
@@ -71,16 +71,9 @@ export default function AccountScreen() {
             </View>
           </View>
 
-          {/* Gold Concierge Membership Banner */}
-          <View style={styles.membershipBanner}>
-            <View style={styles.memberBadgeWrap}>
-              <Ionicons name="diamond-outline" size={14} color="#C69B56" />
-              <Text style={styles.memberTierText}>GOLD CONCIERGE MEMBER</Text>
-            </View>
-            <Text style={styles.memberPerksText}>
-              1,450 Member Points • Delivery options shown at checkout
-            </Text>
-          </View>
+          {!isAuthenticated && <TouchableOpacity accessibilityRole="button" onPress={() => navigate('auth-signin')} style={styles.membershipBanner}>
+            <Text style={styles.memberTierText}>Sign in to save your shopping</Text>
+          </TouchableOpacity>}
         </View>
 
         {/* BENTO GROUP 1: COMMERCE & ORDERS */}
@@ -98,9 +91,6 @@ export default function AccountScreen() {
               <View style={styles.menuTextWrap}>
                 <Text style={styles.menuTitle}>My Orders & Deliveries</Text>
                 <Text style={styles.menuSub}>{orders.length} orders placed</Text>
-              </View>
-              <View style={[styles.badgePill, { backgroundColor: '#EAF6EC' }]}>
-                <Text style={[styles.badgeText, { color: '#157347' }]}>1 In Transit</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color="#7E827A" />
             </TouchableOpacity>
@@ -265,15 +255,14 @@ export default function AccountScreen() {
           </View>
         </View>
 
-        {/* Sign Out Action Button */}
-        <TouchableOpacity
+        {isAuthenticated && <TouchableOpacity
           style={styles.signOutBtn}
           activeOpacity={0.8}
           onPress={signOut}
         >
           <Ionicons name="log-out-outline" size={18} color={COLORS.badgeRed} />
           <Text style={styles.signOutText}>Sign Out of SellFastBuyFast</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         <Text style={styles.versionText}>
           SellFastBuyFast Shopper App • v1.0.0 (Build 2026)

@@ -270,6 +270,10 @@ export async function detailRecord(section: string, id: string, actor: Actor) {
         }));
   }
   if (section === "orders") {
+    const [pricing] = await query(sql`select subtotal_minor::text as "subtotalMinor", delivery_fee_minor::text as "deliveryFeeMinor",
+      included_vat_minor::text as "includedVatMinor", total_amount_minor::text as "totalAmountMinor",
+      pricing_policy_version as "policyVersion" from orders where id=${id}`);
+    data.pricing = pricing;
     data.items = await query(
       sql`select id,product_title as name,variant_title as "variantName",quantity,total_minor::text as "totalMinor" from order_lines where order_id=${id} order by created_at,id`,
     );

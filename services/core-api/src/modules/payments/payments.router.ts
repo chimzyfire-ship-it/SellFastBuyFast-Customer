@@ -8,6 +8,7 @@ import { requireAuth } from '../../middleware/auth.js';
 import { idempotency } from '../../middleware/idempotency.js';
 import { rateLimit } from '../../middleware/rateLimit.js';
 import { AppError, errors, sendError } from '../../lib/errors.js';
+import { pricingUnavailable } from '../orders/pricing.js';
 import { PaystackClient } from '../../lib/paystack.js';
 import { completeSuccessfulPayment } from './payments.service.js';
 import { settlePayoutTransfer, TransferOutcome } from '../payouts/payouts.service.js';
@@ -34,6 +35,8 @@ paymentsRouter.post(
       if (order.status !== 'pending_payment') {
         throw errors.conflict('ORDER_NOT_PAYABLE', 'This order is no longer awaiting payment.');
       }
+
+      if (!order.pricingPolicyVersion || order.includedVatMinor === null) throw pricingUnavailable();
 
       const reference = `SFBF-RETRY-${crypto.randomUUID()}`;
       const [attempt] = await db

@@ -51,7 +51,7 @@ export default function ReturnRequestScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Text style={styles.sectionTitle}>{orderId ? `Request Return for Order #${orderId}` : 'Select an order to request a return'}</Text>
         <Text style={styles.subTitle}>
-          Items eligible within 7 days of delivery under SellFastBuyFast Buyer Protection Policy.
+          Describe the issue and keep the item and packaging. Wait for return instructions before sending it back.
         </Text>
 
         <View style={styles.card}>

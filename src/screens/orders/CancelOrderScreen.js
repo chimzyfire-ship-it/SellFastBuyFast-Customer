@@ -19,7 +19,7 @@ export default function CancelOrderScreen() {
   const { cancelOrder } = useApp();
   const { currentRoute, goBack } = useNavigation();
 
-  const orderId = currentRoute.params?.orderId || 'ORD-2026-8891';
+  const orderId = currentRoute.params?.orderId;
   const [selectedReason, setSelectedReason] = useState('Changed my mind');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -32,7 +32,7 @@ export default function CancelOrderScreen() {
   ];
 
   const handleSubmitCancel = async () => {
-    if (submitting) return;
+    if (submitting || !orderId) return;
     setSubmitting(true);
     const reason = note.trim() ? `${selectedReason}: ${note.trim()}` : selectedReason;
     const result = await cancelOrder(orderId, reason);
@@ -91,7 +91,7 @@ export default function CancelOrderScreen() {
           style={styles.submitBtn}
           activeOpacity={0.85}
           onPress={handleSubmitCancel}
-          disabled={submitting}
+          disabled={submitting || !orderId}
         >
           {submitting ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.submitText}>Submit Order Cancellation</Text>}
         </TouchableOpacity>

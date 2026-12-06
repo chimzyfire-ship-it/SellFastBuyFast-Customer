@@ -14,6 +14,8 @@ import { db, withDatabase, Database, closeDatabase } from "../../db/client.js";
 import { createApp } from "../../app.js";
 import { supabaseAdmin } from "../../lib/supabase.js";
 import { PaystackClient } from "../../lib/paystack.js";
+import { reconcileCosts } from '../orders/reconcileCosts.js';
+import { completeDeliveredOrder } from '../fulfilment/fulfilment.service.js';
 import { config } from "../../lib/config.js";
 import { query } from "../admin/admin.store.js";
 import {
@@ -554,6 +556,10 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
             sql`insert into inventory_reservations(order_id,variant_id,quantity,expires_at,status) values(${orderId},${variant},1,clock_timestamp()-interval '1 minute','active')`,
           );
           if (mode === "cancel") {
+            const historic = (await request('/v1/orders/' + orderId, buyer)).body.data;
+            assert.equal(historic.includedVatMinor, null);
+            const retry = await request('/v1/payments/initialize', buyer, 'POST', {orderId});
+            assert.equal(retry.body.error.code, 'PRICING_UNAVAILABLE');
             assert.equal(
               (
                 await request(
@@ -725,9 +731,47 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       await db.execute(sql`update products set status='draft' where id=${product}`);
       assert.equal((await quote()).body.error.code, 'ITEM_UNAVAILABLE');
       await db.execute(sql`update products set status='published' where id=${product}`);
+      const oldPricing = { ...config.pricing };
+      t.after(() => { Object.assign(config.pricing, oldPricing); });
+      Object.assign(config.pricing, { platformCommissionBps: 625, policyVersion: 'fixture-gross-v1',
+        deliveryVatBps: 0, commissionVatBps: 750 });
+      config.paymentMode = 'paystack';
+      assert.equal((await quote()).body.error.code, 'PRICING_UNAVAILABLE');
+      const [categoryRow] = await query(sql`select category_id from products where id=${product}`);
+      const categoryId = String(categoryRow.category_id);
+      const pricingPath = '/v1/admin/pricing';
+      const platformRule = {scope:'platform',commissionBps:625,deliveryVatBps:0,commissionVatBps:750,treatment:null,
+        goodsVatBps:null,effectiveAt:null,reason:'Approved isolated test policy'};
+      const categoryRule = {...platformRule, scope:'listing', merchantSlug:'lifecycle-store',categoryId,
+        commissionBps:null,deliveryVatBps:null,commissionVatBps:null,treatment:'taxable',goodsVatBps:750};
+      const previewRoute = '/v1/vendor/merchant/' + merchant + '/pricing-preview';
+      const listingInput = {categoryId,prices:[1075000,2150000]};
+      const initialQueue = await request(pricingPath,ops);
+      assert.equal(initialQueue.status,200,JSON.stringify(initialQueue.body));
+      assert.ok(initialQueue.body.data.review.some((p:{id:string})=>p.id===product));
+      assert.equal((await request(pricingPath+'/activate',merchantUser,'POST',categoryRule)).status,403);
+      assert.equal((await request(previewRoute,outsider,'POST',listingInput)).status,403);
+      const apply = async (rule: object) => {
+        const before = await request(pricingPath+'/preview',ops,'POST',rule);
+        assert.equal(before.status,200,JSON.stringify(before.body));
+        const input = {...rule,revision:before.body.data.revision};
+        const applied = await request(pricingPath+'/activate',ops,'POST',input);
+        assert.equal(applied.status,200,JSON.stringify(applied.body));
+        return input;
+      };
+      await apply(platformRule);
+      const previous = await apply(categoryRule);
+      assert.ok(!(await request(pricingPath,ops)).body.data.review.some((p:{id:string})=>p.id===product));
+      assert.equal((await request(pricingPath+'/activate',ops,'POST',previous)).status,409);
+      await apply({...categoryRule,goodsVatBps:0,treatment:'exempt',effectiveAt:'2099-01-01T00:00:00.000Z'});
+      const studio = await request(previewRoute,merchantUser,'POST',listingInput);
+      assert.equal(studio.status,200,JSON.stringify(studio.body));
+      assert.deepEqual(studio.body.data.items.map((i:{vat:number}) => i.vat),[75000,150000]);
+      assert.equal(studio.body.data.items[0].fee,67188);
       const response = await quote();
       assert.equal(response.status, 200, JSON.stringify(response.body));
       const saved = response.body.data;
+      assert.equal(saved.includedVatMinor, 1395);
       assert.equal(saved.feeMinor, 310075);
       assert.equal(saved.subtotalMinor, 20000);
       assert.deepEqual(saved.itemPrices, [{ variantId: variant, unitPriceMinor: 10000 }]);
@@ -756,6 +800,13 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
       assert.equal(initialize.mock.callCount(), 0);
       await db.execute(sql`update product_variants set price_minor=10000 where id=${variant}`);
+      await apply({...categoryRule,productId:product,treatment:'exempt',goodsVatBps:0});
+      assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
+      assert.equal(initialize.mock.callCount(), 0);
+      await apply({...categoryRule,productId:product});
+      const reviewed = await quote();
+      assert.equal(reviewed.status,200,JSON.stringify(reviewed.body));
+      checkout.deliveryQuoteId = reviewed.body.data.id;
       const retryKey = id();
       const placed = await submit(checkout, buyer, retryKey);
       assert.equal(placed.status, 201, JSON.stringify(placed.body));
@@ -763,6 +814,47 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.deepEqual((await submit(checkout, buyer, retryKey)).body, placed.body);
       assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
       assert.equal(initialize.mock.callCount(), 1);
+      const orderId = placed.body.data.orderId;
+      await apply({...categoryRule,productId:product,treatment:'exempt',goodsVatBps:0});
+      const receipt = (await request('/v1/orders/' + orderId, buyer)).body.data;
+      assert.deepEqual([receipt.totalAmountMinor, receipt.includedVatMinor, receipt.deliveryVatMinor,
+        receipt.paymentReference], [330075, 1395, 0, null]);
+      assert.equal(receipt.platformCommissionMinor, undefined);
+      const vendorOrders = (await request('/v1/fulfilment/merchant/' + merchant + '/orders', merchantUser)).body.data;
+      const merchantOrder = vendorOrders.find((row: { id: string }) => row.id === orderId);
+      assert.deepEqual([merchantOrder.platformCommissionMinor, merchantOrder.commissionVatMinor,
+        merchantOrder.lines[0].commissionRateBps], [1250, 87, 625]);
+      assert.equal(receipt.lines[0].vatRateBps, 750);
+      assert.equal((await request('/v1/orders/' + orderId, outsider)).status, 404);
+      const overview = (await request(`/v1/vendor/merchant/${merchant}/overview`, merchantUser)).body.data;
+      assert.equal(overview.commissionRateBps, 625);
+      const reference = placed.body.data.reference;
+      t.mock.method(PaystackClient, 'verifyTransaction', async () => ({
+        status: 'success' as const, amountMinor: 330075, currency: 'NGN', raw: {},
+      }));
+      const verify = () => request('/v1/payments/verify/' + reference, buyer);
+      assert.equal((await verify()).body.data.status, 'payment_confirmed');
+      assert.equal((await verify()).body.data.alreadyProcessed, true);
+      assert.equal((await request('/v1/orders/' + orderId, buyer)).body.data.paymentReference, reference);
+      await db.execute(sql`update orders set status='delivered',return_window_ends_at=now() where id=${orderId}`);
+      await db.execute(sql`insert into shipments(order_id,status,delivered_at) values (${orderId},'delivered',now())`);
+      await db.transaction(tx => completeDeliveredOrder(tx, {orderId}));
+      const balances = await query(sql`select a.account_code, l.amount_minor::int as amount from journal_lines l
+        join journal_entries j on j.id=l.journal_entry_id join ledger_accounts a on a.id=l.account_id
+        where j.reference in (${'payment:' + reference},${'escrow-release:' + orderId}) and l.direction='credit'`);
+      const credits = new Map(balances.map(row => [row.account_code, row.amount]));
+      assert.equal(credits.get('2041'), 310075);
+      assert.equal(credits.get('2042'), 87);
+      assert.equal(credits.get('4000'), 1163);
+      const orderNumber = receipt.orderNumber;
+      const rows = await reconcileCosts('2000-01-01', '2100-01-01', [{orderNumber, courierCostMinor: 310000, paymentFeeMinor: 500}]);
+      const result = rows.find(row => row.orderNumber === orderNumber)!;
+      assert.equal(result.reconciliation, 'delivery_difference');
+      assert.equal(result.contributionBeforeOtherCostsMinor, '738');
+      assert.equal(result.merchantProceedsMinor, '18750');
+      const missing = await reconcileCosts('2000-01-01', '2100-01-01', []);
+      assert.equal(missing.find(row => row.orderNumber === orderNumber)?.contributionBeforeOtherCostsMinor, null);
+
     });
     await t.test('Pickup changes are private, repeatable and invalidate stale courier links', async () => {
       const route = `/v1/vendor/merchant/${merchant}/pickup`;

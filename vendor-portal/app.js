@@ -367,7 +367,56 @@ function formatDate(value) {
 
 function formatNaira(minor) {
   const amount = Number(minor ?? 0) / 100;
-  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(amount);
+  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount);
+}
+
+let pricingTimer;
+let pricingRequest;
+function refreshPricingPreview() {
+  clearTimeout(pricingTimer);
+  pricingRequest?.abort();
+  const status = document.getElementById('studio-pricing-status');
+  if (!status) return;
+  const categoryId = document.getElementById('prod-category')?.value;
+  const inputs = [document.getElementById('prod-price'), ...document.querySelectorAll('[data-variant-field="price"]')];
+  const cells = [...document.querySelectorAll('[data-variant-proceeds]')];
+  for (const id of ['calc-fee-val','calc-payout-val','calc-vat-val','calc-commission-vat']) document.getElementById(id).textContent = '—';
+  cells.forEach(cell => { cell.textContent = '—'; });
+  status.textContent = categoryId ? 'Updating price breakdown…' : 'Select a category to see the price breakdown.';
+  if (!categoryId) return;
+  const prices = inputs.map(input => Math.round(Number(input?.value) * 100));
+  if (prices.some(price => !Number.isSafeInteger(price) || price < 0)) {
+    status.textContent = 'Enter a valid selling price.';
+    return;
+  }
+  const controller = new AbortController();
+  pricingRequest = controller;
+  pricingTimer = setTimeout(async () => {
+    try {
+      const result = await api('/v1/vendor/merchant/' + state.merchant.id + '/pricing-preview', {
+        method:'POST', signal:controller.signal, body:{categoryId,productId:state.editingProductId || undefined,prices},
+      });
+      if (controller.signal.aborted || !status.isConnected) return;
+      const format = value => value == null ? '—' : formatNaira(value);
+      const item = result.items[0];
+      status.textContent = result.treatment === 'review' ? 'Tax review needed · save your draft or submit it for review.'
+        : 'Goods VAT · ' + result.treatment + ' (' + result.vatBps / 100 + '%)';
+      if (result.commissionBps != null) status.textContent += ' · Commission ' + result.commissionBps / 100 + '%';
+      if (result.upcoming) status.textContent += ' · Pricing update scheduled for ' + formatDate(result.upcoming.effective_at);
+      if (inputs[0].value) {
+        document.getElementById('calc-fee-val').textContent = format(item.fee);
+        document.getElementById('calc-payout-val').textContent = format(item.proceeds);
+        document.getElementById('calc-vat-val').textContent = format(item.vat);
+        document.getElementById('calc-commission-vat').textContent = format(item.commissionVat);
+      }
+      cells.forEach((cell,i) => {
+        const variant = result.items[i+1];
+        if (variant && inputs[i+1].value) cell.textContent = format(variant.proceeds) + ' · VAT ' + format(variant.vat);
+      });
+    } catch (error) {
+      if (!controller.signal.aborted && status.isConnected) status.textContent = 'Pricing unavailable. Use Refresh pricing to try again.';
+    }
+  }, 250);
 }
 
 function idempotencyKey(prefix) {
@@ -683,6 +732,7 @@ function render() {
     ${mainContentHtml}
     ${renderModal()}
     ${renderToastStack()}`;
+  if (root.querySelector?.('#studio-pricing-status')) refreshPricingPreview();
   root.setAttribute('aria-busy', String(state.loading));
   const deliveryDialog = root.querySelector?.('dialog.delivery-dialog');
   if (deliveryDialog) {
@@ -1960,12 +2010,7 @@ function renderAddProductView() {
     ? Math.round(((previewCompareNum - previewPriceNum) / previewCompareNum) * 100)
     : 0;
 
-  // Escrow & Settlement Calculations (5% marketplace commission)
-  const escrowFeeRate = 0.05;
-  const platformFeeMinor = Math.round(previewPriceNum * escrowFeeRate * 100);
-  const estimatedPayoutMinor = Math.round(previewPriceNum * (1 - escrowFeeRate) * 100);
-  const platformFeeText = formatNaira(platformFeeMinor);
-  const estimatedPayoutText = formatNaira(estimatedPayoutMinor);
+
 
   const qtyNum = Number(availableQuantity) || 0;
   const storeName = state.merchant?.businessName || 'SellFast Official Store';
@@ -2158,7 +2203,7 @@ function renderAddProductView() {
             <div class="grid-2col">
               <div class="form-group">
                 <label class="form-label" for="prod-price">Price customers pay (₦)</label>
-                <input class="input" id="prod-price" name="priceNaira" type="number" min="100" step="100" placeholder="e.g. 45000" value="${escapeAttribute(priceNaira)}" required />
+                <input class="input" id="prod-price" name="priceNaira" type="number" min="100" step="0.01" placeholder="e.g. 45000" value="${escapeAttribute(priceNaira)}" required />
                 <span class="field-help">Final price displayed to buyers in mobile app.</span>
               </div>
               <div class="form-group">
@@ -2166,7 +2211,7 @@ function renderAddProductView() {
                   <span>Previous price (optional)</span>
                   <span class="field-help">Shows a sale when it is higher than your price</span>
                 </label>
-                <input class="input" id="prod-compare-price" name="comparePriceNaira" type="number" min="100" step="100" placeholder="e.g. 55000" value="${escapeAttribute(comparePriceNaira)}" />
+                <input class="input" id="prod-compare-price" name="comparePriceNaira" type="number" min="100" step="0.01" placeholder="e.g. 55000" value="${escapeAttribute(comparePriceNaira)}" />
                 <span class="field-help">Leave empty if not offering a promotional discount.</span>
               </div>
             </div>
@@ -2174,18 +2219,24 @@ function renderAddProductView() {
             <div class="payout-calculator-box">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                 <span style="font-size:12px;font-weight:700;color:var(--forest-900);display:flex;align-items:center;gap:6px;">
-                  ${icon('calculator')} Estimated amount you receive
+                  ${icon('calculator')} Price breakdown per sale
                 </span>
-                <span style="font-size:11px;font-weight:600;color:var(--ink-muted);">After the 5% marketplace fee</span>
               </div>
+              <p class="field-help" id="studio-pricing-status" aria-live="polite">Updating price breakdown…</p>
               <div class="payout-calc-grid">
+                <div class="payout-calc-item"><span class="payout-calc-val" id="calc-vat-val">—</span><span class="payout-calc-label">VAT included in selling price</span></div>
+                <div class="payout-calc-item"><span class="payout-calc-val" id="calc-commission-vat">—</span><span class="payout-calc-label">VAT included in commission</span></div>
                 <div class="payout-calc-item">
-                  <span class="payout-calc-val profit" id="calc-payout-val">${estimatedPayoutText}</span>
-                  <span class="payout-calc-label">Per item sold</span>
+                  <span class="payout-calc-val" id="calc-fee-val">—</span>
+                  <span class="payout-calc-label">Commission per item</span>
+                </div>
+                <div class="payout-calc-item">
+                  <span class="payout-calc-val profit" id="calc-payout-val">—</span>
+                  <span class="payout-calc-label">Estimated proceeds</span>
                 </div>
               </div>
               <div style="font-size:11px;color:var(--ink-muted);margin-top:10px;text-align:center;border-top:1px dashed rgba(10,82,67,0.15);padding-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;">
-                ${icon('shield-check')} Payment is released after confirmed delivery and the return window.
+                ${icon('shield-check')} Delivery is quoted separately. <button type="button" class="btn btn-quiet btn-sm" data-action="refresh-pricing">Refresh pricing</button>
               </div>
             </div>
           </div>
@@ -2266,6 +2317,7 @@ function renderAddProductView() {
                       <th>Variant Option</th>
                       <th>SKU</th>
                       <th>Price (₦)</th>
+                      <th>Estimated proceeds</th>
                       <th>Stock Units</th>
                     </tr>
                   </thead>
@@ -2273,13 +2325,14 @@ function renderAddProductView() {
                     ${matrixOptions.map(({ size, color }, idx) => {
                       const savedVariant = matrixVariantByOption.get(`${size}:${color}`);
                       const matrixSku = savedVariant?.sku || `${sku || 'SFBF-OXF'}-${size}-${color.replace(/\s+/g, '-').toUpperCase()}`;
-                      const matrixPrice = savedVariant ? String(Math.round(savedVariant.priceMinor / 100)) : (priceNaira || '45000');
-                      const matrixStock = savedVariant ? String(savedVariant.availableQuantity) : String(Math.max(2, 6 - idx));
+                      const matrixPrice = savedVariant ? String(savedVariant.priceMinor / 100) : (priceNaira || '');
+                      const matrixStock = savedVariant ? String(savedVariant.availableQuantity) : '';
                       return `
                       <tr>
                         <td><strong>${escapeHtml(productVariantLabel(size, color, categoryProfile.key === 'standard' ? '' : state.categories.find((c) => c.id === categoryId)?.name || ''))}</strong></td>
                         <td><input class="variant-matrix-input" data-variant-field="sku" data-option-size="${escapeAttribute(size)}" data-option-color="${escapeAttribute(color)}" value="${escapeAttribute(matrixSku)}" /></td>
-                        <td><input class="variant-matrix-input" data-variant-field="price" type="number" min="1" value="${escapeAttribute(matrixPrice)}" /></td>
+                        <td><input class="variant-matrix-input" data-variant-field="price" type="number" min="1" step="0.01" value="${escapeAttribute(matrixPrice)}" /></td>
+            <td data-variant-proceeds>—</td>
                         <td><input class="variant-matrix-input" data-variant-field="stock" type="number" min="0" value="${escapeAttribute(matrixStock)}" /></td>
                       </tr>
                     `;
@@ -3673,7 +3726,7 @@ function renderModal() {
               <label class="form-label" for="modal-note">
                 ${isApprove ? 'Warehouse Return Instructions & Drop-Off Address' : 'Formal Reason for Decline'}
               </label>
-              <textarea class="textarea" id="modal-note" name="note" rows="4" placeholder="${isApprove ? 'Enter return warehouse address, drop-off contact number, and packing instructions for the buyer…' : 'Explain why this item is not eligible for return (e.g. hygiene item, opened seal, past return window)…'}" minlength="5" required></textarea>
+              <textarea class="textarea" id="modal-note" name="note" rows="4" placeholder="${isApprove ? 'Tell the buyer where to send the item, who pays return delivery, and what packaging or evidence to include…' : 'Explain why this item is not eligible for return (e.g. hygiene item, opened seal, past return window)…'}" minlength="5" required></textarea>
             </div>
           </div>
           <div class="modal-footer">
@@ -3696,7 +3749,8 @@ function renderModal() {
     
     // Determine current timeline stage
     let stepIndex = 1;
-    if (order.status === 'payment_confirmed') stepIndex = 1;
+    if (['pending_payment', 'cancelled'].includes(order.status)) stepIndex = 0;
+    else if (order.status === 'payment_confirmed') stepIndex = 1;
     else if (order.status === 'processing' && shipment.status === 'packed') stepIndex = 3;
     else if (order.status === 'processing') stepIndex = 2;
     else if (order.status === 'in_transit') stepIndex = 4;
@@ -3752,7 +3806,7 @@ function renderModal() {
               <div style="flex:1;">
                 <div style="font-weight:700;font-size:15px;color:var(--ink-primary);">${escapeHtml(order.buyerName || address.contactName || 'Valued Customer')}</div>
                 <div class="table-sub-text" style="display:flex;align-items:center;gap:6px;margin-top:2px;">
-                  ${icon('map-pin')} <span>${escapeHtml(address.street || 'Address on file')}, ${escapeHtml(address.lga || '')}, ${escapeHtml(address.state || 'Lagos State')}</span>
+                  ${icon('map-pin')} <span>${escapeHtml([address.streetAddress || address.street, address.lga, address.state].filter(Boolean).join(', '))}</span>
                 </div>
                 ${address.contactPhone ? `<div class="table-sub-text" style="margin-top:2px;">${icon('phone')} ${escapeHtml(address.contactPhone)}</div>` : ''}
               </div>
@@ -3762,6 +3816,15 @@ function renderModal() {
               </div>
             </div>
 
+            ${order.subtotalMinor != null && order.platformCommissionMinor != null ? `
+              <div class="order-detail-section">
+                <div class="order-section-title">Merchandise proceeds</div>
+                <div>Goods · ${formatNaira(order.subtotalMinor)}</div>
+                <div>Marketplace commission · ${formatNaira(order.platformCommissionMinor)}</div>
+                ${order.commissionVatMinor != null ? `<div>VAT included in commission · ${formatNaira(order.commissionVatMinor)}</div>` : ''}
+                <strong>After commission · ${formatNaira(order.subtotalMinor - order.platformCommissionMinor)}</strong>
+                <div>Buyer-paid delivery · ${formatNaira(order.deliveryFeeMinor)}</div>
+              </div>` : ''}
             <!-- Order Line Items -->
             <div class="order-detail-section">
               <div class="order-section-title">${icon('package')} Order Items (${lines.length})</div>
@@ -3773,7 +3836,7 @@ function renderModal() {
                       <span class="order-item-title">${escapeHtml(line.productTitle)}</span>
                       <span class="order-item-meta">${escapeHtml(line.variantTitle || 'Standard')} · Quantity: ×${escapeHtml(line.quantity)}</span>
                     </div>
-                    <span class="order-item-price">${formatNaira((line.unitPriceMinor || 0) * (line.quantity || 1))}</span>
+                    <span class="order-item-price">${formatNaira(line.totalMinor ?? line.unitPriceMinor * line.quantity)}</span>
                   </div>
                 `).join('') || '<div class="table-sub-text">Item breakdown unavailable</div>'}
               </div>
@@ -4250,8 +4313,8 @@ function loadProductIntoStudio(prod, isFix = false) {
     condition: prod.condition || 'brand_new',
     tags: Array.isArray(prod.tags) ? prod.tags.join(', ') : '',
     sku: variant?.sku || '',
-    priceNaira: variant ? String(Math.round(variant.priceMinor / 100)) : '',
-    comparePriceNaira: prod.comparePriceMinor ? String(Math.round(prod.comparePriceMinor / 100)) : '',
+    priceNaira: variant ? String(variant.priceMinor / 100) : '',
+    comparePriceNaira: prod.comparePriceMinor ? String(prod.comparePriceMinor / 100) : '',
     availableQuantity: variant ? String(variant.availableQuantity) : '10',
     lowStockThreshold: variant ? String(variant.lowStockThreshold ?? 3) : '3',
     variantMode: (prod.variants?.length ?? 0) > 1 ? 'variants' : 'single',
@@ -4700,8 +4763,8 @@ document.addEventListener('click', async (event) => {
         condition: prod.condition || 'brand_new',
         tags: prod.tags || '',
         sku: variant?.sku || '',
-        priceNaira: String(Math.round((variant?.priceMinor || 0) / 100)),
-        comparePriceNaira: String(Math.round((prod.comparePriceMinor || 0) / 100)),
+        priceNaira: String((variant?.priceMinor || 0) / 100),
+        comparePriceNaira: String((prod.comparePriceMinor || 0) / 100),
         availableQuantity: String(variant?.availableQuantity ?? 10),
         lowStockThreshold: '3',
         description: prod.description || '',
@@ -5181,6 +5244,7 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  if (action === 'refresh-pricing') refreshPricingPreview();
   if (action === 'toggle-variant-pill') {
     const checkedSizes = Array.from(document.querySelectorAll('input[name="variantSize"]:checked')).map((el) => el.value);
     const checkedColors = Array.from(document.querySelectorAll('input[name="variantColor"]:checked')).map((el) => el.value);
@@ -5200,10 +5264,12 @@ document.addEventListener('click', async (event) => {
           <tr>
             <td><strong>${escapeHtml(`${options.primaryPrefix}${size} / ${color}`)}</strong></td>
             <td><input class="variant-matrix-input" data-variant-field="sku" data-option-size="${escapeAttribute(size)}" data-option-color="${escapeAttribute(color)}" value="${escapeAttribute(`${skuVal}-${size}-${color.replace(/\s+/g, '-').toUpperCase()}`)}" /></td>
-            <td><input class="variant-matrix-input" data-variant-field="price" type="number" min="1" value="${escapeAttribute(priceVal)}" /></td>
+            <td><input class="variant-matrix-input" data-variant-field="price" type="number" min="1" step="0.01" value="${escapeAttribute(priceVal)}" /></td>
+            <td data-variant-proceeds>—</td>
             <td><input class="variant-matrix-input" data-variant-field="stock" type="number" min="0" placeholder="0" value="" /></td>
           </tr>`).join('');
       tbody.innerHTML = rowsHtml;
+      refreshPricingPreview();
     }
 
     const detailSizes = document.getElementById('detail-sizes-row');
@@ -5375,6 +5441,8 @@ document.addEventListener('click', async (event) => {
 
 // Search & Live Studio Input Handler
 document.addEventListener('input', (event) => {
+  if (event.target.matches('#prod-price, #prod-category, [data-variant-field="price"]')) refreshPricingPreview();
+
   if (event.target.form?.id === 'product-form' && event.target.name && event.target.type !== 'file') {
     state.productDraft ||= {};
     state.productDraft[event.target.name] = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -5457,10 +5525,6 @@ document.addEventListener('input', (event) => {
       if (discountBadge) discountBadge.style.display = 'none';
       if (detailDiscountBadge) detailDiscountBadge.textContent = 'Best Price';
     }
-
-    // Escrow & Settlement Calculations
-    const calcPayout = document.getElementById('calc-payout-val');
-    if (calcPayout) calcPayout.textContent = formatNaira(Math.round(priceVal * 0.95 * 100));
 
     // Stock Status
     const stockDot = document.getElementById('preview-stock-dot');
