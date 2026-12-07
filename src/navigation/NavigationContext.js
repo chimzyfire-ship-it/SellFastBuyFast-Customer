@@ -62,8 +62,7 @@ export const NavigationProvider = ({ children }) => {
 
     // Tab synchronization
     if (routeName === 'home') setActiveTab('home');
-    else if (routeName === 'category' || routeName === 'categories') setActiveTab('categories');
-    else if (routeName === 'bag' || routeName === 'cart') setActiveTab('cart');
+    else if (routeName === 'search' || routeName === 'category' || routeName === 'categories') setActiveTab('search');
     else if (routeName === 'saved' || routeName === 'wishlist' || routeName === 'account-saved') setActiveTab('wishlist');
     else if (routeName === 'account') setActiveTab('account');
 
@@ -79,9 +78,8 @@ export const NavigationProvider = ({ children }) => {
       setRouteHistory(newHistory);
       setCurrentRoute(previous);
 
-      if (['home', 'category', 'categories', 'bag', 'saved', 'wishlist', 'account-saved', 'account'].includes(previous.name)) {
-        if (previous.name === 'category' || previous.name === 'categories') setActiveTab('categories');
-        else if (previous.name === 'bag') setActiveTab('cart');
+      if (['home', 'search', 'category', 'categories', 'saved', 'wishlist', 'account-saved', 'account'].includes(previous.name)) {
+        if (previous.name === 'search' || previous.name === 'category' || previous.name === 'categories') setActiveTab('search');
         else if (previous.name === 'saved' || previous.name === 'wishlist' || previous.name === 'account-saved') setActiveTab('wishlist');
         else if (previous.name === 'account') setActiveTab('account');
         else setActiveTab(previous.name);
@@ -95,9 +93,8 @@ export const NavigationProvider = ({ children }) => {
   const reset = (routeName, params = {}) => {
     setRouteHistory([{ name: routeName, params }]);
     setCurrentRoute({ name: routeName, params });
-    if (['home', 'category', 'categories', 'bag', 'saved', 'wishlist', 'account'].includes(routeName)) {
-      if (routeName === 'category' || routeName === 'categories') setActiveTab('categories');
-      else if (routeName === 'bag') setActiveTab('cart');
+    if (['home', 'search', 'category', 'categories', 'saved', 'wishlist', 'account'].includes(routeName)) {
+      if (routeName === 'search' || routeName === 'category' || routeName === 'categories') setActiveTab('search');
       else if (routeName === 'saved' || routeName === 'wishlist') setActiveTab('wishlist');
       else setActiveTab(routeName);
     }
@@ -127,8 +124,7 @@ export const NavigationProvider = ({ children }) => {
   const selectTab = (tabId) => {
     setActiveTab(tabId);
     if (tabId === 'home') navigate('home');
-    else if (tabId === 'categories') navigate('category');
-    else if (tabId === 'cart') navigate('bag');
+    else if (tabId === 'search') navigate('search');
     else if (tabId === 'wishlist') navigate('saved');
     else if (tabId === 'account') navigate('account');
   };

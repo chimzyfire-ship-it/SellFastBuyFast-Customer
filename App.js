@@ -83,13 +83,15 @@ import CreateDisputeScreen from './src/screens/orders/CreateDisputeScreen';
 function AppContent() {
   const { currentRoute, navigate } = useNavigation();
   const { cart, wishlist = [], unreadNotifsCount, toast, dismissToast, isOffline } = useApp();
+  const cartCount = Array.isArray(cart)
+    ? cart.reduce((total, item) => total + (item.quantity || 1), 0)
+    : 0;
 
   const [activeTab, setActiveTab] = useState('home');
 
   useEffect(() => {
     if (['home'].includes(currentRoute.name)) setActiveTab('home');
-    else if (['category', 'categories'].includes(currentRoute.name)) setActiveTab('categories');
-    else if (['bag', 'checkout-address', 'checkout-delivery', 'checkout-review'].includes(currentRoute.name)) setActiveTab('cart');
+    else if (['search', 'category', 'categories'].includes(currentRoute.name)) setActiveTab('search');
     else if (['saved', 'account-saved', 'wishlist'].includes(currentRoute.name)) setActiveTab('wishlist');
     else if (['account', 'account-addresses', 'account-notifications', 'account-privacy', 'orders', 'orders-list'].includes(currentRoute.name)) setActiveTab('account');
   }, [currentRoute.name]);
@@ -100,11 +102,8 @@ function AppContent() {
       case 'home':
         navigate('home');
         break;
-      case 'categories':
-        navigate('category');
-        break;
-      case 'cart':
-        navigate('bag');
+      case 'search':
+        navigate('search');
         break;
       case 'wishlist':
         navigate('saved');
@@ -242,7 +241,9 @@ function AppContent() {
       {/* Main Top Header */}
       {showTopHeader && (
         <Header
+          cartCount={cartCount}
           notificationCount={unreadNotifsCount}
+          onCartPress={() => navigate('bag')}
           onNotificationPress={() => navigate('account-notifications')}
         />
       )}
@@ -271,7 +272,6 @@ function AppContent() {
         <BottomNav
           activeTab={activeTab}
           onSelectTab={selectTab}
-          cartCount={Array.isArray(cart) ? cart.reduce((total, i) => total + (i.quantity || 1), 0) : 0}
           wishlistCount={Array.isArray(wishlist) ? wishlist.length : 0}
         />
       )}
