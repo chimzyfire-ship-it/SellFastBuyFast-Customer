@@ -160,7 +160,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           style={styles.seeAllContainer}
           activeOpacity={0.75}
-          onPress={() => navigate("category", { categorySlug: "all" })}
+          onPress={() => navigate("category", { categorySlug: "all", view: "listing" })}
           accessibilityRole="button"
           accessibilityLabel="View all products"
         >

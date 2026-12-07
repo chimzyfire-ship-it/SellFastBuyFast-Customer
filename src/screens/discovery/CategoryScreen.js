@@ -10,7 +10,6 @@ import {
   SafeAreaView,
   TextInput,
   Image,
-  ImageBackground,
   Platform,
   useWindowDimensions,
 } from 'react-native';
@@ -22,11 +21,11 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 import { COLORS } from '../../theme/colors';
-import { fetchCategoryTaxonomy, fetchLiveProducts } from '../../services/catalogService';
+import { fetchCategoryTaxonomy } from '../../services/catalogService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import CatalogueResults from '../../components/CatalogueResults';
-import ProductCard from '../../components/ProductCard';
+import CategoryListingScreen from './CategoryListingScreen';
 
 const COLLAPSED_SIDEBAR_WIDTH = 56;
 const SIDEBAR_TRANSITION = LinearTransition.springify(260)
@@ -38,24 +37,24 @@ const CATEGORY_LABEL_EXITING = FadeOut.duration(100).reduceMotion(ReduceMotion.S
 
 export default function CategoryScreen() {
   const { liveCategories, loadCatalogueData, isLoadingCatalogue, categoryLoadFailed } = useApp();
-  const { currentRoute } = useNavigation();
+  const { currentRoute, navigate } = useNavigation();
   const { width: screenWidth } = useWindowDimensions();
   const primaryCategories = useMemo(() => liveCategories.filter(cat => cat.id !== 'all'), [liveCategories]);
   const initialSlug = currentRoute.params?.categorySlug;
+  const listingMode = currentRoute.params?.view === 'listing' || initialSlug === 'all';
   const [requestedSlug, setActiveCategorySlug] = useState(initialSlug);
-  const activeCategorySlug = primaryCategories.find(cat => cat.id === requestedSlug)?.id || primaryCategories[0]?.id;
+  const activeCategorySlug = requestedSlug === 'all'
+    ? 'all'
+    : primaryCategories.find(cat => cat.id === requestedSlug)?.id || primaryCategories[0]?.id;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [selectedSubCategory, setSelectedSubCategory] = useState(null);
   const [taxonomy, setTaxonomy] = useState(null);
   const [taxonomyAttempt, setTaxonomyAttempt] = useState(0);
   const taxonomyData = taxonomy?.slug === activeCategorySlug ? taxonomy : null;
   const [searchQuery, setSearchQuery] = useState(currentRoute.params?.query || '');
   const [productSearch, setProductSearch] = useState('');
   const rightScrollRef = useRef(null);
-  const productOffset = useRef(0);
   const expandedSidebarWidth = Math.min(115, Math.floor(screenWidth * 0.29));
   const sidebarWidth = sidebarCollapsed ? COLLAPSED_SIDEBAR_WIDTH : expandedSidebarWidth;
-  const productCardWidth = Math.floor((screenWidth - sidebarWidth - 34) / 2);
   const searchCardWidth = Math.floor((screenWidth - sidebarWidth - 44) / 2);
   const query = searchQuery.trim();
   const isSearching = query.length > 0;
@@ -63,7 +62,6 @@ export default function CategoryScreen() {
 
   useEffect(() => {
     setActiveCategorySlug(initialSlug);
-    setSelectedSubCategory(null);
   }, [initialSlug]);
 
   const routeQuery = currentRoute.params?.query || '';
@@ -81,7 +79,10 @@ export default function CategoryScreen() {
   }, [query]);
 
   useEffect(() => {
-    if (!activeCategorySlug) return;
+    if (!activeCategorySlug || activeCategorySlug === 'all') {
+      setTaxonomy(null);
+      return undefined;
+    }
     let active = true;
     setTaxonomy(null);
     fetchCategoryTaxonomy(activeCategorySlug).then(
@@ -94,7 +95,6 @@ export default function CategoryScreen() {
   // Handle changing primary category
   const handleSelectPrimaryCategory = (slug) => {
     setActiveCategorySlug(slug);
-    setSelectedSubCategory(null);
     setSearchQuery('');
     setProductSearch('');
     if (rightScrollRef.current) {
@@ -102,21 +102,15 @@ export default function CategoryScreen() {
     }
   };
 
-  // Handle clicking a subcategory
-  const handleSelectSubCategory = (subCat) => {
-    setSelectedSubCategory(subCat.slug);
-    // Scroll down to products grid
-    if (rightScrollRef.current) {
-      rightScrollRef.current.scrollTo({ y: productOffset.current, animated: true });
-    }
-  };
-
-  // Handle clicking "SEE ALL PRODUCTS"
-  const handleSeeAllProducts = () => {
-    setSelectedSubCategory(null);
-    if (rightScrollRef.current) {
-      rightScrollRef.current.scrollTo({ y: productOffset.current, animated: true });
-    }
+  const openCategoryListing = (subCategory) => {
+    navigate('category', {
+      categorySlug: activeCategorySlug,
+      view: 'listing',
+      ...(subCategory ? {
+        subCategorySlug: subCategory.slug,
+        subCategoryName: subCategory.name,
+      } : {}),
+    });
   };
 
   const sectionsToDisplay = taxonomyData?.sections || [];
@@ -125,15 +119,24 @@ export default function CategoryScreen() {
   const activeCategoryObj = primaryCategories.find(
     (c) => c.id === activeCategorySlug || c.slug === activeCategorySlug
   );
-  const activeCategoryTitle = activeCategoryObj?.name || taxonomyData?.name || 'Category';
+  const activeCategoryTitle = activeCategorySlug === 'all'
+    ? 'All products'
+    : activeCategoryObj?.name || taxonomyData?.name || 'Category';
 
   return (
-    <ImageBackground
-      source={require('../../../assets/app-bg.jpg')}
-      style={styles.fullAppBackground}
-      resizeMode="cover"
-    >
-      <SafeAreaView style={styles.safeContainer}>
+    <SafeAreaView style={styles.safeContainer}>
+      {listingMode ? (
+        <CategoryListingScreen
+          key={JSON.stringify([activeCategorySlug, currentRoute.params?.subCategorySlug || null])}
+          categorySlug={activeCategorySlug}
+          categoryName={activeCategoryTitle}
+          taxonomy={taxonomyData}
+          initialSubCategorySlug={currentRoute.params?.subCategorySlug || null}
+          initialSubCategoryName={currentRoute.params?.subCategoryName || null}
+          initialQuery={currentRoute.params?.query || ''}
+        />
+      ) : (
+        <>
         {/* Search and sidebar controls */}
         <View style={styles.headerBar}>
           <TouchableOpacity
@@ -271,12 +274,14 @@ export default function CategoryScreen() {
                 {activeCategorySlug && (
                   <>
                     <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`View all products in ${activeCategoryTitle}`}
                       style={styles.seeAllBanner}
                       activeOpacity={0.85}
-                      onPress={handleSeeAllProducts}
+                      onPress={() => openCategoryListing()}
                     >
                       <Text style={styles.seeAllBannerText}>
-                        {taxonomyData?.bannerTitle || 'SEE ALL PRODUCTS'}
+                        View all products
                       </Text>
                       <Ionicons name="chevron-forward" size={16} color="#1A1D1A" />
                     </TouchableOpacity>
@@ -294,35 +299,32 @@ export default function CategoryScreen() {
                           <View style={styles.sectionHeaderRow}>
                             <Text style={styles.sectionTitle}>{section.title}</Text>
                             {section.showSeeAll && (
-                              <TouchableOpacity activeOpacity={0.7} onPress={handleSeeAllProducts}>
-                                <Text style={styles.sectionSeeAllText}>SEE ALL</Text>
+                              <TouchableOpacity accessibilityRole="button" activeOpacity={0.7} onPress={() => openCategoryListing()}>
+                                <Text style={styles.sectionSeeAllText}>View all</Text>
                               </TouchableOpacity>
                             )}
                           </View>
 
                           <View style={styles.subcatGrid}>
                             {section.subcategories.map((sub) => {
-                              const isSubSelected = selectedSubCategory === sub.slug;
                               return (
                                 <TouchableOpacity
                                   key={sub.id}
                                   style={[
                                     styles.subcatCard,
                                     { width: itemWidthPercent },
-                                    isSubSelected && styles.subcatCardSelected,
                                   ]}
                                   activeOpacity={0.8}
-                                  onPress={() => handleSelectSubCategory(sub)}
+                                  onPress={() => openCategoryListing(sub)}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Browse ${sub.name}`}
                                 >
                                   <View style={styles.subcatImageContainer}>
                                     {sub.image ? <Image source={{ uri: sub.image }} style={styles.subcatImage} resizeMode="cover" />
                                       : <Ionicons name="grid-outline" size={22} color={COLORS.emeraldPrimary} />}
                                   </View>
                                   <Text
-                                    style={[
-                                      styles.subcatName,
-                                      isSubSelected && styles.subcatNameSelected,
-                                    ]}
+                                    style={styles.subcatName}
                                     numberOfLines={2}
                                   >
                                     {sub.name}
@@ -336,100 +338,20 @@ export default function CategoryScreen() {
                     })}
                   </>
                 )}
-
-                {activeCategorySlug && (
-                  <View onLayout={event => { productOffset.current = event.nativeEvent.layout.y; }}>
-                    <CategoryProducts
-                      key={JSON.stringify([activeCategorySlug, selectedSubCategory])}
-                      categorySlug={activeCategorySlug}
-                      subCategorySlug={selectedSubCategory}
-                      categoryTitle={activeCategoryTitle}
-                      cardWidth={productCardWidth}
-                      clearFilter={handleSeeAllProducts}
-                    />
-                  </View>
-                )}
               </ScrollView>
             )}
           </Animated.View>
         </View>
-      </SafeAreaView>
-    </ImageBackground>
-  );
-}
-
-function CategoryProducts({
-  categorySlug,
-  subCategorySlug,
-  categoryTitle,
-  cardWidth,
-  clearFilter,
-}) {
-  const { wishlist, toggleWishlist } = useApp();
-  const { navigate } = useNavigation();
-  const [products, setProducts] = useState([]);
-  const [nextCursor, setNextCursor] = useState(null);
-  const [request, setRequest] = useState({ after: null });
-  const [status, setStatus] = useState('loading');
-
-  useEffect(() => {
-    let active = true;
-    fetchLiveProducts({ categorySlug, subCategorySlug, pageSize: 24, after: request.after }).then(
-      page => {
-        if (!active) return;
-        setProducts(previous => request.after ? previous.concat(page.items) : page.items);
-        setNextCursor(page.nextCursor);
-        setStatus('ready');
-      },
-      () => { if (active) setStatus('error'); },
-    );
-    return () => { active = false; };
-  }, [categorySlug, subCategorySlug, request]);
-
-  const fetchPage = after => {
-    setStatus('loading');
-    setRequest({ after });
-  };
-  return (
-    <View style={styles.productsSection}>
-      <View style={styles.productsHeaderRow}>
-        <Text style={styles.productsSectionTitle} numberOfLines={1}>
-          {subCategorySlug ? 'Filtered products' : categoryTitle + ' collection'}
-        </Text>
-        {subCategorySlug && <TouchableOpacity accessibilityRole="button" style={styles.clearFilterBadge} onPress={clearFilter}>
-          <Text style={styles.clearFilterText}>Reset filter</Text>
-        </TouchableOpacity>}
-      </View>
-      <View style={styles.productGrid}>
-        {products.map(item => (
-          <View key={item.id} style={[styles.productCardWrapper, { width: cardWidth }]}>
-            <ProductCard product={item} cardWidth={cardWidth} isWishlisted={wishlist.includes(item.id)}
-              onToggleWishlist={toggleWishlist} onPress={product => navigate('product-detail', { productId: product.id, product })} />
-          </View>
-        ))}
-      </View>
-      {status === 'loading' && <Text accessibilityLiveRegion="polite" style={styles.productsCountSub}>Loading products…</Text>}
-      {status === 'error' && <TouchableOpacity accessibilityRole="button" style={styles.exploreAllBtn} onPress={() => fetchPage(request.after)}>
-        <Text style={styles.exploreAllBtnText}>Retry loading products</Text>
-      </TouchableOpacity>}
-      {status === 'ready' && !products.length && <Text style={styles.emptyTitle}>No products found</Text>}
-      {status === 'ready' && nextCursor && <TouchableOpacity accessibilityRole="button" style={styles.exploreAllBtn} onPress={() => fetchPage(nextCursor)}>
-        <Text style={styles.exploreAllBtnText}>Load more products</Text>
-      </TouchableOpacity>}
-    </View>
+        </>
+      )}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  fullAppBackground: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#F5F2EB',
-  },
   safeContainer: {
     flex: 1,
-    backgroundColor: 'rgba(249, 248, 243, 0.88)',
+    backgroundColor: '#F5F3ED',
   },
   headerBar: {
     flexDirection: 'row',
@@ -589,7 +511,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#C69B56', // Brand luxury Gold
+    color: COLORS.emeraldPrimary,
     letterSpacing: 0.2,
   },
   subcatGrid: {
@@ -601,10 +523,6 @@ const styles = StyleSheet.create({
   subcatCard: {
     alignItems: 'center',
     paddingVertical: 4,
-  },
-  subcatCardSelected: {
-    backgroundColor: 'rgba(15, 56, 44, 0.05)',
-    borderRadius: 8,
   },
   subcatImageContainer: {
     width: '100%',
@@ -630,30 +548,6 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     paddingHorizontal: 2,
   },
-  subcatNameSelected: {
-    color: '#0F382C',
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-  },
-  productsSection: {
-    marginTop: 10,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#ECE8E1',
-  },
-  productsHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  productsSectionTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: COLORS.emeraldPrimary,
-  },
   searchPending: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -665,36 +559,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Medium',
     color: COLORS.textSecondary,
-  },
-  productsCountSub: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
-    marginTop: 1,
-  },
-  clearFilterBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#EDF4F0',
-    borderWidth: 1,
-    borderColor: '#D4E4DC',
-  },
-  clearFilterText: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    color: '#0F382C',
-  },
-  productGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  productCardWrapper: {
-    marginBottom: 4,
   },
   emptyProductsBox: {
     paddingVertical: 32,

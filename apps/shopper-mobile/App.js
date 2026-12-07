@@ -147,7 +147,10 @@ function AppContent() {
   };
 
   const showTopHeader = ['home'].includes(currentRoute.name);
-  const showBottomNav = !['onboarding', 'checkout-processing', 'checkout-paystack'].includes(currentRoute.name);
+  const isCategoryListing = currentRoute.name === 'category'
+    && (currentRoute.params?.view === 'listing' || currentRoute.params?.categorySlug === 'all');
+  const showBottomNav = !['onboarding', 'checkout-processing', 'checkout-paystack'].includes(currentRoute.name)
+    && !isCategoryListing;
 
   return (
     <SafeAreaView style={styles.safeContainer}>
