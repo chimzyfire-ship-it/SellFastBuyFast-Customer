@@ -43,7 +43,7 @@ export default function SupportTicketScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -148,7 +148,7 @@ export default function SupportTicketScreen() {
 
         {/* Input Bar */}
         <View style={styles.inputBar}>
-          <TextInput
+          <TextInput accessibilityLabel="Your reply"
             style={styles.textInput}
             placeholder="Type your reply to concierge..."
             placeholderTextColor="#8F948B"

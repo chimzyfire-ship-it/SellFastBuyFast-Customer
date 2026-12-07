@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -6,8 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
-  Animated,
-  Easing,
+  Share,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,37 +32,6 @@ export default function OrderTrackingScreen() {
     }
     return () => { active = false; };
   }, [orderId]);
-
-  // Active Radar Pulse Animation
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 1600,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, []);
-
-  const pulseScale = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 2.2],
-  });
-
-  const pulseOpacity = pulseAnim.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [0.8, 0.4, 0],
-  });
 
   const statusRank = {
     pending_payment: 0,
@@ -91,15 +59,19 @@ export default function OrderTrackingScreen() {
     time: statusTime(step.status),
   }));
 
-  const handleCopyWaybill = () => {
-    if (order?.trackingNumber) showToast && showToast(`Waybill ${order.trackingNumber} copied`);
+  const shareWaybill = async () => {
+    try {
+      await Share.share({ message: order.trackingNumber });
+    } catch {
+      showToast('Could not share the tracking number. You can select it to copy.');
+    }
   };
 
   return (
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -113,14 +85,14 @@ export default function OrderTrackingScreen() {
           <Text style={styles.headerSub}>{order?.trackingNumber ? `Waybill #${order.trackingNumber}` : 'Waybill pending'}</Text>
         </View>
 
-        <TouchableOpacity
+        {order?.trackingNumber ? <TouchableOpacity accessibilityLabel="Share tracking number" accessibilityRole="button"
           style={styles.headerIconBtn}
-          onPress={handleCopyWaybill}
+          onPress={shareWaybill}
           activeOpacity={0.75}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="copy-outline" size={18} color={COLORS.emeraldPrimary} />
-        </TouchableOpacity>
+          <Ionicons name="share-outline" size={18} color={COLORS.emeraldPrimary} />
+        </TouchableOpacity> : <View style={styles.headerIconBtn} />}
       </View>
 
       <ScrollView
@@ -136,7 +108,7 @@ export default function OrderTrackingScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.carrierKicker}>OFFICIAL LOGISTICS PARTNER</Text>
               <Text style={styles.carrierName}>{order?.carrierName || 'Carrier not assigned'}</Text>
-              <Text style={styles.waybillText}>{order?.trackingNumber ? `Waybill: ${order.trackingNumber}` : 'Tracking details will appear after dispatch.'}</Text>
+              <Text selectable style={styles.waybillText}>{order?.trackingNumber ? `Waybill: ${order.trackingNumber}` : 'Tracking details will appear after dispatch.'}</Text>
             </View>
 
             <TouchableOpacity
@@ -179,15 +151,6 @@ export default function OrderTrackingScreen() {
                   <View style={styles.timelineCol}>
                     {step.active ? (
                       <View style={styles.activeNodeContainer}>
-                        <Animated.View
-                          style={[
-                            styles.activePulseRing,
-                            {
-                              transform: [{ scale: pulseScale }],
-                              opacity: pulseOpacity,
-                            },
-                          ]}
-                        />
                         <View style={styles.activeNodeCore}>
                           <Ionicons name="navigate" size={11} color="#FFFFFF" />
                         </View>
@@ -470,13 +433,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  activePulseRing: {
-    position: 'absolute',
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(21, 115, 71, 0.4)',
-  },
+
   activeNodeCore: {
     width: 20,
     height: 20,

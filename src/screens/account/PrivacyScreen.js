@@ -63,7 +63,7 @@ export default function PrivacyScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}

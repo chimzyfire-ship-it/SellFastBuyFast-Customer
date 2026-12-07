@@ -36,7 +36,7 @@ export default function CatalogueResults({ query, merchantId, emptyText, heading
     setRequest({ after });
   }
   return <FlatList data={items} numColumns={2} keyExtractor={item => item.id}
-    keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+    keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
     columnWrapperStyle={{ gap: 12, marginBottom: 12 }}
     ListHeaderComponent={heading ? <Text style={{ marginBottom: 12, fontSize: 18, fontWeight: '600' }}>{heading}</Text> : null}
     renderItem={({ item }) => <ProductCard product={item} cardWidth={Math.floor((width - 44) / 2)}

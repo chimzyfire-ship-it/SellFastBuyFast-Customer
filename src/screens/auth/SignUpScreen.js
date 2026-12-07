@@ -112,7 +112,7 @@ export default function SignUpScreen() {
                 color={errors.name ? COLORS.badgeRed : focusedField === 'name' ? COLORS.emeraldPrimary : COLORS.textSecondary}
               />
             </View>
-            <TextInput
+            <TextInput accessibilityLabel="Full name"
               style={styles.input}
               placeholder="e.g. Amina Bello"
               placeholderTextColor={COLORS.textMuted}
@@ -151,7 +151,7 @@ export default function SignUpScreen() {
                 color={errors.email ? COLORS.badgeRed : focusedField === 'email' ? COLORS.emeraldPrimary : COLORS.textSecondary}
               />
             </View>
-            <TextInput
+            <TextInput accessibilityLabel="Email address"
               style={styles.input}
               placeholder="amina.bello@example.ng"
               placeholderTextColor={COLORS.textMuted}
@@ -191,7 +191,7 @@ export default function SignUpScreen() {
                 color={errors.phone ? COLORS.badgeRed : focusedField === 'phone' ? COLORS.emeraldPrimary : COLORS.textSecondary}
               />
             </View>
-            <TextInput
+            <TextInput accessibilityLabel="Phone number"
               style={styles.input}
               placeholder="+234 803 123 4567 or 080..."
               placeholderTextColor={COLORS.textMuted}
@@ -230,7 +230,7 @@ export default function SignUpScreen() {
                 color={errors.password ? COLORS.badgeRed : focusedField === 'password' ? COLORS.emeraldPrimary : COLORS.textSecondary}
               />
             </View>
-            <TextInput
+            <TextInput accessibilityLabel="Password"
               style={styles.input}
               placeholder="Minimum 8 characters"
               placeholderTextColor={COLORS.textMuted}
@@ -243,7 +243,7 @@ export default function SignUpScreen() {
               }}
               secureTextEntry={!showPassword}
             />
-            <TouchableOpacity
+            <TouchableOpacity accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} accessibilityRole="button"
               style={styles.eyeButton}
               onPress={() => setShowPassword(!showPassword)}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}

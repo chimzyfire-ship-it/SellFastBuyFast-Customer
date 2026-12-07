@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, ImageBackground, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ImageBackground, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
@@ -17,51 +17,27 @@ function DemoCheckoutProcessing() {
   const { addDemoOrder, clearCart } = useApp();
   const { currentRoute, reset } = useNavigation();
   const { paymentRef, orderId, order } = currentRoute.params || {};
-  const [statusText, setStatusText] = useState('Securing your demo checkout...');
-  const pulse = useRef(new Animated.Value(0)).current;
-  const shieldScale = useRef(new Animated.Value(0.85)).current;
-  const progress = useRef(new Animated.Value(0)).current;
-
+  const statusText = 'Preparing your demo order…';
   useEffect(() => {
-    const pulseLoop = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 1, duration: 1500, easing: Easing.out(Easing.ease), useNativeDriver: true }),
-      Animated.timing(pulse, { toValue: 0, duration: 0, useNativeDriver: true }),
-    ]));
-    pulseLoop.start();
-    Animated.spring(shieldScale, { toValue: 1, friction: 6, tension: 40, useNativeDriver: true }).start();
-    Animated.timing(progress, { toValue: 1, duration: 2800, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
-    const middle = setTimeout(() => setStatusText('Confirming the demo order and delivery details...'), 1100);
     const complete = setTimeout(() => {
       addDemoOrder(order);
       clearCart();
       reset('checkout-confirmation', { orderId, order });
-    }, 2900);
-    return () => {
-      pulseLoop.stop();
-      clearTimeout(middle);
-      clearTimeout(complete);
-    };
+    }, 150);
+    return () => clearTimeout(complete);
   }, [orderId, paymentRef]);
-
-  const ringScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 2.35] });
-  const ringOpacity = pulse.interpolate({ inputRange: [0, 0.45, 1], outputRange: [0.7, 0.35, 0] });
-  const progressWidth = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   return (
     <ImageBackground source={require('../../../assets/auth-bg.jpg')} style={demoStyles.background} resizeMode="cover">
       <SafeAreaView style={demoStyles.container}>
         <View style={demoStyles.content}>
           <View style={demoStyles.pulseArea}>
-            <Animated.View style={[demoStyles.ring, { opacity: ringOpacity, transform: [{ scale: ringScale }] }]} />
-            <Animated.View style={[demoStyles.shield, { transform: [{ scale: shieldScale }] }]}>
+            <View style={demoStyles.shield}>
               <Ionicons name="shield-checkmark" size={38} color="#C69B56" />
-            </Animated.View>
+            </View>
           </View>
           <Text style={demoStyles.title}>Securing Your Order</Text>
           <Text style={demoStyles.status}>{statusText}</Text>
-          <View style={demoStyles.progressTrack}>
-            <Animated.View style={[demoStyles.progressFill, { width: progressWidth }]} />
-          </View>
           <View style={demoStyles.referenceCard}>
             <Ionicons name="receipt-outline" size={17} color="#C69B56" />
             <View>
@@ -93,9 +69,11 @@ function LiveCheckoutProcessing() {
       for (let attempt = 0; attempt < 20 && !cancelled; attempt += 1) {
         try {
           const result = await verifyPayment(paymentRef);
+          if (cancelled) return;
           if (result.status === 'payment_confirmed') {
             setStatusText('Payment verified. Preparing your order...');
             const order = await getOrder(orderId);
+            if (cancelled) return;
             clearCart();
             await refreshOrders();
             if (!cancelled) reset('checkout-confirmation', { orderId, order });
@@ -111,14 +89,15 @@ function LiveCheckoutProcessing() {
           }
           setStatusText('Payment is still pending. Checking again...');
         } catch (err) {
-          setStatusText(err.message || 'Unable to confirm payment. Retrying...');
+          if (!cancelled) setStatusText(err.message || 'Unable to confirm payment. Retrying...');
         }
         await wait(3_000);
       }
 
       if (!cancelled) {
         reset('checkout-failed', {
-          reason: 'Payment confirmation is taking longer than expected. Do not pay again; check My Orders shortly.',
+          reason: 'Payment confirmation is taking longer than expected. Check My Orders for an update before trying another payment.',
+          pending: true,
         });
       }
     };
@@ -133,7 +112,7 @@ function LiveCheckoutProcessing() {
           <ActivityIndicator size="large" color="#C69B56" />
         </View>
         <Text style={styles.title}>Verifying Your Payment</Text>
-        <Text style={styles.status}>{statusText}</Text>
+        <Text accessibilityLiveRegion="polite" role="status" style={styles.status}>{statusText}</Text>
         <View style={styles.referenceCard}>
           <Ionicons name="receipt-outline" size={17} color="#C69B56" />
           <View style={styles.referenceCopy}>
@@ -165,12 +144,9 @@ const demoStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'rgba(7,26,20,0.82)' },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 26 },
   pulseArea: { width: 140, height: 140, alignItems: 'center', justifyContent: 'center', marginBottom: 32 },
-  ring: { position: 'absolute', width: 90, height: 90, borderRadius: 45, backgroundColor: 'rgba(198,155,86,0.3)', borderWidth: 1.5, borderColor: '#C69B56' },
   shield: { width: 84, height: 84, borderRadius: 42, backgroundColor: '#0F382C', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#C69B56', elevation: 8 },
   title: { color: '#FFFFFF', fontSize: 25, fontFamily: 'PlayfairDisplay-Bold', fontWeight: '700', textAlign: 'center' },
   status: { color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 9, minHeight: 40 },
-  progressTrack: { width: '100%', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.16)', marginTop: 20 },
-  progressFill: { height: '100%', backgroundColor: '#C69B56' },
   referenceCard: { width: '100%', backgroundColor: '#0F382C', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(198,155,86,0.35)', padding: 16, flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 24 },
   referenceLabel: { color: '#C69B56', fontSize: 9, letterSpacing: 1, fontFamily: 'PlusJakartaSans-ExtraBold' },
   referenceValue: { color: '#FFFFFF', fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginTop: 3 },

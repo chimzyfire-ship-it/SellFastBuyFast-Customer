@@ -13,7 +13,7 @@ export default function Header({ notificationCount = 0, onNotificationPress }) {
         accessibilityLabel="SellFastBuyFast"
       />
 
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button"
         style={styles.notificationButton}
         activeOpacity={0.75}
         onPress={onNotificationPress}

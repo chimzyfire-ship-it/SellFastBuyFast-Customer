@@ -1,9 +1,9 @@
+import AppModal from './AppModal';
 import React from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   Image,
   SafeAreaView,
@@ -31,19 +31,17 @@ export default function ImageGalleryModal() {
       : imageUrl;
 
   return (
-    <Modal visible={visible} animationType="fade" transparent={false}>
+    <AppModal onRequestClose={closeModal} visible={visible} animationType="fade" transparent={false}>
       <SafeAreaView style={styles.container}>
         {/* Top Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={closeModal} style={styles.closeBtn}>
+          <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" onPress={closeModal} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.headerTitle} numberOfLines={1}>
             {title || 'High-Resolution View'}
           </Text>
-          <TouchableOpacity style={styles.closeBtn} onPress={closeModal}>
-            <Ionicons name="share-social-outline" size={20} color={COLORS.white} />
-          </TouchableOpacity>
+          <View style={styles.closeBtn} />
         </View>
 
         {/* Fullscreen Image Container */}
@@ -57,7 +55,7 @@ export default function ImageGalleryModal() {
           <Text style={styles.captionText}>Pinch or double tap to inspect detail craftsmanship</Text>
         </View>
       </SafeAreaView>
-    </Modal>
+    </AppModal>
   );
 }
 

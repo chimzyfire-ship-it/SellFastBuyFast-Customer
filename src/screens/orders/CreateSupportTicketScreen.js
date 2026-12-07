@@ -52,7 +52,7 @@ export default function CreateSupportTicketScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <TouchableOpacity
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button"
           style={styles.headerIconBtn}
           onPress={goBack}
           activeOpacity={0.75}
@@ -121,7 +121,7 @@ export default function CreateSupportTicketScreen() {
         {/* Subject Input */}
         <View style={styles.formSection}>
           <Text style={styles.formLabel}>Subject</Text>
-          <TextInput
+          <TextInput accessibilityLabel="Subject"
             style={styles.input}
             placeholder="e.g. Courier contact / Driver delivery time"
             placeholderTextColor="#8F948B"
@@ -133,7 +133,7 @@ export default function CreateSupportTicketScreen() {
         {/* Message Details Input */}
         <View style={styles.formSection}>
           <Text style={styles.formLabel}>Message Details</Text>
-          <TextInput
+          <TextInput accessibilityLabel="Your message"
             style={styles.textArea}
             multiline
             numberOfLines={5}

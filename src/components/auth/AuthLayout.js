@@ -47,7 +47,7 @@ export default function AuthLayout({
               {/* Top Navigation Row */}
               <View style={styles.topNavRow}>
                 {showBack ? (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={styles.backButton}
                     onPress={goBack}
                     activeOpacity={0.75}

@@ -128,7 +128,7 @@ export default function CategoryScreen() {
         <View style={styles.headerBar}>
           <View style={styles.searchBox}>
             <Ionicons name="search" size={19} color="#7E827A" style={styles.searchIcon} />
-            <TextInput
+            <TextInput accessibilityLabel="Search categories"
               style={styles.searchInput}
               placeholder="Search on SellFastBuyFast"
               placeholderTextColor="#8F928B"
@@ -142,7 +142,7 @@ export default function CategoryScreen() {
               }}
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <Ionicons name="close-circle" size={18} color="#9E9F9A" />
               </TouchableOpacity>
             )}
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     borderRightColor: '#EBE7DF',
   },
   sidebarContent: {
-    paddingBottom: 90,
+    paddingBottom: 24,
   },
   sidebarItem: {
     position: 'relative',
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   contentScroll: {
     paddingHorizontal: 12,
     paddingTop: 10,
-    paddingBottom: 95,
+    paddingBottom: 24,
   },
   seeAllBanner: {
     flexDirection: 'row',

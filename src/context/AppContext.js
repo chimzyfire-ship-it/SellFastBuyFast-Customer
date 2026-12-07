@@ -109,6 +109,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   const [liveCategories, setLiveCategories] = useState(MOCKS_ENABLED ? CATEGORIES : []);
   const [liveProducts, setLiveProducts] = useState(MOCKS_ENABLED ? PRODUCTS : []);
   const catalogueRequest = useRef(0);
+  const [productLoadFailed, setProductLoadFailed] = useState(false);
   const [categoryLoadFailed, setCategoryLoadFailed] = useState(false);
   const [isLoadingCatalogue, setIsLoadingCatalogue] = useState(false);
 
@@ -158,14 +159,11 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   const [isMerchantConflictOpen, setIsMerchantConflictOpen] = useState(false);
 
   // Toast System
-  const [toastMessage, setToastMessage] = useState(null);
+  const [toast, setToast] = useState(null);
+  const toastId = useRef(0);
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 2500);
-  };
+  const showToast = (message, kind = 'info') => setToast({ id: ++toastId.current, message, kind });
+  const dismissToast = useCallback(id => setToast(current => current?.id === id ? null : current), []);
 
   // Load Catalogue on Mount
   const loadCatalogueData = useCallback(async () => {
@@ -174,6 +172,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     const [categories, products] = await Promise.allSettled([fetchLiveCategories(), fetchLiveProducts({ pageSize: 24 })]);
     if (request !== catalogueRequest.current) return;
     setCategoryLoadFailed(categories.status === 'rejected');
+    setProductLoadFailed(products.status === 'rejected');
     if (categories.status === 'fulfilled') setLiveCategories(categories.value);
     if (products.status === 'fulfilled') setLiveProducts(products.value.items);
     setIsLoadingCatalogue(false);
@@ -305,7 +304,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     setCart(previous => previous.some(item => bagLineKey(item) === key)
       ? previous.map(item => bagLineKey(item) === key ? { ...line, quantity: item.quantity + 1 } : item)
       : [...previous, line]);
-    showToast(`Added "${product.name}" to Bag`);
+    showToast(`Added "${product.name}" to Bag`, 'success');
     return true;
   };
 
@@ -322,7 +321,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
       ]);
       setPendingConflictProduct(null);
       setIsMerchantConflictOpen(false);
-      showToast(`Bag updated with items from "${product.merchant}"`);
+      showToast(`Bag updated with items from "${product.merchant}"`, 'success');
     }
   };
 
@@ -377,7 +376,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     } else {
       setAddresses([...addresses, created]);
     }
-    showToast('Address added');
+    showToast('Address added', 'success');
     return created.id;
   };
 
@@ -389,14 +388,14 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
       }))
     );
     setSelectedAddressId(id);
-    showToast('Default delivery address updated');
+    showToast('Default delivery address updated', 'success');
   };
 
   const cancelOrder = async (orderId, reason) => {
     try {
       await cancelOrderRequest(orderId, reason);
       await refreshOrders();
-      showToast('Order cancelled');
+      showToast('Order cancelled', 'success');
       return { success: true };
     } catch (err) {
       showToast(err.message || 'Unable to cancel order');
@@ -466,7 +465,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         reason: [reason, description?.trim()].filter(Boolean).join(': '),
       });
       setReturnRequests((current) => [request, ...current]);
-      showToast('Return request submitted for review');
+      showToast('Return request submitted for review', 'success');
       return request;
     } catch (err) {
       showToast(err.message || 'Unable to submit return request');
@@ -490,7 +489,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
       const dispute = await createDisputeApi({ orderId, reason });
       setDisputes((current) => [dispute, ...current]);
       await refreshOrders().catch(() => []);
-      showToast('Dispute opened for marketplace review');
+      showToast('Dispute opened for marketplace review', 'success');
       return dispute;
     } catch (err) {
       showToast(err.message || 'Unable to open dispute');
@@ -512,6 +511,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         liveProducts,
         isLoadingCatalogue,
         categoryLoadFailed,
+        productLoadFailed,
         loadCatalogueData,
         intendedRoute,
         setIntendedRoute,
@@ -548,7 +548,8 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         isLoadingCustomerCare,
         notifications,
         markNotificationRead,
-        toastMessage,
+        toast,
+        dismissToast,
         showToast,
       }}
     >

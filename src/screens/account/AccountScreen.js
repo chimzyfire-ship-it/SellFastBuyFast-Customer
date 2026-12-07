@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 18,
-    paddingBottom: 120,
+    paddingBottom: 24,
     gap: 16,
   },
   profileCard: {

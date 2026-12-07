@@ -1,12 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import AppModal from '../../components/AppModal';
+import React from 'react';
 import {
   StyleSheet,
   Text,
   View,
-  Modal,
   TouchableOpacity,
   SafeAreaView,
-  Animated,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,47 +21,15 @@ export default function MerchantConflictModal() {
     cancelMerchantConflict,
   } = useApp();
 
-  const scaleAnim = useRef(new Animated.Value(0.92)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (isMerchantConflictOpen) {
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          friction: 6,
-          tension: 50,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 250,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      scaleAnim.setValue(0.92);
-      fadeAnim.setValue(0);
-    }
-  }, [isMerchantConflictOpen]);
-
   if (!isMerchantConflictOpen || !pendingConflictProduct) return null;
 
   const currentMerchant = cart[0]?.product?.merchant || 'SellFast Tech';
   const newMerchant = pendingConflictProduct.product?.merchant || 'Luxe Footwear NG';
 
   return (
-    <Modal visible={isMerchantConflictOpen} transparent animationType="none">
+    <AppModal onRequestClose={cancelMerchantConflict} visible={isMerchantConflictOpen} transparent>
       <View style={styles.overlay}>
-        <Animated.View
-          style={[
-            styles.dialog,
-            {
-              opacity: fadeAnim,
-              transform: [{ scale: scaleAnim }],
-            },
-          ]}
-        >
+        <View style={styles.dialog} accessibilityViewIsModal>
           {/* Store Icon Badge */}
           <View style={styles.iconCircle}>
             <Ionicons name="storefront" size={26} color="#C69B56" />
@@ -116,9 +83,9 @@ export default function MerchantConflictModal() {
               <Text style={styles.keepBtnText}>Keep Current Bag</Text>
             </TouchableOpacity>
           </View>
-        </Animated.View>
+        </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 

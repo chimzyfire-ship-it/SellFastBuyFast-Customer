@@ -37,7 +37,7 @@ export default function CreateDisputeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={goBack} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+        <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Open a Dispute</Text>
@@ -53,7 +53,7 @@ export default function CreateDisputeScreen() {
         </View>
         <View style={styles.formCard}>
           <Text style={styles.label}>What needs marketplace review?</Text>
-          <TextInput
+          <TextInput accessibilityLabel="Dispute details"
             value={reason}
             onChangeText={setReason}
             multiline

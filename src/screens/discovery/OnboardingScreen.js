@@ -5,7 +5,7 @@ import {
   View,
   TouchableOpacity,
   Image,
-  Dimensions,
+  useWindowDimensions,
   Platform,
   FlatList,
   StatusBar,
@@ -15,7 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
 
-const { width, height } = Dimensions.get('window');
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from '../../components/AppModal';
 
 const SLIDES = [
   {
@@ -42,6 +43,9 @@ const SLIDES = [
 ];
 
 export default function OnboardingScreen() {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const { navigate, reset } = useNavigation();
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef(null);
@@ -58,12 +62,12 @@ export default function OnboardingScreen() {
   };
 
   const scrollToSlide = (index) => {
-    flatListRef.current?.scrollToIndex({ index, animated: true });
+    flatListRef.current?.scrollToIndex({ index, animated: !reducedMotion });
     setActiveIndex(index);
   };
 
   const renderSlideItem = ({ item }) => (
-    <View style={styles.slideItem}>
+    <View style={[styles.slideItem, { width, height }]}>
       {/* 100% Edge-to-Edge Full Screen Image (Zero Fade Delay & GPU Cached) */}
       <Image
         source={item.image}
@@ -83,7 +87,7 @@ export default function OnboardingScreen() {
           '#051813',
         ]}
         locations={[0, 0.22, 0.45, 0.7, 0.88, 1]}
-        style={styles.gradientOverlay}
+        style={[styles.gradientOverlay, { height: height * 0.54, paddingTop: height * 0.07 }]}
       >
         <View style={styles.textContent}>
           {/* Kicker Typography - Pure & Clean without Emojis or Icons */}
@@ -128,7 +132,7 @@ export default function OnboardingScreen() {
       {/* Floating Skip Action Top Right */}
       <TouchableOpacity
         onPress={handleSkip}
-        style={styles.skipBtn}
+        style={[styles.skipBtn, { top: insets.top + 12 }]}
         activeOpacity={0.75}
         hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
       >
@@ -147,11 +151,11 @@ export default function OnboardingScreen() {
       </View>
 
       {/* Floating Bottom Action Dock & Paging Dots */}
-      <View style={styles.floatingFooterContainer} pointerEvents="box-none">
+      <View style={[styles.floatingFooterContainer, { bottom: insets.bottom + 12 }]} pointerEvents="box-none">
         {/* Paging Indicators */}
         <View style={styles.paginationRow}>
           {SLIDES.map((_, idx) => (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityLabel={`Go to introduction slide ${idx + 1}`} accessibilityRole="button" accessibilityState={{ selected: idx === activeIndex }}
               key={idx}
               onPress={() => scrollToSlide(idx)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -201,13 +205,11 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   slideItem: {
-    width: width,
-    height: height,
     position: 'relative',
   },
   fullScreenImage: {
-    width: width,
-    height: height,
+    width: '100%',
+    height: '100%',
     position: 'absolute',
     top: 0,
     left: 0,
@@ -219,9 +221,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: height * 0.54,
     justifyContent: 'flex-start',
-    paddingTop: height * 0.07,
   },
   textContent: {
     paddingHorizontal: 26,

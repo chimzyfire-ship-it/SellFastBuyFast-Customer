@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   StyleSheet,
   Text,
@@ -6,9 +6,9 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
-  Animated,
   Platform,
 } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
@@ -20,64 +20,17 @@ export default function OrderConfirmationScreen() {
   const orderId = currentRoute.params?.orderId;
   const order = currentRoute.params?.order;
 
-  // Spring & Stagger Animations
-  const scaleCheckAnim = useRef(new Animated.Value(0)).current;
-  const fadeContentAnim = useRef(new Animated.Value(0)).current;
-  const slideContentAnim = useRef(new Animated.Value(24)).current;
-
-  useEffect(() => {
-    // 1. Elastic Pop for Checkmark
-    Animated.spring(scaleCheckAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 50,
-      useNativeDriver: true,
-    }).start();
-
-    // 2. Staggered Fade & Slide In for Content
-    Animated.parallel([
-      Animated.timing(fadeContentAnim, {
-        toValue: 1,
-        duration: 500,
-        delay: 200,
-        useNativeDriver: true,
-      }),
-      Animated.spring(slideContentAnim, {
-        toValue: 0,
-        friction: 7,
-        tension: 40,
-        delay: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, []);
-
   if (!order) return <SafeAreaView><Text>Order confirmation is unavailable.</Text></SafeAreaView>;
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Animated Checkmark Pop */}
-        <Animated.View
-          style={[
-            styles.successBadgeOuter,
-            { transform: [{ scale: scaleCheckAnim }] },
-          ]}
-        >
+        <Animated.View entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)} style={styles.successBadgeOuter}>
           <View style={styles.successBadgeInner}>
             <Ionicons name="checkmark" size={38} color="#FFFFFF" />
           </View>
         </Animated.View>
 
-        {/* Staggered Content Area */}
-        <Animated.View
-          style={[
-            styles.animatedContentWrapper,
-            {
-              opacity: fadeContentAnim,
-              transform: [{ translateY: slideContentAnim }],
-            },
-          ]}
-        >
+        <View style={styles.animatedContentWrapper}>
           <Text style={styles.titleText}>{order?.apiStatus === 'demo' ? 'Demo checkout complete' : 'Payment verified'}</Text>
           <Text style={styles.subtitleText}>
             {order?.apiStatus === 'demo' ? 'No payment was collected.' : `Your payment of ₦${order.totalAmount.toLocaleString()} has been verified.`}
@@ -172,7 +125,7 @@ export default function OrderConfirmationScreen() {
               <Text style={styles.continueShoppingText}>Continue Shopping</Text>
             </TouchableOpacity>
           </View>
-        </Animated.View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
