@@ -41,7 +41,6 @@ import ProductQuickLookModal from './src/components/ProductQuickLookModal';
 // Discovery Screens
 import HomeScreen from './src/screens/discovery/HomeScreen';
 import OnboardingScreen from './src/screens/discovery/OnboardingScreen';
-import SearchScreen from './src/screens/discovery/SearchScreen';
 import CategoryScreen from './src/screens/discovery/CategoryScreen';
 import ProductDetailScreen from './src/screens/discovery/ProductDetailScreen';
 import MerchantStoreScreen from './src/screens/discovery/MerchantStoreScreen';
@@ -135,8 +134,8 @@ function AppContent() {
       case 'home':
         return <HomeScreen />;
       case 'search':
-        return <SearchScreen />;
       case 'category':
+      case 'categories':
         return <CategoryScreen />;
       case 'product-detail':
         return <ProductDetailScreen />;
