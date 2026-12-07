@@ -14,9 +14,9 @@ import { useApp } from "../../context/AppContext";
 import { useNavigation } from "../../navigation/NavigationContext";
 
 import SearchBar from "../../components/SearchBar";
+import DiscoveryPills from "../../components/DiscoveryPills";
 import { fetchStorefrontContent } from "../../services/catalogService";
 import HeroCarousel from "../../components/HeroCarousel";
-import CategoryNav from "../../components/CategoryNav";
 import ProductCard from "../../components/ProductCard";
 import {
   ProductCardSkeleton,
@@ -32,7 +32,7 @@ export default function HomeScreen() {
     toggleWishlist,
     liveProducts,
     productLoadFailed,
-    liveCategories,
+    lastSearchQuery,
     isLoadingCatalogue,
     loadCatalogueData,
   } = useApp();
@@ -143,14 +143,13 @@ export default function HomeScreen() {
         />
       )}
 
-      {/* 3. Category Segmented Card Dock */}
-      <CategoryNav
-        categories={liveCategories}
-        activeCategoryId="all"
-        onSelectCategory={(id) => {
-          if (id !== "all") openHomeDestination("category", { categorySlug: id === "more" ? "all" : id });
-        }}
-      />
+      <DiscoveryPills onSelect={mode => {
+        if (mode === 'based-on-search') {
+          openHomeDestination('search', { query: lastSearchQuery || '', discoveryMode: mode });
+        } else {
+          openHomeDestination('category', { categorySlug: 'all', view: 'listing', discoveryMode: mode });
+        }
+      }} />
 
       <HeroCarousel
         campaigns={campaigns.filter((c) => c.placement === "home_collection")}
