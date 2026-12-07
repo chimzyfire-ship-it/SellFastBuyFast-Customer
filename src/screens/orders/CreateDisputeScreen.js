@@ -16,7 +16,7 @@ import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CreateDisputeScreen() {
   const { createDispute } = useApp();
-  const { currentRoute, goBack, navigate } = useNavigation();
+  const { currentRoute, goBack } = useNavigation();
   const orderId = currentRoute.params?.orderId;
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,7 +26,7 @@ export default function CreateDisputeScreen() {
     setIsSubmitting(true);
     try {
       await createDispute(orderId, reason.trim());
-      navigate('order-detail', { orderId });
+      goBack();
     } catch {
       // AppContext displays the recoverable API error.
     } finally {

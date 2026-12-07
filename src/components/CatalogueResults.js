@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
@@ -15,16 +15,30 @@ export default function CatalogueResults({
   debounceMs = 300,
 }) {
   const { wishlist, toggleWishlist } = useApp();
-  const { navigate } = useNavigation();
+  const { navigate, currentRoute, updateCurrentParams } = useNavigation();
   const { width } = useWindowDimensions();
   const cardWidth = providedCardWidth ?? Math.floor((width - 44) / 2);
-  const [items, setItems] = useState([]);
-  const [request, setRequest] = useState({ after: null });
-  const [cursor, setCursor] = useState(null);
-  const [status, setStatus] = useState('loading');
+  const initialSnapshot = currentRoute.params?.catalogueState;
+  const snapshotMatches = initialSnapshot?.query === query && initialSnapshot?.merchantId === merchantId;
+  const snapshotRef = useRef(snapshotMatches ? initialSnapshot : null);
+  const listRef = useRef(null);
+  const scrollOffset = useRef(snapshotMatches ? initialSnapshot?.scrollY || 0 : 0);
+  const [items, setItems] = useState(snapshotMatches ? initialSnapshot.items || [] : []);
+  const [request, setRequest] = useState(snapshotMatches ? initialSnapshot.request || { after: null } : { after: null });
+  const [cursor, setCursor] = useState(snapshotMatches ? initialSnapshot.cursor || null : null);
+  const [status, setStatus] = useState(snapshotMatches ? 'ready' : 'loading');
 
   useEffect(() => {
     let active = true;
+    if (snapshotRef.current && snapshotRef.current.items?.length) {
+      const y = snapshotRef.current.scrollY || 0;
+      snapshotRef.current = null;
+      const frame = requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: y, animated: false }));
+      return () => {
+        active = false;
+        cancelAnimationFrame(frame);
+      };
+    }
     const timer = setTimeout(async () => {
       try {
         const page = await fetchLiveProducts({ q: query, merchantId, pageSize: 24, after: request.after });
@@ -43,15 +57,32 @@ export default function CatalogueResults({
     setStatus('loading');
     setRequest({ after });
   }
+  function openProduct(product) {
+    updateCurrentParams({
+      catalogueState: {
+        query,
+        merchantId,
+        items: items.slice(0, 64),
+        cursor,
+        request,
+        status: 'ready',
+        scrollY: scrollOffset.current,
+      },
+    });
+    navigate('product-detail', { productId: product.id, product });
+  }
   return <FlatList data={items} numColumns={2} keyExtractor={item => item.id}
+    ref={listRef}
     style={{ flex: 1 }}
+    onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+    scrollEventThrottle={16}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
     columnWrapperStyle={{ gap: 12, marginBottom: 12 }}
     ListHeaderComponent={heading ? <Text style={{ marginBottom: 12, fontSize: 18, fontWeight: '600' }}>{heading}</Text> : null}
     renderItem={({ item }) => <ProductCard product={item} cardWidth={cardWidth}
       isWishlisted={wishlist.includes(item.id)} onToggleWishlist={toggleWishlist}
-      onPress={() => navigate('product-detail', { productId: item.id })} />}
+      onPress={() => openProduct(item)} />}
     ListEmptyComponent={status === 'ready' ? <Text>{emptyText}</Text> : null}
     ListFooterComponent={<View accessibilityLiveRegion="polite">
       {status === 'loading' && <ActivityIndicator accessibilityLabel="Loading products" />}

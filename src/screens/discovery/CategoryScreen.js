@@ -37,7 +37,7 @@ const CATEGORY_LABEL_EXITING = FadeOut.duration(100).reduceMotion(ReduceMotion.S
 
 export default function CategoryScreen() {
   const { liveCategories, loadCatalogueData, isLoadingCatalogue, categoryLoadFailed } = useApp();
-  const { currentRoute, navigate } = useNavigation();
+  const { currentRoute, navigate, updateCurrentParams } = useNavigation();
   const { width: screenWidth } = useWindowDimensions();
   const primaryCategories = useMemo(() => liveCategories.filter(cat => cat.id !== 'all'), [liveCategories]);
   const initialSlug = currentRoute.params?.categorySlug;
@@ -97,6 +97,7 @@ export default function CategoryScreen() {
     setActiveCategorySlug(slug);
     setSearchQuery('');
     setProductSearch('');
+    updateCurrentParams({ query: '' });
     if (rightScrollRef.current) {
       rightScrollRef.current.scrollTo({ y: 0, animated: true });
     }
@@ -106,6 +107,7 @@ export default function CategoryScreen() {
     navigate('category', {
       categorySlug: activeCategorySlug,
       view: 'listing',
+      query: productSearch || query || undefined,
       ...(subCategory ? {
         subCategorySlug: subCategory.slug,
         subCategoryName: subCategory.name,
@@ -162,7 +164,10 @@ export default function CategoryScreen() {
               placeholderTextColor="#8F928B"
               maxLength={120}
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              onChangeText={value => {
+                setSearchQuery(value);
+                updateCurrentParams({ query: value });
+              }}
               returnKeyType="search"
               onSubmitEditing={() => Keyboard.dismiss()}
               autoCapitalize="none"

@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
   Text,
   ActivityIndicator,
   ImageBackground,
+  Pressable,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import { ReducedMotionProvider } from './src/components/AppModal';
@@ -30,7 +31,6 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 import AnimatedToast from './src/components/AnimatedToast';
 
 // Global Modals
-import SearchFiltersModal from './src/screens/discovery/SearchFiltersModal';
 import MerchantConflictModal from './src/screens/checkout/MerchantConflictModal';
 import PaystackPaymentScreen from './src/screens/checkout/PaystackPaymentScreen';
 import ProductReviewsModal from './src/components/ProductReviewsModal';
@@ -42,6 +42,7 @@ import ProductQuickLookModal from './src/components/ProductQuickLookModal';
 import HomeScreen from './src/screens/discovery/HomeScreen';
 import OnboardingScreen from './src/screens/discovery/OnboardingScreen';
 import CategoryScreen from './src/screens/discovery/CategoryScreen';
+import SearchScreen from './src/screens/discovery/SearchScreen';
 import ProductDetailScreen from './src/screens/discovery/ProductDetailScreen';
 import MerchantStoreScreen from './src/screens/discovery/MerchantStoreScreen';
 
@@ -80,40 +81,11 @@ import SupportTicketScreen from './src/screens/orders/SupportTicketScreen';
 import CreateDisputeScreen from './src/screens/orders/CreateDisputeScreen';
 
 function AppContent() {
-  const { currentRoute, navigate } = useNavigation();
+  const { currentRoute, routeHistory, activeTab, selectTab, navigate, goBack, reset } = useNavigation();
   const { cart, wishlist = [], unreadNotifsCount, toast, dismissToast, isOffline } = useApp();
   const cartCount = Array.isArray(cart)
     ? cart.reduce((total, item) => total + (item.quantity || 1), 0)
     : 0;
-
-  const [activeTab, setActiveTab] = useState('home');
-
-  useEffect(() => {
-    if (['home'].includes(currentRoute.name)) setActiveTab('home');
-    else if (['search', 'category', 'categories'].includes(currentRoute.name)) setActiveTab('search');
-    else if (['saved', 'account-saved', 'wishlist'].includes(currentRoute.name)) setActiveTab('wishlist');
-    else if (['account', 'account-addresses', 'account-notifications', 'account-privacy', 'orders', 'orders-list'].includes(currentRoute.name)) setActiveTab('account');
-  }, [currentRoute.name]);
-
-  const selectTab = (tabId) => {
-    setActiveTab(tabId);
-    switch (tabId) {
-      case 'home':
-        navigate('home');
-        break;
-      case 'search':
-        navigate('search');
-        break;
-      case 'wishlist':
-        navigate('saved');
-        break;
-      case 'account':
-        navigate('account');
-        break;
-      default:
-        navigate('home');
-    }
-  };
 
   const renderScreen = () => {
     switch (currentRoute.name) {
@@ -134,6 +106,7 @@ function AppContent() {
       case 'home':
         return <HomeScreen />;
       case 'search':
+        return <SearchScreen />;
       case 'category':
       case 'categories':
         return <CategoryScreen />;
@@ -195,8 +168,21 @@ function AppContent() {
       case 'account-saved':
         return <SavedScreen />;
 
+      case 'not-found':
+        return (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: COLORS.background }}>
+            <Ionicons name="compass-outline" size={38} color={COLORS.emeraldPrimary} />
+            <Text style={{ marginTop: 12, color: COLORS.textPrimary, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>This page is unavailable</Text>
+            <Text style={{ marginTop: 6, color: COLORS.textSecondary, fontSize: 13, textAlign: 'center' }}>The link may be old or the page may have moved.</Text>
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
+              <Pressable accessibilityRole="button" onPress={goBack} style={{ padding: 10 }}><Text style={{ color: COLORS.emeraldPrimary, fontWeight: '700' }}>Go back</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => reset('home')} style={{ padding: 10 }}><Text style={{ color: COLORS.emeraldPrimary, fontWeight: '700' }}>Go to Home</Text></Pressable>
+            </View>
+          </View>
+        );
+
       default:
-        return <HomeScreen />;
+        return <View accessibilityRole="alert" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text>This page is unavailable.</Text></View>;
     }
   };
 
@@ -216,19 +202,8 @@ function AppContent() {
   }
 
   const showTopHeader = ['home'].includes(currentRoute.name);
-  const showBottomNav = [
-    'home',
-    'category',
-    'categories',
-    'bag',
-    'saved',
-    'wishlist',
-    'account-saved',
-    'account',
-    'orders-list',
-    'orders',
-    'search',
-  ].includes(currentRoute.name);
+  const showBottomNav = ['home', 'search', 'account'].includes(currentRoute.name)
+    || (currentRoute.name === 'saved' && routeHistory.length === 1);
 
   const mainContent = (
     <SafeAreaView style={styles.safeContainer}>
@@ -258,7 +233,6 @@ function AppContent() {
       <AnimatedToast key={toast?.id} toast={toast} onDismiss={dismissToast} />
 
       {/* Global Modals */}
-      <SearchFiltersModal />
       <MerchantConflictModal />
       <PaystackPaymentScreen />
       <ProductReviewsModal />

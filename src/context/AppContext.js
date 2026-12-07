@@ -105,6 +105,41 @@ function ShoppingSession({ children, authUser, handoff }) {
 }
 
 const ShopperProvider = ({ children, initial, authUser, handoff }) => {
+  const recentStorageKey = `sellfastbuyfast:recently-viewed:v1:${authUser?.id || 'guest'}`;
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const [recentlyViewedLoaded, setRecentlyViewedLoaded] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setRecentlyViewedLoaded(false);
+    AsyncStorage.getItem(recentStorageKey).then(raw => {
+      if (!active) return;
+      let products = [];
+      try {
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) products = parsed.filter(item => item?.id && item?.name);
+      } catch {
+        products = [];
+      }
+      setRecentlyViewed(current => [
+        ...current,
+        ...products.filter(product => !current.some(item => item.id === product.id)),
+      ].slice(0, 20));
+      setRecentlyViewedLoaded(true);
+    }).catch(() => {
+      if (active) setRecentlyViewedLoaded(true);
+    });
+    return () => { active = false; };
+  }, [recentStorageKey]);
+  useEffect(() => {
+    if (recentlyViewedLoaded) {
+      AsyncStorage.setItem(recentStorageKey, JSON.stringify(recentlyViewed)).catch(() => {});
+    }
+  }, [recentStorageKey, recentlyViewed, recentlyViewedLoaded]);
+  const recordRecentlyViewed = useCallback(product => {
+    if (!product?.id || !product?.name) return;
+    setRecentlyViewed(current => [product, ...current.filter(item => item.id !== product.id)].slice(0, 20));
+  }, []);
+
   // Live Catalogue State
   const [liveCategories, setLiveCategories] = useState(MOCKS_ENABLED ? CATEGORIES : []);
   const [liveProducts, setLiveProducts] = useState(MOCKS_ENABLED ? PRODUCTS : []);
@@ -169,7 +204,10 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   const loadCatalogueData = useCallback(async () => {
     const request = ++catalogueRequest.current;
     setIsLoadingCatalogue(true);
-    const [categories, products] = await Promise.allSettled([fetchLiveCategories(), fetchLiveProducts({ pageSize: 24 })]);
+    const [categories, products] = await Promise.allSettled([
+      fetchLiveCategories(),
+      fetchLiveProducts({ pageSize: 24, sortBy: 'recommended' }),
+    ]);
     if (request !== catalogueRequest.current) return;
     setCategoryLoadFailed(categories.status === 'rejected');
     setProductLoadFailed(products.status === 'rejected');
@@ -529,6 +567,8 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         savedProducts,
         wishlist,
         toggleWishlist,
+        recentlyViewed,
+        recordRecentlyViewed,
         addresses,
         selectedAddressId,
         setSelectedAddressId,

@@ -39,7 +39,7 @@ export default function OrderDetailScreen() {
       {failed && <TouchableOpacity accessibilityRole="button" onPress={() => setAttempt(n => n + 1)}>
         <Text style={styles.invoiceActionText}>Retry</Text>
       </TouchableOpacity>}
-      <TouchableOpacity accessibilityRole="button" onPress={() => navigate('orders-list')}>
+      <TouchableOpacity accessibilityRole="button" onPress={goBack}>
         <Text style={styles.invoiceActionText}>My orders</Text>
       </TouchableOpacity>
     </View></SafeAreaView>

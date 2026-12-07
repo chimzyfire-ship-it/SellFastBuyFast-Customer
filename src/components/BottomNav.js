@@ -4,7 +4,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import {
   I18nManager,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -204,9 +203,9 @@ function TabContent({ tab, target, selected, badge, leading, trailing }) {
 
 const styles = StyleSheet.create({
   dock: {
-    paddingTop: 5,
+    paddingTop: 2,
     paddingHorizontal: 12,
-    paddingBottom: Platform.OS === 'ios' ? 8 : 6,
+    paddingBottom: 0,
     backgroundColor: 'transparent',
   },
   railShadow: {
