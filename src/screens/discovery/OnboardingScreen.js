@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -21,62 +21,105 @@ import { useReducedMotion } from '../../components/AppModal';
 const SLIDES = [
   {
     id: '1',
-    kicker: "NIGERIA'S #1 MARKETPLACE",
-    title: 'Shop Everything\nYou Love in One Place',
-    description: 'Explore latest smartphones, sneakers, designer wear, accessories & beauty — 100% authentic from top verified merchants.',
+    kicker: 'CURATED FOR EVERYDAY SHOPPING',
+    title: 'Shop Great Finds\nAll in One Place',
+    description: 'Browse approved listings across electronics, fashion, beauty, and more from active marketplace merchants.',
     image: require('../../../assets/onboarding-slide1.png'),
   },
   {
     id: '2',
-    kicker: 'SECURE PAYSTACK CHECKOUT',
-    title: 'Pay With Confidence\n& Total Security',
-    description: 'Use Paystack-hosted card, bank-transfer, or USSD checkout. We verify payment server-side before an order is released for fulfilment.',
+    kicker: 'PAYSTACK CHECKOUT',
+    title: 'Choose How\nYou Want to Pay',
+    description: 'Pay by card, bank transfer, or USSD. Successful payments are confirmed before an order moves to fulfilment.',
     image: require('../../../assets/onboarding-slide2.png'),
   },
   {
     id: '3',
-    kicker: 'EXPRESS NATIONWIDE DELIVERY',
-    title: 'Direct to Your Doorstep\nin Record Time',
-    description: 'Live real-time courier tracking across Lagos, Abuja, Port Harcourt & nationwide with 7-day easy returns and priority care.',
+    kicker: 'DELIVERY UPDATES',
+    title: 'Follow Your Order\nAlong the Way',
+    description: 'See delivery options for supported locations and follow tracking updates when they are available.',
     image: require('../../../assets/onboarding-slide3.jpg'),
   },
 ];
 
 export default function OnboardingScreen() {
-  const { width, height } = useWindowDimensions();
+  const windowSize = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const { navigate, reset } = useNavigation();
+  const [pageSize, setPageSize] = useState(null);
+  const [footerHeight, setFooterHeight] = useState(137);
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef(null);
+  const activeIndexRef = useRef(0);
 
-  const handleScroll = (event) => {
+  // Measure the space this screen actually receives. Window dimensions include
+  // system safe areas on some devices, while this screen is rendered inside the
+  // app's safe-area container.
+  const width = pageSize?.width || windowSize.width;
+  const height = pageSize?.height || windowSize.height;
+  const logoTop = Platform.OS === 'ios' ? 82 : 68;
+
+  const handlePageLayout = ({ nativeEvent: { layout } }) => {
+    if (layout.width <= 0 || layout.height <= 0) return;
+    setPageSize((current) => {
+      if (
+        current &&
+        Math.abs(current.width - layout.width) < 1 &&
+        Math.abs(current.height - layout.height) < 1
+      ) {
+        return current;
+      }
+      return { width: layout.width, height: layout.height };
+    });
+  };
+
+  const handleFooterLayout = ({ nativeEvent: { layout } }) => {
+    setFooterHeight((current) =>
+      Math.abs(current - layout.height) < 1 ? current : layout.height,
+    );
+  };
+
+  const handlePageSettled = (event) => {
     const slideIndex = Math.round(event.nativeEvent.contentOffset.x / width);
-    if (slideIndex !== activeIndex && slideIndex >= 0 && slideIndex < SLIDES.length) {
+    if (slideIndex >= 0 && slideIndex < SLIDES.length) {
+      activeIndexRef.current = slideIndex;
       setActiveIndex(slideIndex);
     }
   };
+
+  useEffect(() => {
+    if (!pageSize) return;
+    flatListRef.current?.scrollToOffset({
+      offset: activeIndexRef.current * width,
+      animated: false,
+    });
+  }, [pageSize, width]);
 
   const handleSkip = () => {
     reset('home');
   };
 
   const scrollToSlide = (index) => {
-    flatListRef.current?.scrollToIndex({ index, animated: !reducedMotion });
+    flatListRef.current?.scrollToOffset({
+      offset: index * width,
+      animated: !reducedMotion,
+    });
+    activeIndexRef.current = index;
     setActiveIndex(index);
   };
 
   const renderSlideItem = ({ item }) => (
     <View style={[styles.slideItem, { width, height }]}>
-      {/* 100% Edge-to-Edge Full Screen Image (Zero Fade Delay & GPU Cached) */}
+      {/* Fill the measured page so safe-area and split-screen sizes stay aligned. */}
       <Image
         source={item.image}
-        style={styles.fullScreenImage}
+        style={[styles.fullScreenImage, { width, height }]}
         resizeMode="cover"
         fadeDuration={0}
       />
 
-      {/* Seamless Lighter Luxury Green Gradient Fade from Mid-Screen */}
+      {/* Keep the copy readable while letting the onboarding photo fill the page. */}
       <LinearGradient
         colors={[
           'rgba(7, 32, 25, 0)',
@@ -87,19 +130,24 @@ export default function OnboardingScreen() {
           '#051813',
         ]}
         locations={[0, 0.22, 0.45, 0.7, 0.88, 1]}
-        style={[styles.gradientOverlay, { height: height * 0.54, paddingTop: height * 0.07 }]}
+        pointerEvents="none"
+        style={[styles.gradientOverlay, { height: height * 0.78 }]}
+      />
+
+      <View
+        pointerEvents="none"
+        style={[
+          styles.textContent,
+          {
+            top: logoTop + 60 + 16,
+            bottom: footerHeight + insets.bottom + 32,
+          },
+        ]}
       >
-        <View style={styles.textContent}>
-          {/* Kicker Typography - Pure & Clean without Emojis or Icons */}
-          <Text style={styles.kickerText}>{item.kicker}</Text>
-
-          {/* Editorial Google Font Playfair Display Title */}
-          <Text style={styles.titleText}>{item.title}</Text>
-
-          {/* Clean Google Font Plus Jakarta Sans Description */}
-          <Text style={styles.descriptionText}>{item.description}</Text>
-        </View>
-      </LinearGradient>
+        <Text style={styles.kickerText}>{item.kicker}</Text>
+        <Text style={styles.titleText}>{item.title}</Text>
+        <Text style={styles.descriptionText}>{item.description}</Text>
+      </View>
     </View>
   );
 
@@ -107,7 +155,7 @@ export default function OnboardingScreen() {
     <View style={styles.container}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
-      {/* Full-Screen Horizontal Paging Carousel with Instant Pre-caching */}
+      {/* Full-Screen Horizontal Paging Carousel */}
       <FlatList
         ref={flatListRef}
         data={SLIDES}
@@ -117,10 +165,9 @@ export default function OnboardingScreen() {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         bounces={false}
-        onMomentumScrollEnd={handleScroll}
+        onLayout={handlePageLayout}
+        onMomentumScrollEnd={handlePageSettled}
         decelerationRate="fast"
-        snapToInterval={width}
-        snapToAlignment="center"
         initialNumToRender={3}
         maxToRenderPerBatch={3}
         windowSize={3}
@@ -135,13 +182,18 @@ export default function OnboardingScreen() {
         style={[styles.skipBtn, { top: insets.top + 12 }]}
         activeOpacity={0.75}
         hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+        accessibilityRole="button"
+        accessibilityLabel="Skip introduction"
       >
         <Text style={styles.skipText}>Skip</Text>
         <Ionicons name="chevron-forward" size={13} color="rgba(255, 255, 255, 0.95)" />
       </TouchableOpacity>
 
       {/* Centered Bigger Floating Hero Logo (Dropped Down from Top Bar) */}
-      <View style={styles.floatingHeroLogoContainer} pointerEvents="none">
+      <View
+        style={[styles.floatingHeroLogoContainer, { top: logoTop }]}
+        pointerEvents="none"
+      >
         <Image
           source={require('../../../assets/sellfastbuyfast-logo.png')}
           style={styles.heroLogo}
@@ -151,7 +203,11 @@ export default function OnboardingScreen() {
       </View>
 
       {/* Floating Bottom Action Dock & Paging Dots */}
-      <View style={[styles.floatingFooterContainer, { bottom: insets.bottom + 12 }]} pointerEvents="box-none">
+      <View
+        style={[styles.floatingFooterContainer, { bottom: insets.bottom + 12 }]}
+        pointerEvents="box-none"
+        onLayout={handleFooterLayout}
+      >
         {/* Paging Indicators */}
         <View style={styles.paginationRow}>
           {SLIDES.map((_, idx) => (
@@ -196,20 +252,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#072019',
-    width: '100%',
-    height: '100%',
   },
   flatList: {
     flex: 1,
     width: '100%',
-    height: '100%',
   },
   slideItem: {
     position: 'relative',
   },
   fullScreenImage: {
-    width: '100%',
-    height: '100%',
     position: 'absolute',
     top: 0,
     left: 0,
@@ -221,11 +272,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    justifyContent: 'flex-start',
   },
   textContent: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     paddingHorizontal: 26,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   kickerText: {
     fontSize: 11.5,
@@ -263,7 +317,6 @@ const styles = StyleSheet.create({
   },
   floatingHeroLogoContainer: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 82 : 68,
     left: 0,
     right: 0,
     alignItems: 'center',
@@ -280,7 +333,6 @@ const styles = StyleSheet.create({
   },
   skipBtn: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 52 : 44,
     right: 20,
     flexDirection: 'row',
     alignItems: 'center',
