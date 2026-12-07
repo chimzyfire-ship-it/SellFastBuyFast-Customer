@@ -15,7 +15,7 @@ import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutReviewScreen() {
   const { cart, addresses, selectedAddressId, user } = useApp();
-  const { navigate, goBack, openModal, currentRoute } = useNavigation();
+  const { goBack, openModal, currentRoute, popTo } = useNavigation();
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
   const selection = currentRoute.params;
@@ -26,7 +26,7 @@ export default function CheckoutReviewScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.card}>
           <Text style={styles.boldDetailText}>A new delivery quote is needed.</Text>
-          <TouchableOpacity accessibilityRole="button" style={styles.changeLinkBtn} onPress={() => navigate('checkout-delivery')}>
+          <TouchableOpacity accessibilityRole="button" style={styles.changeLinkBtn} onPress={() => popTo('checkout-delivery')}>
             <Text style={styles.changeLinkText}>Check delivery</Text>
           </TouchableOpacity>
         </View>
@@ -128,7 +128,7 @@ export default function CheckoutReviewScreen() {
               <Text style={styles.boldDetailText}>{selectedAddress.recipient} • {selectedAddress.phone}</Text>
               <Text style={styles.subDetailText}>{selectedAddress.street}, {selectedAddress.city}, {selectedAddress.state}</Text>
             </View>
-            <TouchableOpacity onPress={() => navigate('checkout-address')} style={styles.changeLinkBtn}>
+            <TouchableOpacity onPress={() => popTo('checkout-address')} style={styles.changeLinkBtn}>
               <Text style={styles.changeLinkText}>Change</Text>
             </TouchableOpacity>
           </View>
@@ -149,7 +149,7 @@ export default function CheckoutReviewScreen() {
                 {[quote.courierName, quote.deliveryEta].filter(Boolean).join(' · ')}
               </Text>
             </View>
-            <TouchableOpacity onPress={() => navigate('checkout-delivery')} style={styles.changeLinkBtn}>
+            <TouchableOpacity onPress={() => popTo('checkout-delivery')} style={styles.changeLinkBtn}>
               <Text style={styles.changeLinkText}>Change</Text>
             </TouchableOpacity>
           </View>

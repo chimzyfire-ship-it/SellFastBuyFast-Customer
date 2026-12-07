@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -23,9 +23,23 @@ const PRODUCT_ARCH_IMAGES = {
 
 export default function OrdersListScreen() {
   const { orders } = useApp();
-  const { navigate, goBack } = useNavigation();
+  const { navigate, goBack, currentRoute, updateCurrentParams } = useNavigation();
 
-  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'active' | 'completed'
+  const [activeTab, setActiveTab] = useState(currentRoute.params?.ordersTab || 'all');
+  const scrollRef = useRef(null);
+  const scrollOffset = useRef(currentRoute.params?.ordersScrollY || 0);
+  const restoreScrollY = useRef(currentRoute.params?.ordersScrollY || 0);
+  useEffect(() => {
+    if (!restoreScrollY.current) return undefined;
+    const frame = requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: restoreScrollY.current, animated: false }));
+    restoreScrollY.current = 0;
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const openOrder = item => {
+    updateCurrentParams({ ordersTab: activeTab, ordersScrollY: scrollOffset.current });
+    navigate('order-detail', { orderId: item.id, order: item });
+  };
 
   const filteredOrders = orders.filter((o) => {
     if (activeTab === 'active') return ['Placed', 'Accepted', 'Shipped', 'Out for Delivery'].includes(o.status);
@@ -93,7 +107,12 @@ export default function OrdersListScreen() {
             <TouchableOpacity
               key={t.id}
               style={[styles.tabBtn, isActive && styles.tabBtnActive]}
-              onPress={() => setActiveTab(t.id)}
+              onPress={() => {
+                setActiveTab(t.id);
+                scrollOffset.current = 0;
+                updateCurrentParams({ ordersTab: t.id, ordersScrollY: 0 });
+                scrollRef.current?.scrollTo({ y: 0, animated: true });
+              }}
               activeOpacity={0.8}
             >
               <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
@@ -105,7 +124,10 @@ export default function OrdersListScreen() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scrollContent}
+        onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
       >
         {filteredOrders.map((item) => {
@@ -123,7 +145,7 @@ export default function OrdersListScreen() {
               key={item.id}
               style={styles.orderCard}
               activeOpacity={0.88}
-              onPress={() => navigate('order-detail', { orderId: item.id, order: item })}
+              onPress={() => openOrder(item)}
             >
               {/* Card Header: Merchant & Status */}
               <View style={styles.cardHeader}>

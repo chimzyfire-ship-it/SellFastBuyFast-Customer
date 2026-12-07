@@ -7,6 +7,8 @@ import { apiRequest } from './apiClient';
 
 const mocksEnabled = process.env.EXPO_PUBLIC_ENABLE_MOCKS === 'true';
 
+const productPriceMinor = product => Number(product.priceMinor ?? (Number(product.price || 0) * 100));
+
 function mockOrThrow(fallback, error) {
   if (mocksEnabled) return fallback;
   throw error;
@@ -73,6 +75,13 @@ function formatProduct(product) {
   return {
     id: product.id,
     variants, images, priceMinor,
+    brand: product.brand || null,
+    basePriceMinor: Number(product.basePriceMinor ?? priceMinor),
+    comparePriceMinor: product.comparePriceMinor == null ? null : Number(product.comparePriceMinor),
+    isFeatured: Boolean(product.isFeatured),
+    createdAt: product.createdAt || null,
+    productUnitsSold: Number(product.productUnitsSold || 0),
+    merchantUnitsSold: Number(product.merchantUnitsSold || 0),
     merchantVacationMode: product.merchantVacationMode,
     defaultVariantId: variant?.id,
     name: product.title,
@@ -88,16 +97,27 @@ function formatProduct(product) {
     colors: variant?.optionColor ? [variant.optionColor] : [],
     sizes: [variant?.optionSize || variant?.title || 'Standard'],
     inStock: Number(variant?.availableQuantity || 0) > 0,
+    discountPercent: product.comparePriceMinor > priceMinor
+      ? Math.round((1 - priceMinor / Number(product.comparePriceMinor)) * 100)
+      : 0,
   };
 }
 
 export async function fetchLiveProducts(filterInput) {
   const options = typeof filterInput === 'string' ? { categorySlug: filterInput } : (filterInput || {});
-  const { categorySlug, subCategorySlug, search, merchantId, q, pageSize, after } = options;
+  const {
+    categorySlug, subCategorySlug, search, merchantId, q, pageSize, after,
+    sortBy, minPriceMinor, maxPriceMinor, brand, color, discounted, inStock,
+  } = options;
   const params = new URLSearchParams();
   if (categorySlug && categorySlug !== 'all') params.set('categorySlug', categorySlug);
-  for (const [key, value] of Object.entries({ subCategorySlug, search, merchantId, q, pageSize, after })) {
-    if (value) params.set(key, String(value));
+  for (const [key, value] of Object.entries({
+    subCategorySlug, search, merchantId, q, pageSize, after, sortBy,
+    minPriceMinor, maxPriceMinor, brand, color,
+    discounted: discounted ? 'true' : undefined,
+    inStock: inStock === undefined ? undefined : String(inStock),
+  })) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
   }
   try {
     const data = await apiRequest('/v1/catalog/products?' + params.toString(), { auth: false });
@@ -108,12 +128,45 @@ export async function fetchLiveProducts(filterInput) {
     if (!mocksEnabled || after) throw error;
     if (merchantId) throw error;
     const query = (q || search)?.trim().toLowerCase();
-    const items = MOCK_PRODUCTS.filter(product =>
+    let items = MOCK_PRODUCTS.filter(product =>
       (!categorySlug || categorySlug === 'all' || product.category === categorySlug) &&
       (!subCategorySlug || product.subCategory === subCategorySlug) &&
-      (!query || [product.name, product.merchant, product.category].some(value => value?.toLowerCase().includes(query)))
+      (!query || [product.name, product.merchant, product.category, product.brand].some(value => value?.toLowerCase().includes(query))) &&
+      (!brand || product.brand?.toLowerCase() === brand.toLowerCase()) &&
+      (!color || product.colors?.some(value => value.toLowerCase() === color.toLowerCase())) &&
+      (minPriceMinor === undefined || productPriceMinor(product) >= minPriceMinor) &&
+      (maxPriceMinor === undefined || productPriceMinor(product) <= maxPriceMinor) &&
+      (!discounted || Number(product.comparePriceMinor || 0) > productPriceMinor(product)) &&
+      (inStock === undefined || Boolean(product.inStock) === inStock)
     );
+    if (sortBy === 'price-low') items = [...items].sort((a, b) => productPriceMinor(a) - productPriceMinor(b));
+    if (sortBy === 'price-high') items = [...items].sort((a, b) => productPriceMinor(b) - productPriceMinor(a));
+    if (sortBy === 'newest') items = [...items].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    if (sortBy === 'best-selling') items = [...items].sort((a, b) => Number(b.productUnitsSold || 0) - Number(a.productUnitsSold || 0));
+    if (sortBy === 'top-sellers') items = [...items].sort((a, b) => Number(b.merchantUnitsSold || 0) - Number(a.merchantUnitsSold || 0));
     return pageSize ? { items, nextCursor: null } : items;
+  }
+}
+
+export async function fetchCatalogFilterOptions(filterInput = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filterInput)) {
+    if (value) params.set(key, String(value));
+  }
+  try {
+    return await apiRequest('/v1/catalog/products/filter-options?' + params.toString(), { auth: false });
+  } catch (error) {
+    if (!mocksEnabled) throw error;
+    const products = await fetchLiveProducts(filterInput);
+    const prices = products.map(productPriceMinor).filter(Number.isFinite).filter(Boolean);
+    return {
+      brands: [...new Set(products.map(product => product.brand).filter(Boolean))],
+      colors: [...new Set(products.flatMap(product => product.colors || []))],
+      minPriceMinor: prices.length ? Math.min(...prices) : null,
+      maxPriceMinor: prices.length ? Math.max(...prices) : null,
+      hasDiscount: products.some(product => product.discountPercent > 0),
+      hasSales: products.some(product => Number(product.productUnitsSold || product.merchantUnitsSold || 0) > 0),
+    };
   }
 }
 

@@ -27,19 +27,19 @@ const PRODUCT_ARCH_IMAGES = {
 export default function ProductDetailScreen() {
   const { currentRoute } = useNavigation();
   const id = currentRoute.params?.productId || currentRoute.params?.product?.id;
-  return <ProductLoader key={id} id={id} />;
+  return <ProductLoader key={id} id={id} fallback={currentRoute.params?.product} />;
 }
 
-function ProductLoader({ id }) {
+function ProductLoader({ id, fallback }) {
   const { goBack } = useNavigation();
   const [result, setResult] = useState({});
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     fetchProduct(id).then(product => { if (active) setResult({ product }); },
-      () => { if (active) setResult({ error: true }); });
+      () => { if (active) setResult(fallback ? { product: fallback } : { error: true }); });
     return () => { active = false; };
-  }, [id, attempt]);
+  }, [id, attempt, fallback]);
   if (result.product) return <ProductDetails listing={result.product} />;
   return <SafeAreaView style={styles.container}><View style={styles.bentoAboutSection}>
     <Text accessibilityLiveRegion="polite" style={styles.aboutTitle}>
@@ -55,9 +55,11 @@ function ProductDetails({ listing }) {
   const { width } = useWindowDimensions();
   const compact = width < 520;
   const imageWidth = Math.min(Math.floor((width - 40) * (compact ? 1 : 0.58)), 420);
-  const { wishlist, toggleWishlist, addToCart } = useApp();
-  const { goBack, navigate, openModal } = useNavigation();
-  const [variantId, setVariantId] = useState(listing.defaultVariantId);
+  const { wishlist, toggleWishlist, addToCart, recordRecentlyViewed } = useApp();
+  const { goBack, navigate, openModal, currentRoute, updateCurrentParams } = useNavigation();
+  useEffect(() => { recordRecentlyViewed(listing); }, [listing.id, recordRecentlyViewed]);
+  const initialDetailState = currentRoute.params?.productDetailState || {};
+  const [variantId, setVariantId] = useState(initialDetailState.variantId || listing.defaultVariantId);
   const variant = listing.variants?.find(item => item.id === variantId);
   const [demoSize, setDemoSize] = useState(listing.sizes?.[0]);
   const [demoColor, setDemoColor] = useState(listing.colors?.[0]);
@@ -66,14 +68,26 @@ function ProductDetails({ listing }) {
     sizes: [variant.optionSize || variant.title], colors: variant.optionColor ? [variant.optionColor] : [] } : listing;
   const unavailable = Boolean(product.merchantVacationMode || (listing.variants && !variant?.availableQuantity));
   const isWishlisted = wishlist.includes(product.id);
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
-  const [activeSlide, setActiveSlide] = useState(0);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(Boolean(initialDetailState.descriptionExpanded));
+  const [activeSlide, setActiveSlide] = useState(initialDetailState.activeSlide || 0);
   const bundledImage = PRODUCT_ARCH_IMAGES[listing.id];
   const imageUrls = listing.images?.length ? listing.images : [listing.image].filter(Boolean);
   const images = bundledImage ? [bundledImage] : imageUrls.map(uri => ({ uri }));
   const handleAddToCart = () => addToCart(product, variant ? variant.optionColor : demoColor,
     variant ? variant.optionSize || variant.title : demoSize);
-  const handleBuyNow = () => { if (handleAddToCart()) navigate('bag'); };
+  const saveProductDetailState = () => updateCurrentParams({
+    productDetailState: { variantId, demoSize, demoColor, descriptionExpanded, activeSlide },
+  });
+  const handleBuyNow = () => {
+    if (handleAddToCart()) {
+      saveProductDetailState();
+      navigate('bag');
+    }
+  };
+  const handleOpenStore = () => {
+    saveProductDetailState();
+    navigate('merchant-store', { merchantId: product.merchantId, merchantName: product.merchant });
+  };
 
   const handleShare = async () => {
     try {
@@ -133,7 +147,7 @@ function ProductDetails({ listing }) {
             <Text style={styles.productNameTitle}>{product.name}</Text>
             <Text style={styles.priceHeadingText}>{product.formattedPrice}</Text>
             {product.merchantId ? <TouchableOpacity accessibilityRole="button" style={styles.sizePill}
-              onPress={() => navigate('merchant-store', { merchantId: product.merchantId, merchantName: product.merchant })}>
+              onPress={handleOpenStore}>
               <Text>Visit {product.merchant}</Text>
             </TouchableOpacity> : <Text>{product.merchant}</Text>}
           </View>

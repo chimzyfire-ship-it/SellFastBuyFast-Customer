@@ -34,7 +34,7 @@ export default function CheckoutDeliveryScreen() {
   const completePrices = cart.every(line => Number.isSafeInteger(prices.get(line.product.defaultVariantId)));
   const changed = quote && (quote.subtotalMinor !== bagSubtotalMinor(cart) ||
     (completePrices && cart.some(line => prices.get(line.product.defaultVariantId) !== unitPriceMinor(line.product))));
-  const { navigate, goBack } = useNavigation();
+  const { navigate, goBack, popTo } = useNavigation();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -100,7 +100,7 @@ export default function CheckoutDeliveryScreen() {
           </>}
           {current?.error && <Text accessibilityRole="alert" style={styles.methodDesc}>{current.error}</Text>}
         </View>
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigate('checkout-address')} style={styles.linkButton}>
+        <TouchableOpacity accessibilityRole="button" onPress={() => popTo('checkout-address')} style={styles.linkButton}>
           <Text style={styles.methodTitle}>Change address</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -116,7 +116,7 @@ export default function CheckoutDeliveryScreen() {
           onPress={() => {
             if (changed) {
               if (completePrices) acceptQuotedPrices(cart, prices);
-              navigate('bag');
+              popTo('bag');
             } else if (quote) navigate('checkout-review', current);
             else setAttempt(value => value + 1);
           }}

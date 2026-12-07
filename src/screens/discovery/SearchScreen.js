@@ -12,7 +12,7 @@ import CatalogueResults from '../../components/CatalogueResults';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function SearchScreen() {
-  const { goBack, currentRoute } = useNavigation();
+  const { goBack, currentRoute, updateCurrentParams } = useNavigation();
   const [query, setQuery] = useState(currentRoute.params?.query || '');
   const term = query.trim();
 
@@ -38,7 +38,10 @@ export default function SearchScreen() {
             maxLength={120}
             accessibilityLabel="Search products or stores"
             value={query}
-            onChangeText={setQuery}
+            onChangeText={value => {
+              setQuery(value);
+              updateCurrentParams({ query: value });
+            }}
             returnKeyType="search"
             autoCapitalize="none"
           />

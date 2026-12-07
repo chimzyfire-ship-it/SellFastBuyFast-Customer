@@ -3,7 +3,7 @@ import { View, TextInput, StyleSheet, TouchableOpacity, Platform } from 'react-n
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 
-export default function SearchBar({ value, onChangeText, onScanPress, onFilterPress }) {
+export default function SearchBar({ value, onChangeText, onScanPress, onFilterPress, showFilterButton = true }) {
   return (
     <View style={styles.container}>
       <View style={styles.inputWrapper}>
@@ -23,14 +23,14 @@ export default function SearchBar({ value, onChangeText, onScanPress, onFilterPr
         )}
       </View>
 
-      <TouchableOpacity accessibilityRole="button"
+      {showFilterButton && <TouchableOpacity accessibilityRole="button"
         style={styles.filterButton}
         activeOpacity={0.85}
         onPress={onFilterPress || onScanPress}
         accessibilityLabel="Open filters"
       >
         <Ionicons name="options-outline" size={21} color={COLORS.white} />
-      </TouchableOpacity>
+      </TouchableOpacity>}
     </View>
   );
 }

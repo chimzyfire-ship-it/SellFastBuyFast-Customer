@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -17,7 +17,6 @@ import SearchBar from "../../components/SearchBar";
 import { fetchStorefrontContent } from "../../services/catalogService";
 import HeroCarousel from "../../components/HeroCarousel";
 import CategoryNav from "../../components/CategoryNav";
-import TrustStrip from "../../components/TrustStrip";
 import ProductCard from "../../components/ProductCard";
 import {
   ProductCardSkeleton,
@@ -27,7 +26,7 @@ import {
 
 export default function HomeScreen() {
   const { width } = useWindowDimensions();
-  const horizontalCardWidth = Math.min(260, Math.floor((width - 60) / 2.3));
+  const horizontalCardWidth = Math.min(310, Math.floor(width * 0.67));
   const {
     wishlist,
     toggleWishlist,
@@ -37,10 +36,19 @@ export default function HomeScreen() {
     isLoadingCatalogue,
     loadCatalogueData,
   } = useApp();
-  const { navigate, openModal } = useNavigation();
+  const { navigate, currentRoute, updateCurrentParams } = useNavigation();
 
   const [refreshing, setRefreshing] = useState(false);
   const [campaigns, setCampaigns] = useState([]);
+  const scrollRef = useRef(null);
+  const scrollOffset = useRef(currentRoute.params?.homeScrollY || 0);
+  const restoreScrollY = useRef(currentRoute.params?.homeScrollY || 0);
+  useEffect(() => {
+    if (!restoreScrollY.current) return undefined;
+    const frame = requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: restoreScrollY.current, animated: false }));
+    restoreScrollY.current = 0;
+    return () => cancelAnimationFrame(frame);
+  }, []);
   useEffect(() => {
     let active = true;
     fetchStorefrontContent()
@@ -64,16 +72,29 @@ export default function HomeScreen() {
     }
   };
 
+  const preserveHomePosition = () => updateCurrentParams({ homeScrollY: scrollOffset.current });
+
   const handleSelectProduct = (product) => {
+    preserveHomePosition();
     navigate("product-detail", { productId: product.id, product });
+  };
+
+  const openHomeDestination = (route, params) => {
+    preserveHomePosition();
+    navigate(route, params);
   };
 
   const productsToDisplay = liveProducts || [];
 
   return (
     <ScrollView
+      ref={scrollRef}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}
+      onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+      scrollEventThrottle={16}
+      onScrollEndDrag={() => preserveHomePosition()}
+      onMomentumScrollEnd={() => preserveHomePosition()}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -92,7 +113,7 @@ export default function HomeScreen() {
       {/* 1. Search Bar with Filter Button */}
       <TouchableOpacity
         activeOpacity={0.9}
-        onPress={() => navigate("search")}
+        onPress={() => openHomeDestination("search")}
         style={styles.searchTouchable}
         accessibilityRole="button"
         accessibilityLabel="Search products"
@@ -101,8 +122,7 @@ export default function HomeScreen() {
           <SearchBar
             value=""
             onChangeText={() => {}}
-            onFilterPress={() => openModal("search-filters")}
-            onScanPress={() => openModal("search-filters")}
+            showFilterButton={false}
           />
         </View>
       </TouchableOpacity>
@@ -115,10 +135,10 @@ export default function HomeScreen() {
           campaigns={campaigns.filter((c) => c.placement === "home_hero")}
           onCtaPress={(campaign) => {
             if (campaign.targetType === "product")
-              navigate("product-detail", { productId: campaign.targetId });
+              openHomeDestination("product-detail", { productId: campaign.targetId });
             else if (campaign.targetType === "merchant")
-              navigate("merchant-store", { merchantId: campaign.targetId });
-            else navigate("category", { categorySlug: campaign.targetSlug });
+              openHomeDestination("merchant-store", { merchantId: campaign.targetId });
+            else openHomeDestination("category", { categorySlug: campaign.targetSlug });
           }}
         />
       )}
@@ -128,7 +148,7 @@ export default function HomeScreen() {
         categories={liveCategories}
         activeCategoryId="all"
         onSelectCategory={(id) => {
-          if (id !== "all") navigate("category", { categorySlug: id === "more" ? "all" : id });
+          if (id !== "all") openHomeDestination("category", { categorySlug: id === "more" ? "all" : id });
         }}
       />
 
@@ -136,17 +156,14 @@ export default function HomeScreen() {
         campaigns={campaigns.filter((c) => c.placement === "home_collection")}
         onCtaPress={(campaign) => {
           if (campaign.targetType === "product")
-            navigate("product-detail", { productId: campaign.targetId });
+            openHomeDestination("product-detail", { productId: campaign.targetId });
           else if (campaign.targetType === "merchant")
-            navigate("merchant-store", { merchantId: campaign.targetId });
-          else navigate("category", { categorySlug: campaign.targetSlug });
+            openHomeDestination("merchant-store", { merchantId: campaign.targetId });
+          else openHomeDestination("category", { categorySlug: campaign.targetSlug });
         }}
       />
 
-      {/* 4. Value Proposition Trust Strip */}
-      <TrustStrip />
-
-      {/* 5. Section Header */}
+      {/* 4. Section Header */}
       <View style={styles.sectionHeader}>
         <View style={styles.titleTextWrapper}>
           <Text style={styles.sectionTitle}>
@@ -160,7 +177,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           style={styles.seeAllContainer}
           activeOpacity={0.75}
-          onPress={() => navigate("category", { categorySlug: "all", view: "listing" })}
+          onPress={() => openHomeDestination("category", { categorySlug: "all", view: "listing" })}
           accessibilityRole="button"
           accessibilityLabel="View all products"
         >
@@ -173,7 +190,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* 6. Product Showcase Horizontal Scroll & Grid */}
+      {/* 5. Product Showcase Horizontal Scroll & Grid */}
       {isLoadingCatalogue ? (
         <View style={styles.productGrid}>
           {[1, 2, 3, 4].map((i) => (
@@ -188,10 +205,11 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.horizontalProductsContent}
           >
-            {productsToDisplay.map((item) => (
+            {productsToDisplay.slice(0, 3).map((item) => (
               <ProductCard
                 key={item.id}
                 product={item}
+                variant="category"
                 cardWidth={horizontalCardWidth}
                 isWishlisted={wishlist.includes(item.id)}
                 onToggleWishlist={toggleWishlist}
@@ -206,6 +224,7 @@ export default function HomeScreen() {
               <ProductCard
                 key={item.id}
                 product={item}
+                variant="category"
                 isWishlisted={wishlist.includes(item.id)}
                 onToggleWishlist={toggleWishlist}
                 onPress={handleSelectProduct}
