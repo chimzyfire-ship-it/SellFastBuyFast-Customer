@@ -6,7 +6,7 @@ const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const start = source.indexOf("  if (form.id === 'product-form')");
 const end = source.indexOf('  // Return Decision Form', start);
 test('actual Product Studio submit preserves imperfect details and sends missing logistics for review', async () => {
-  const values = { title:'shoes', categoryId:'', brand:'sellfast', sku:'', priceNaira:'3445567', availableQuantity:'1', description:'wrong details', imageUrl:'', weightKg:'', dimensionsCm:'', careInstructions:'keep dry' };
+  const values = { title:'shoes', categoryId:'gardening-tools-id', brand:'sellfast', sku:'', priceNaira:'3445567', availableQuantity:'1', description:'wrong details', imageUrl:'', weightKg:'', dimensionsCm:'', careInstructions:'keep dry' };
   const elements = Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value}]));
   elements.submitForReview={checked:true};
   const requests=[];
@@ -19,6 +19,7 @@ test('actual Product Studio submit preserves imperfect details and sends missing
   });
   await vm.runInContext(`(async()=>{${source.slice(start,end)}})()`,context);
   assert.equal(requests.length,2,state.formError);
+  assert.equal(requests[0].body.categoryId, 'gardening-tools-id');
   assert.equal(requests[0].body.weightKg,null);
   assert.equal(requests[0].body.dimensionsCm,'');
   assert.equal(requests[0].body.variants[0].priceMinor,344556700);

@@ -311,7 +311,8 @@ function productVariantLabel(primary, secondary, categoryName = '') {
 
 function currentProductCategoryProfile() {
   const select = document.getElementById('prod-category');
-  return productCategoryProfile(select?.options[select.selectedIndex]?.text || '');
+  const option = select?.options[select.selectedIndex];
+  return productCategoryProfile(option?.dataset?.categoryName || option?.text || '');
 }
 
 function imageFitsProfile(width, height, profile) {
@@ -2003,7 +2004,6 @@ function renderCatalogueView() {
    ========================================================================== */
 
 function renderAddProductView() {
-  const categoryOptions = state.categories.map((c) => `<option value="${escapeAttribute(c.id)}">${escapeHtml(c.name)}</option>`).join('');
   const isEditing = Boolean(state.editingProductId);
   const existingProduct = state.editingProductId ? state.products.find((p) => String(p.id) === String(state.editingProductId)) : null;
   const isRejected = existingProduct?.status === 'rejected';
@@ -2015,6 +2015,17 @@ function renderAddProductView() {
   // Form values (default or editing)
   const title = draft.title || '';
   const categoryId = draft.categoryId || '';
+  const categoryOption = (category, label = category.name) =>
+    `<option value="${escapeAttribute(category.id)}" data-category-name="${escapeAttribute(category.name)}" ${category.id === categoryId ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  const categoryOptions = state.categories.filter((category) => !category.parentId).map((category) => {
+    const children = state.categories.filter((child) => child.parentId === category.id);
+    if (!children.length) return categoryOption(category);
+    return `<optgroup label="${escapeAttribute(category.name)}">
+      ${categoryOption(category, `General ${category.name}`)}
+      ${children.map((child) => categoryOption(child)).join('')}
+    </optgroup>`;
+  }).join('');
+
   const brand = draft.brand || '';
   const condition = draft.condition || 'brand_new';
   const tags = draft.tags || '';
@@ -2141,7 +2152,7 @@ function renderAddProductView() {
               <label class="form-label" for="prod-category">Choose a category</label>
                 <select class="select" id="prod-category" name="categoryId" required ${state.categories.length === 0 ? 'disabled' : ''}>
                   <option value="">${state.categories.length === 0 ? 'Loading categories…' : 'Select Category'}</option>
-                  ${state.categories.map((c) => `<option value="${escapeAttribute(c.id)}" ${c.id === categoryId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+                  ${categoryOptions}
                 </select>
               </div>
               <div class="form-group">

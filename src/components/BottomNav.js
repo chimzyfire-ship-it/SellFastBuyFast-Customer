@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   I18nManager,
   Pressable,
@@ -17,6 +18,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { COLORS } from '../theme/colors';
 
+const RAIL_INSET = 3;
+const MAX_DOCK_LOWERING = 6;
 const DIRECTION = I18nManager.isRTL ? -1 : 1;
 const HAS_NATIVE_GLASS = isLiquidGlassAvailable();
 
@@ -28,6 +31,8 @@ const TABS = [
 ];
 
 export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 }) {
+  const { bottom } = useSafeAreaInsets();
+  const dockOffset = Math.min(MAX_DOCK_LOWERING, bottom / 4);
   const index = TABS.findIndex((tab) => tab.id === activeTab);
   const group = TABS.map((tab) => tab.id).join('/');
   const leading = useSharedValue(index);
@@ -84,15 +89,13 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 })
       opacity: slotWidth.get() > 0 && index >= 0 ? 1 : 0,
       transform: [
         { translateX: DIRECTION * slotWidth.get() * center },
-        { translateY: -1.2 * swell + 0.9 * squash },
         { scaleX: 1 + stretch * 0.72 + 0.035 * swell + 0.075 * squash },
-        { scaleY: 1 - stretch * 0.12 + 0.085 * swell - 0.06 * squash },
       ],
     };
   });
 
   return (
-    <View style={styles.dock}>
+    <View style={[styles.dock, { marginBottom: -dockOffset }]}>
       <View style={styles.railShadow}>
         <View style={styles.rail} accessibilityRole="tablist">
           <View
@@ -224,7 +227,7 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(227, 223, 213, 0.96)',
-    padding: 3,
+    padding: RAIL_INSET,
     overflow: 'hidden',
     backgroundColor: 'rgba(249, 248, 243, 0.96)',
   },
@@ -232,7 +235,7 @@ const styles = StyleSheet.create({
   bubbleSlot: {
     position: 'absolute',
     start: 0,
-    top: 0,
+    top: -RAIL_INSET,
     bottom: 0,
     paddingHorizontal: 2,
   },
@@ -240,8 +243,7 @@ const styles = StyleSheet.create({
   fallbackBubble: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(158, 122, 61, 0.28)',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.98)',
+    borderTopWidth: 0,
     backgroundColor: 'rgba(232, 202, 151, 0.32)',
   },
   tab: {

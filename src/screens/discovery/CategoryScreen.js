@@ -27,6 +27,7 @@ import { useNavigation } from '../../navigation/NavigationContext';
 import CatalogueResults from '../../components/CatalogueResults';
 import CategoryListingScreen from './CategoryListingScreen';
 
+const CATEGORY_ICONS = Ionicons.getRawGlyphMap();
 const COLLAPSED_SIDEBAR_WIDTH = 56;
 const SIDEBAR_TRANSITION = LinearTransition.springify(260)
   .dampingRatio(1)
@@ -291,12 +292,28 @@ export default function CategoryScreen() {
                       <Ionicons name="chevron-forward" size={16} color="#1A1D1A" />
                     </TouchableOpacity>
 
-                    {taxonomyData?.failed && <TouchableOpacity accessibilityRole="button" onPress={() => setTaxonomyAttempt(n => n + 1)} style={styles.exploreAllBtn}>
-                      <Text style={styles.exploreAllBtnText}>Retry loading subcategories</Text>
-                    </TouchableOpacity>}
+                    {!taxonomyData && (
+                      <View style={styles.searchPending} accessibilityState={{ busy: true }}>
+                        <ActivityIndicator color={COLORS.emeraldPrimary} />
+                        <Text style={styles.searchPendingText}>Loading subcategories…</Text>
+                      </View>
+                    )}
+                    {taxonomyData?.failed && (
+                      <View style={styles.emptyProductsBox}>
+                        <Text style={styles.emptyTitle}>Couldn’t load subcategories</Text>
+                        <TouchableOpacity accessibilityRole="button" onPress={() => setTaxonomyAttempt(n => n + 1)} style={styles.exploreAllBtn}>
+                          <Text style={styles.exploreAllBtnText}>Retry</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                    {taxonomyData && !taxonomyData.failed && sectionsToDisplay.length === 0 && (
+                      <View style={styles.emptyProductsBox}>
+                        <Text style={styles.emptyTitle}>No subcategories available</Text>
+                      </View>
+                    )}
 
                     {sectionsToDisplay.map((section) => {
-                      const columns = section.columns || 3;
+                      const columns = screenWidth - sidebarWidth < 300 ? 2 : section.columns || 3;
                       const itemWidthPercent = columns === 2 ? '48%' : '31%';
 
                       return (
@@ -326,14 +343,9 @@ export default function CategoryScreen() {
                                 >
                                   <View style={styles.subcatImageContainer}>
                                     {sub.image ? <Image source={{ uri: sub.image }} style={styles.subcatImage} resizeMode="cover" />
-                                      : <Ionicons name="grid-outline" size={22} color={COLORS.emeraldPrimary} />}
+                                      : <Ionicons name={Object.hasOwn(CATEGORY_ICONS, sub.icon) ? sub.icon : 'grid-outline'} size={22} color={COLORS.emeraldPrimary} />}
                                   </View>
-                                  <Text
-                                    style={styles.subcatName}
-                                    numberOfLines={2}
-                                  >
-                                    {sub.name}
-                                  </Text>
+                                  <Text style={styles.subcatName}>{sub.name}</Text>
                                 </TouchableOpacity>
                               );
                             })}
