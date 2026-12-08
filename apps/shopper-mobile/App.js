@@ -19,6 +19,7 @@ import Header from '../../src/components/Header';
 import BottomNav from '../../src/components/BottomNav';
 import OfflineBanner from '../../src/components/OfflineBanner';
 import ErrorBoundary from '../../src/components/ErrorBoundary';
+import OnboardingAuthSheet from '../../src/components/OnboardingAuthSheet';
 
 // Global Modals
 import SearchFiltersModal from '../../src/screens/discovery/SearchFiltersModal';
@@ -157,50 +158,53 @@ function AppContent() {
   const AppContainer = isOnboarding ? View : SafeAreaView;
 
   return (
-    <AppContainer style={isOnboarding ? styles.fullBleedContainer : styles.safeContainer}>
-      <StatusBar
-        style="dark"
-        backgroundColor={isOnboarding ? 'transparent' : COLORS.background}
-        translucent={isOnboarding}
-      />
-
-      <OfflineBanner isOffline={isOffline} />
-
-      {showTopHeader && (
-        <Header
-          notificationCount={unreadNotifsCount}
-          onNotificationPress={() => navigate('account-notifications')}
+    <View style={styles.appRoot}>
+      <AppContainer style={isOnboarding ? styles.fullBleedContainer : styles.safeContainer}>
+        <StatusBar
+          style="dark"
+          backgroundColor={isOnboarding ? 'transparent' : COLORS.background}
+          translucent={isOnboarding}
         />
-      )}
 
-      <View style={styles.screenWrapper}>
-        <ErrorBoundary>{renderScreen()}</ErrorBoundary>
-      </View>
+        <OfflineBanner isOffline={isOffline} />
 
-      {toastMessage && (
-        <View style={styles.toastContainer}>
-          <Ionicons name="checkmark-circle" size={18} color={COLORS.goldAccent} />
-          <Text style={styles.toastText}>{toastMessage}</Text>
+        {showTopHeader && (
+          <Header
+            notificationCount={unreadNotifsCount}
+            onNotificationPress={() => navigate('account-notifications')}
+          />
+        )}
+
+        <View style={styles.screenWrapper}>
+          <ErrorBoundary>{renderScreen()}</ErrorBoundary>
         </View>
-      )}
 
-      <SearchFiltersModal />
-      <MerchantConflictModal />
-      <PaystackPaymentScreen />
-      <ProductReviewsModal />
-      <VoucherSelectorModal />
-      <ImageGalleryModal />
-      <InvoiceViewerModal />
+        {toastMessage && (
+          <View style={styles.toastContainer}>
+            <Ionicons name="checkmark-circle" size={18} color={COLORS.goldAccent} />
+            <Text style={styles.toastText}>{toastMessage}</Text>
+          </View>
+        )}
 
-      {showBottomNav && (
-        <BottomNav
-          activeTab={activeTab}
-          onSelectTab={selectTab}
-          cartCount={cart.reduce((total, i) => total + i.quantity, 0)}
-          activeOrdersCount={activeOrdersCount}
-        />
-      )}
-    </AppContainer>
+        <SearchFiltersModal />
+        <MerchantConflictModal />
+        <PaystackPaymentScreen />
+        <ProductReviewsModal />
+        <VoucherSelectorModal />
+        <ImageGalleryModal />
+        <InvoiceViewerModal />
+
+        {showBottomNav && (
+          <BottomNav
+            activeTab={activeTab}
+            onSelectTab={selectTab}
+            cartCount={cart.reduce((total, i) => total + i.quantity, 0)}
+            activeOrdersCount={activeOrdersCount}
+          />
+        )}
+      </AppContainer>
+      <OnboardingAuthSheet />
+    </View>
   );
 }
 
@@ -217,6 +221,9 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  appRoot: {
+    flex: 1,
+  },
   safeContainer: {
     flex: 1,
     backgroundColor: COLORS.background,

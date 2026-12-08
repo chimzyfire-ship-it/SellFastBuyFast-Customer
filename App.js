@@ -29,6 +29,7 @@ import BottomNav from './src/components/BottomNav';
 import OfflineBanner from './src/components/OfflineBanner';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import AnimatedToast from './src/components/AnimatedToast';
+import OnboardingAuthSheet from './src/components/OnboardingAuthSheet';
 
 // Global Modals
 import MerchantConflictModal from './src/screens/checkout/MerchantConflictModal';
@@ -188,19 +189,6 @@ function AppContent() {
 
   const isStandalone = ['onboarding', 'auth-signin', 'auth-signup', 'auth-verify', 'auth-recover'].includes(currentRoute.name);
 
-  // For true full-bleed edge-to-edge screens (Onboarding and Auth)
-  if (isStandalone) {
-    return (
-      <View style={styles.fullScreenEdgeToEdge}>
-        <StatusBar style="light" translucent backgroundColor="transparent" />
-        <ErrorBoundary key={currentRoute.name} routeKey={currentRoute.name} onReset={() => navigate('home')}>
-          {renderScreen()}
-        </ErrorBoundary>
-        <AnimatedToast key={toast?.id} toast={toast} onDismiss={dismissToast} />
-      </View>
-    );
-  }
-
   const showTopHeader = ['home'].includes(currentRoute.name);
   const showBottomNav = ['home', 'search', 'category', 'account'].includes(currentRoute.name)
     || (currentRoute.name === 'saved' && routeHistory.length === 1);
@@ -253,13 +241,26 @@ function AppContent() {
   );
 
   return (
-    <ImageBackground
-      source={require('./assets/app-bg.jpg')}
-      style={styles.fullAppBackground}
-      resizeMode="cover"
-    >
-      {mainContent}
-    </ImageBackground>
+    <>
+      {isStandalone ? (
+        <View style={styles.fullScreenEdgeToEdge}>
+          <StatusBar style="light" translucent backgroundColor="transparent" />
+          <ErrorBoundary key={currentRoute.name} routeKey={currentRoute.name} onReset={() => navigate('home')}>
+            {renderScreen()}
+          </ErrorBoundary>
+          <AnimatedToast key={toast?.id} toast={toast} onDismiss={dismissToast} />
+        </View>
+      ) : (
+        <ImageBackground
+          source={require('./assets/app-bg.jpg')}
+          style={styles.fullAppBackground}
+          resizeMode="cover"
+        >
+          {mainContent}
+        </ImageBackground>
+      )}
+      <OnboardingAuthSheet nativeSwipeDismissal />
+    </>
   );
 }
 

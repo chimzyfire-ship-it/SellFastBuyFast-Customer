@@ -16,9 +16,13 @@ import AuthLayout from '../../components/auth/AuthLayout';
 
 export default function VerifyOTPScreen() {
   const { intendedRoute, setIntendedRoute, showToast } = useApp();
-  const { currentRoute, goBack, reset } = useNavigation();
+  const { currentRoute, activeModal, goBack, reset } = useNavigation();
 
-  const params = currentRoute.params || {};
+  const modalHistory = activeModal?.name === 'onboarding-auth-sheet'
+    ? activeModal.params?.routeHistory || []
+    : [];
+  const modalRoute = modalHistory[modalHistory.length - 1];
+  const params = modalRoute?.name === 'auth-verify' ? modalRoute.params || {} : currentRoute.params || {};
   const email = params.email || '';
   const name = params.name || 'there';
 
