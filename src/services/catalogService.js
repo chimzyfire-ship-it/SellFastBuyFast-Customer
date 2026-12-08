@@ -57,7 +57,7 @@ export async function fetchCategoryTaxonomy(categorySlug) {
       const data = await apiRequest('/v1/catalog/categories/taxonomy', { auth: false });
       return data.map(groupedTaxonomy);
     }
-    const data = await apiRequest(`/v1/catalog/categories/${categorySlug}/taxonomy`, { auth: false });
+    const data = await apiRequest(`/v1/catalog/categories/${encodeURIComponent(categorySlug)}/taxonomy`, { auth: false });
     return groupedTaxonomy(data);
   } catch (error) {
     if (categorySlug && categorySlug !== 'all') {

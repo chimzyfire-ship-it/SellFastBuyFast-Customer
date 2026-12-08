@@ -241,8 +241,8 @@ catalogManagementRouter.post(
         }
         if (parsed.data.categoryId) {
           const [category] = await tx.select({ id: categories.id }).from(categories)
-            .where(eq(categories.id, parsed.data.categoryId)).limit(1);
-          if (!category) throw errors.validation('Category does not exist.');
+            .where(and(eq(categories.id, parsed.data.categoryId), eq(categories.isActive, true))).limit(1);
+          if (!category) throw errors.validation('Choose an active category.');
         }
         if (parsed.data.brandId) {
           const [brand] = await tx.select({ id: brands.id }).from(brands)
@@ -537,10 +537,10 @@ catalogManagementRouter.patch(
       if (!['draft', 'published', 'rejected'].includes(product.status)) {
         throw errors.conflict('PRODUCT_NOT_EDITABLE', 'A product under review cannot be edited.');
       }
-      if (patch.categoryId) {
+      if (patch.categoryId && patch.categoryId !== product.categoryId) {
         const [category] = await tx.select({ id: categories.id }).from(categories)
-          .where(eq(categories.id, patch.categoryId)).limit(1);
-        if (!category) throw errors.validation('Category does not exist.');
+          .where(and(eq(categories.id, patch.categoryId), eq(categories.isActive, true))).limit(1);
+        if (!category) throw errors.validation('Choose an active category.');
       }
       if (patch.brandId) {
         const [brand] = await tx.select({ id: brands.id }).from(brands)
