@@ -14,6 +14,8 @@ const DEMO_GUEST_ROUTES = new Set([
   'checkout-confirmation', 'checkout-failed', 'create-ticket', 'support-ticket',
 ]);
 const ROOT_TAB_ROUTES = new Set(['home', 'account']);
+const AUTH_ROUTES = new Set(['auth-signin', 'auth-signup', 'auth-verify', 'auth-recover']);
+const ONBOARDING_AUTH_MODAL = 'onboarding-auth-sheet';
 const ROUTE_ALIASES = {
   categories: 'category',
   wishlist: 'saved',
@@ -80,6 +82,23 @@ export const NavigationProvider = ({ children }) => {
       return;
     }
 
+    if (AUTH_ROUTES.has(routeName) && (currentRoute.name === 'onboarding' || activeModal?.name === ONBOARDING_AUTH_MODAL)) {
+      setActiveModal(previousModal => {
+        const history = previousModal?.name === ONBOARDING_AUTH_MODAL
+          ? previousModal.params?.routeHistory || []
+          : [];
+        const current = history[history.length - 1];
+        if (current?.name === next.name && JSON.stringify(current.params) === JSON.stringify(next.params)) {
+          return previousModal;
+        }
+        return {
+          name: ONBOARDING_AUTH_MODAL,
+          params: { routeHistory: [...history, next] },
+        };
+      });
+      return;
+    }
+
     if (routeName === 'checkout-paystack') {
       setActiveModal({ name: 'checkout-paystack', params: next.params });
       return;
@@ -98,7 +117,7 @@ export const NavigationProvider = ({ children }) => {
       return [...previous, next];
     });
     setCurrentRoute(next);
-  }, [isAuthenticated, setIntendedRoute, showToast]);
+  }, [activeModal?.name, currentRoute.name, isAuthenticated, setIntendedRoute, showToast]);
 
   const updateCurrentParams = useCallback((updates = {}) => {
     setCurrentRoute(current => ({ ...current, params: { ...current.params, ...updates } }));
@@ -138,6 +157,17 @@ export const NavigationProvider = ({ children }) => {
   const openModal = useCallback((modalName, params = {}) => setActiveModal({ name: modalName, params }), []);
 
   const goBack = useCallback(() => {
+    if (activeModal?.name === ONBOARDING_AUTH_MODAL) {
+      setActiveModal(previousModal => {
+        const history = previousModal?.params?.routeHistory || [];
+        if (history.length <= 1) return null;
+        return {
+          ...previousModal,
+          params: { ...previousModal.params, routeHistory: history.slice(0, -1) },
+        };
+      });
+      return true;
+    }
     if (activeModal) {
       setActiveModal(null);
       return true;
