@@ -89,7 +89,8 @@ test('category reorganization preserves listings and moves taxonomy references s
         ('10000000-0000-4000-8000-000000000108','Smartphones','smartphones','10000000-0000-4000-8000-000000000007',1),
         ('10000000-0000-4000-8000-000000000109','Headphones','headphones','10000000-0000-4000-8000-000000000009',2),
         ('10000000-0000-4000-8000-000000000110','Keyboards & Mice','keyboards-mice','10000000-0000-4000-8000-000000000010',3),
-        ('10000000-0000-4000-8000-000000000111','Nail Care','nail-care','10000000-0000-4000-8000-000000000006',2);
+        ('10000000-0000-4000-8000-000000000111','Nail Care','nail-care','10000000-0000-4000-8000-000000000006',2),
+        ('10000000-0000-4000-8000-000000000112','Men Sneakers & Shoes','men-sneakers','10000000-0000-4000-8000-000000000008',3);
       INSERT INTO public.delivery_package_categories(category_id,provider_category_id) VALUES
         ('10000000-0000-4000-8000-000000000001',7),
         ('10000000-0000-4000-8000-000000000002',7),
@@ -107,14 +108,18 @@ test('category reorganization preserves listings and moves taxonomy references s
         ('20000000-0000-4000-8000-000000000010','10000000-0000-4000-8000-000000000007','Smart Watch Series 9'),
         ('20000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000008','Classic Leather Sneakers'),
         ('20000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000104','Glass tea press');
+      INSERT INTO public.products(id,category_id,title,tags)
+      VALUES ('20000000-0000-4000-8000-000000000013','10000000-0000-4000-8000-000000000008','Blue tennis sneakers',ARRAY['mens footwear','formal','genuine leather']);
       INSERT INTO public.product_vat_rates(product_id) VALUES
         ('20000000-0000-4000-8000-000000000006'),
-        ('20000000-0000-4000-8000-000000000012');
+        ('20000000-0000-4000-8000-000000000012'),
+        ('20000000-0000-4000-8000-000000000013');
       INSERT INTO public.listing_pricing_rules(category_id) VALUES ('10000000-0000-4000-8000-000000000002');
       INSERT INTO public.listing_pricing_rules(category_id,product_id)
       VALUES
         ('10000000-0000-4000-8000-000000000009','20000000-0000-4000-8000-000000000007'),
-        ('10000000-0000-4000-8000-000000000104','20000000-0000-4000-8000-000000000012');
+        ('10000000-0000-4000-8000-000000000104','20000000-0000-4000-8000-000000000012'),
+        ('10000000-0000-4000-8000-000000000008','20000000-0000-4000-8000-000000000013');
       INSERT INTO public.admin_campaigns(id,target_type,target_id)
       VALUES ('30000000-0000-4000-8000-000000000001','category','10000000-0000-4000-8000-000000000002');
     `);
@@ -155,6 +160,7 @@ test('category reorganization preserves listings and moves taxonomy references s
     assert.equal(await categoryForProduct('20000000-0000-4000-8000-000000000010'), 'wearables');
     assert.equal(await categoryForProduct('20000000-0000-4000-8000-000000000011'), 'fashion');
     assert.equal(await categoryForProduct('20000000-0000-4000-8000-000000000012'), 'drinkware');
+    assert.equal(await categoryForProduct('20000000-0000-4000-8000-000000000013'), 'men-sneakers');
 
     const parentBySlug = async (slug: string) => {
       const result = await pg.query<{ parent: string }>(
@@ -168,6 +174,7 @@ test('category reorganization preserves listings and moves taxonomy references s
     assert.equal(await parentBySlug('office-supplies-stationery'), 'office');
     assert.equal(await parentBySlug('luxury-perfumes'), 'beauty');
     assert.equal(await parentBySlug('oral-care'), 'health');
+    assert.equal(await parentBySlug('men-sneakers'), 'fashion');
 
     const categoryIds = (await pg.query<{ slug: string; id: string }>(
       `SELECT slug,id FROM public.categories WHERE slug IN ('home','kitchen','office')`,
@@ -188,8 +195,11 @@ test('category reorganization preserves listings and moves taxonomy references s
     assert.ok(pricing.some((rule) => rule.product_id === '20000000-0000-4000-8000-000000000007' && rule.category_id === smartphoneId));
     const drinkwareId = (await pg.query<{ id: string }>(`SELECT id FROM public.categories WHERE slug='drinkware'`)).rows[0].id;
     assert.ok(pricing.some((rule) => rule.product_id === '20000000-0000-4000-8000-000000000012' && rule.category_id === drinkwareId));
+    const menSneakersId = (await pg.query<{ id: string }>(`SELECT id FROM public.categories WHERE slug='men-sneakers'`)).rows[0].id;
+    assert.ok(pricing.some((rule) => rule.product_id === '20000000-0000-4000-8000-000000000013' && rule.category_id === menSneakersId));
     assert.equal((await pg.query(`SELECT 1 FROM public.product_vat_rates WHERE product_id='20000000-0000-4000-8000-000000000006'`)).rows.length, 0);
     assert.equal((await pg.query(`SELECT 1 FROM public.product_vat_rates WHERE product_id='20000000-0000-4000-8000-000000000012'`)).rows.length, 0);
+    assert.equal((await pg.query(`SELECT 1 FROM public.product_vat_rates WHERE product_id='20000000-0000-4000-8000-000000000013'`)).rows.length, 0);
     assert.equal((await pg.query(`SELECT 1 FROM public.admin_campaigns WHERE target_id=$1`, [rootId('home')])).rows.length, 1);
   } finally {
     await pg.close();
