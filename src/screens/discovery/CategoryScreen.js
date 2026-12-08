@@ -20,6 +20,7 @@ import Animated, {
   LinearTransition,
   ReduceMotion,
 } from 'react-native-reanimated';
+import { categoryCovers } from '../../data/categoryCovers';
 import { COLORS } from '../../theme/colors';
 import { fetchCategoryTaxonomy } from '../../services/catalogService';
 import { useApp } from '../../context/AppContext';
@@ -98,7 +99,7 @@ export default function CategoryScreen() {
     setActiveCategorySlug(slug);
     setSearchQuery('');
     setProductSearch('');
-    updateCurrentParams({ query: '' });
+    updateCurrentParams({ categorySlug: slug, query: '' });
     if (rightScrollRef.current) {
       rightScrollRef.current.scrollTo({ y: 0, animated: true });
     }
@@ -317,7 +318,7 @@ export default function CategoryScreen() {
                     )}
 
                     {sectionsToDisplay.map(section => {
-                      const columns = screenWidth - sidebarWidth < 300 ? 2 : section.columns || 3;
+                      const columns = screenWidth - sidebarWidth >= 430 ? 3 : 2;
 
                       return (
                         <View key={section.id} style={styles.sectionBlock}>
@@ -336,36 +337,26 @@ export default function CategoryScreen() {
                             )}
                           </View>
 
-                          <View style={section.isUngrouped ? styles.subcategoryList : styles.subcatGrid}>
+                          <View style={styles.subcatGrid}>
                             {section.subcategories.map(sub => {
                               const icon = Object.hasOwn(CATEGORY_ICONS, sub.icon) ? sub.icon : 'grid-outline';
                               return (
                                 <TouchableOpacity
                                   key={sub.id}
-                                  style={section.isUngrouped
-                                    ? styles.subcategoryRow
-                                    : [styles.subcatCard, { width: columns === 2 ? '48%' : '31%' }]}
+                                  style={[styles.subcatCard, { width: columns === 2 ? '48.5%' : '31.3%' }]}
                                   activeOpacity={0.72}
                                   onPress={() => openCategoryListing({ subCategory: sub })}
                                   accessibilityRole="link"
                                   accessibilityLabel={`Browse ${sub.name}`}
                                 >
-                                  {section.isUngrouped ? (
-                                    <>
-                                      <View style={styles.subcategoryIcon}>
-                                        <CategoryCover uri={sub.coverImageUrl} icon={icon} size={17} />
-                                      </View>
-                                      <Text style={styles.subcategoryLabel}>{sub.name}</Text>
-                                      <Ionicons name="chevron-forward" size={14} color={COLORS.textSecondary} />
-                                    </>
-                                  ) : (
-                                    <>
-                                      <View style={styles.subcatImageContainer}>
-                                        <CategoryCover uri={sub.coverImageUrl || sub.image} icon={icon} size={24} />
-                                      </View>
-                                      <Text style={styles.subcatName}>{sub.name}</Text>
-                                    </>
-                                  )}
+                                  <View style={styles.subcatImageContainer}>
+                                    <CategoryCover
+                                      uri={sub.coverImageUrl}
+                                      bundledSource={categoryCovers[sub.slug]}
+                                      icon={icon}
+                                    />
+                                  </View>
+                                  <Text style={styles.subcatName}>{sub.name}</Text>
                                 </TouchableOpacity>
                               );
                             })}
@@ -385,12 +376,20 @@ export default function CategoryScreen() {
   );
 }
 
-function CategoryCover({ uri, icon, size }) {
+function CategoryCover({ uri, bundledSource, icon }) {
   const [failedUri, setFailedUri] = useState(null);
-  if (uri && failedUri !== uri) {
-    return <Image source={{ uri }} style={styles.subcatImage} resizeMode="cover" onError={() => setFailedUri(uri)} />;
-  }
-  return <Ionicons name={icon} size={size} color={COLORS.emeraldPrimary} />;
+  const showRemote = Boolean(uri && failedUri !== uri);
+  return (
+    <>
+      {bundledSource
+        ? <Image accessible={false} source={bundledSource} style={styles.subcatImage} resizeMode="contain" />
+        : <Ionicons name={icon} size={28} color={COLORS.emeraldPrimary} />}
+      {showRemote && (
+        <Image accessible={false} source={{ uri }} style={styles.remoteCover} resizeMode="contain"
+          onError={() => setFailedUri(uri)} />
+      )}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -562,13 +561,13 @@ const styles = StyleSheet.create({
   },
   subcatImageContainer: {
     width: '100%',
-    aspectRatio: 1.24,
-    backgroundColor: COLORS.imageBg,
+    aspectRatio: 1.14,
+    backgroundColor: COLORS.white,
     borderRadius: 14,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 7,
+    marginBottom: 8,
   },
   subcatImage: {
     width: '100%',
@@ -580,34 +579,10 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     lineHeight: 17,
   },
-  subcategoryList: {
-    gap: 7,
-  },
-  subcategoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    backgroundColor: COLORS.cardBg,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    gap: 8,
-  },
-  subcategoryIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: COLORS.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  subcategoryLabel: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    color: COLORS.textPrimary,
-    lineHeight: 17,
+  remoteCover: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
   },
   searchPending: {
     flexDirection: 'row',
