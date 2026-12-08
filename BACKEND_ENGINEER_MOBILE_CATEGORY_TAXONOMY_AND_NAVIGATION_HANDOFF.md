@@ -15,10 +15,10 @@ To drive explosive conversion, intuitive catalog browsing, and parity with leadi
 
 1. **Jumia-Inspired Master-Detail Category Layout:**
    - **Top Search Header:** Real-time search input with clear button and deep link to discovery.
-   - **Left Vertical Category Rail:** Fixed sidebar displaying the **12 exact primary categories** with an active vertical emerald indicator stripe (`#0F382C`) and bold active typography.
+   - **Left Vertical Category Rail:** Fixed sidebar displaying the **15 current primary categories** with an active vertical emerald indicator stripe (`#0F382C`) and bold active typography.
    - **Right Detail Pane:** Scrollable category content showing:
      - Top Banner CTA: **"SEE ALL PRODUCTS"** navigating directly to the category collection.
-     - **Grouped Subcategory Sections** (e.g., *APPLIANCES*, *HOME & KITCHEN*, *HOME*) in clean 2-column and 3-column thumbnail cards with curated product photography.
+     - **Grouped Subcategory Sections** (e.g., *HOME*, *KITCHEN*, *OFFICE*, *BEAUTY*, *HEALTH*) in clean 2-column and 3-column thumbnail cards with curated product photography.
      - **Integrated Live Product Grid:** Dynamic 2-column product showcase responding immediately to category and subcategory filtering.
    - **Brand Aesthetics:** Styled using our signature brand background asset (`assets/app-bg.jpg`), luxury dark emerald (`#0F382C`), warm champagne gold (`#C69B56`), and soft cream cards (`#FAF8F4` / `#FFFFFF`).
 
@@ -36,149 +36,46 @@ This document provides the **complete backend specification, database migrations
 
 ## 2. Category Taxonomy Structure
 
-### 2.1 The 12 Primary Categories
+### 2.1 The 15 Primary Categories
 
-The frontend expects the following 12 root-level categories (with exact slugs, sort orders, and icons):
+The frontend expects the following 15 root-level categories (with exact slugs, sort orders, and icons):
 
 | # | Display Name | Slug (`slug`) | Icon (`icon`) | Sort Order |
 |---|--------------|---------------|---------------|------------|
-| 1 | **Home & Office** | `home-office` | `business-outline` | 1 |
-| 2 | **Phones & Tablets** | `phones-tablets` | `phone-portrait-outline` | 2 |
-| 3 | **Fashion** | `fashion` | `shirt-outline` | 3 |
-| 4 | **Health & Beauty** | `health-beauty` | `sparkles-outline` | 4 |
-| 5 | **Electronics** | `electronics` | `tv-outline` | 5 |
-| 6 | **Computing** | `computing` | `laptop-outline` | 6 |
-| 7 | **Grocery** | `grocery` | `cart-outline` | 7 |
-| 8 | **Garden & Outdoors** | `garden-outdoors` | `leaf-outline` | 8 |
-| 9 | **Automobile** | `automobile` | `car-sport-outline` | 9 |
-| 10 | **Sporting Goods** | `sporting-goods` | `football-outline` | 10 |
-| 11 | **Gaming** | `gaming` | `game-controller-outline` | 11 |
-| 12 | **Baby Products** | `baby-products` | `happy-outline` | 12 |
+| 1 | **Home** | `home` | `home-outline` | 1 |
+| 2 | **Kitchen** | `kitchen` | `restaurant-outline` | 2 |
+| 3 | **Office** | `office` | `briefcase-outline` | 3 |
+| 4 | **Phones & Tablets** | `phones-tablets` | `phone-portrait-outline` | 4 |
+| 5 | **Fashion** | `fashion` | `shirt-outline` | 5 |
+| 6 | **Health** | `health` | `medkit-outline` | 6 |
+| 7 | **Beauty** | `beauty` | `sparkles-outline` | 7 |
+| 8 | **Electronics** | `electronics` | `tv-outline` | 8 |
+| 9 | **Computing** | `computing` | `laptop-outline` | 9 |
+| 10 | **Grocery** | `grocery` | `cart-outline` | 10 |
+| 11 | **Garden & Outdoors** | `garden-outdoors` | `leaf-outline` | 11 |
+| 12 | **Automobile** | `automobile` | `car-sport-outline` | 12 |
+| 13 | **Sporting Goods** | `sporting-goods` | `football-outline` | 13 |
+| 14 | **Gaming** | `gaming` | `game-controller-outline` | 14 |
+| 15 | **Baby Products** | `baby-products` | `happy-outline` | 15 |
 
 ---
 
 ### 2.2 Hierarchical Section & Subcategory Blueprint
 
-Each primary category contains grouped subcategory sections. Below is the canonical blueprint matching the mobile layout:
+The top-level split keeps household categories clear and separates health products from beauty products:
 
-#### 1. Home & Office (`home-office`)
-- **Section: APPLIANCES** (2 columns)
-  - `appliances`: Appliances (Large Appliances, Washers, Refrigerators)
-  - `small-appliances`: Small Appliances (Kettles, Toasters, Blenders)
-- **Section: HOME & KITCHEN** (3 columns, with `SEE ALL` link)
-  - `cookware`: Cookware (Pots, Pans, Skillets)
-  - `kitchen-fryers`: Small Appliances (Air Fryers, Deep Fryers)
-  - `bakeware`: Bakeware (Baking Pans, Muffin Trays)
-  - `cutlery`: Cutlery & Knife Accessories (Silverware sets, Chef knives)
-- **Section: HOME** (3 columns)
-  - `bedding`: Bedding (Sheets, Duvets, Pillows)
-  - `home-decor`: Home Decor (Cushions, Wall Art, Rugs)
-  - `dining-furniture`: Kitchen Dining (Tables, Chairs, Barstools)
+- **Home** (`home`): appliances, bedding, decor, dining furniture, cleaning and laundry, bath accessories, lighting, and home improvement.
+- **Kitchen** (`kitchen`): small appliances, cookware, bakeware, cutlery, kitchen storage, and drinkware.
+- **Office** (`office`): office supplies and stationery.
+- **Health** (`health`): oral care and health-focused products.
+- **Beauty** (`beauty`): perfumes, skincare, makeup, hair care, bath and body, grooming, and nail care.
+- **Phones & Tablets** (`phones-tablets`): smartphones, basic phones, iPads and tablets, and mobile accessories.
+- **Fashion** (`fashion`): apparel, footwear, handbags, jewellery, and accessories.
+- **Electronics** (`electronics`): TVs, audio, cameras, smart home devices, and wearables.
+- **Computing** (`computing`): computers, monitors, storage, keyboards, and peripherals.
+- **Grocery**, **Garden & Outdoors**, **Automobile**, **Sporting Goods**, **Gaming**, and **Baby Products** retain their existing roots and children.
 
-#### 2. Phones & Tablets (`phones-tablets`)
-- **Section: MOBILE PHONES** (3 columns, with `SEE ALL` link)
-  - `smartphones`: Smartphones (iOS, Android, Flagships)
-  - `basic-phones`: Basic Phones (Feature phones)
-  - `refurbished-phones`: Refurbished (Certified Pre-owned)
-- **Section: TABLETS** (3 columns)
-  - `ipads`: iPads
-  - `android-tablets`: Android Tablets
-  - `kids-tablets`: Kids Tablets & Educational
-- **Section: ACCESSORIES** (3 columns, with `SEE ALL` link)
-  - `cases-covers`: Cases & Covers
-  - `chargers-cables`: Chargers & Cables
-  - `power-banks`: Power Banks
-
-#### 3. Fashion (`fashion`)
-- **Section: WOMEN'S FASHION** (3 columns, with `SEE ALL` link)
-  - `dresses`: Dresses & Gowns
-  - `women-shoes`: Shoes & Heels
-  - `handbags`: Handbags & Totes
-- **Section: MEN'S FASHION** (3 columns, with `SEE ALL` link)
-  - `shirts-polos`: Shirts & Polos
-  - `men-sneakers`: Sneakers & Loafers
-  - `men-watches`: Watches & Belts
-
-#### 4. Health & Beauty (`health-beauty`)
-- **Section: FRAGRANCES** (3 columns, with `SEE ALL` link)
-  - `luxury-perfumes`: Luxury Perfumes
-  - `body-mists`: Body Mists
-  - `deodorants`: Deodorants & Roll-ons
-- **Section: SKINCARE** (3 columns, with `SEE ALL` link)
-  - `face-cleansers`: Cleansers & Toners
-  - `serums-oils`: Serums & Oils
-  - `sunscreen`: Sun Protection & Lotions
-
-#### 5. Electronics (`electronics`)
-- **Section: TELEVISION & VIDEO** (2 columns)
-  - `smart-tvs`: Smart TVs (OLED, QLED, 4K)
-  - `tv-accessories`: TV Mounts & Stands
-- **Section: AUDIO & SOUND** (3 columns, with `SEE ALL` link)
-  - `bluetooth-speakers`: Bluetooth Speakers
-  - `headphones`: Over-Ear & In-Ear Headphones
-  - `soundbars`: Soundbars & Home Theatres
-
-#### 6. Computing (`computing`)
-- **Section: LAPTOPS** (2 columns)
-  - `macbooks`: MacBooks & macOS
-  - `windows-laptops`: Windows Laptops & Ultrabooks
-- **Section: STORAGE & ACCESSORIES** (3 columns)
-  - `external-drives`: External Hard Drives & SSDs
-  - `keyboards-mice`: Keyboards & Mice
-  - `monitors`: PC Monitors & Displays
-
-#### 7. Grocery (`grocery`)
-- **Section: COOKING & PANTRY** (3 columns)
-  - `rice-grains`: Rice, Grains & Pasta
-  - `cooking-oils`: Cooking Oils & Olive Oil
-  - `seasonings`: Spices & Seasoning cubes
-- **Section: BEVERAGES** (3 columns)
-  - `coffee-tea`: Coffee & Tea
-  - `soft-drinks`: Juices & Soft Drinks
-  - `dairy-milk`: Milk & Dairy
-
-#### 8. Garden & Outdoors (`garden-outdoors`)
-- **Section: OUTDOOR LIVING** (2 columns)
-  - `patio-furniture`: Patio & Balcony Furniture
-  - `bbq-grills`: Grills & BBQ Equipment
-- **Section: GARDENING** (2 columns)
-  - `gardening-equip`: Gardening Tools
-  - `hoses-watering`: Watering & Hoses
-
-#### 9. Automobile (`automobile`)
-- **Section: CAR ELECTRONICS** (2 columns)
-  - `car-audio`: Car Audio & Stereos
-  - `dash-cams`: Dash Cams & Security
-- **Section: CARE & ACCESSORIES** (2 columns)
-  - `car-cleaning`: Car Wax & Wash
-  - `jump-starters`: Jump Starters & Emergency Kits
-
-#### 10. Sporting Goods (`sporting-goods`)
-- **Section: FITNESS & WORKOUT** (3 columns)
-  - `dumbbells`: Dumbbells & Weights
-  - `cardio-machines`: Treadmills & Bikes
-  - `yoga-mats`: Yoga Mats & Straps
-- **Section: TEAM SPORTS** (2 columns)
-  - `football-gear`: Football & Jerseys
-  - `basketball`: Basketball & Nets
-
-#### 11. Gaming (`gaming`)
-- **Section: CONSOLES** (3 columns)
-  - `playstation-5`: PlayStation 5
-  - `xbox-series`: Xbox Series X/S
-  - `nintendo-switch`: Nintendo Switch
-- **Section: ACCESSORIES** (2 columns)
-  - `controllers`: Wireless Controllers
-  - `gaming-headsets`: Surround Headsets
-
-#### 12. Baby Products (`baby-products`)
-- **Section: DIAPERING & WIPES** (2 columns)
-  - `diapers`: Diapers & Pants
-  - `baby-wipes`: Sensitive Baby Wipes
-- **Section: FEEDING & NURSERY** (3 columns)
-  - `bottles-formula`: Bottles & Formula
-  - `strollers`: Prams & Strollers
-  - `baby-cots`: Cots & Bedding
+The `home-office`, `home-living`, and `health-beauty` slugs are compatibility aliases for previously released clients; they are not active root categories. `Home & Beauty` is removed and has no compatibility alias.
 
 ---
 
@@ -207,14 +104,11 @@ CREATE INDEX IF NOT EXISTS idx_categories_is_active_sort ON public.categories(is
 
 ### 3.2 SQL Migration File
 
-A migration file has been created at:
-`supabase/migrations/20261002000001_seed_category_taxonomy.sql`
-
-It idempotently inserts all 12 root categories with fixed UUIDs (`c0000001-0000-4000-8000-000000000001` through `...012`) and their subcategories using `ON CONFLICT (slug) DO UPDATE`.
+The original `20261002000001_seed_category_taxonomy.sql` is historical and is left unchanged. The incremental migration `20261208000002_reorganize_category_taxonomy.sql` renames and reparents existing rows, removes the obsolete combined category, and preserves listing and operational references.
 
 ### 3.3 Node.js Executable Seed Script
 
-An automated seed script has been created at:
+The idempotent seed script uses the current root slugs and is maintained at:
 `services/core-api/scripts/seed-category-taxonomy.mjs`
 
 To run the seed against the active PostgreSQL database:
@@ -242,10 +136,10 @@ Returns categories with flexible filtering.
   "success": true,
   "data": [
     {
-      "id": "c0000001-0000-4000-8000-000000000001",
-      "name": "Home & Office",
-      "slug": "home-office",
-      "icon": "business-outline",
+      "id": "<category UUID>",
+      "name": "Home",
+      "slug": "home",
+      "icon": "home-outline",
       "parentId": null,
       "sortOrder": 1,
       "isActive": true,
@@ -267,10 +161,10 @@ Returns the complete category taxonomy tree optimized for the mobile split-view 
   "success": true,
   "data": [
     {
-      "id": "c0000001-0000-4000-8000-000000000001",
-      "name": "Home & Office",
-      "slug": "home-office",
-      "icon": "business-outline",
+      "id": "<category UUID>",
+      "name": "Home",
+      "slug": "home",
+      "icon": "home-outline",
       "bannerTitle": "SEE ALL PRODUCTS",
       "subcategories": [
         {
@@ -295,16 +189,16 @@ Returns the complete category taxonomy tree optimized for the mobile split-view 
 Returns the taxonomy structure for a specific category.
 
 - **Path Parameter:**
-  - `slug`: Category slug (e.g. `home-office`, `phones-tablets`)
+  - `slug`: Category slug (e.g. `home`, `phones-tablets`)
 - **Response Format (`200 OK`):**
 ```json
 {
   "success": true,
   "data": {
-    "id": "c0000001-0000-4000-8000-000000000001",
-    "name": "Home & Office",
-    "slug": "home-office",
-    "icon": "business-outline",
+    "id": "<category UUID>",
+    "name": "Home",
+    "slug": "home",
+    "icon": "home-outline",
     "bannerTitle": "SEE ALL PRODUCTS",
     "subcategories": [
       {
@@ -326,7 +220,7 @@ Returns the taxonomy structure for a specific category.
 Enhanced product search and category filtering endpoint.
 
 - **Query Parameters:**
-  - `categorySlug` *(string, optional)*: Filter by root category slug (e.g., `home-office`). If `'all'`, returns all categories.
+  - `categorySlug` *(string, optional)*: Filter by root category slug (e.g., `home`). If `'all'`, returns all categories.
   - `categoryId` *(string UUID, optional)*: Filter by category UUID.
   - `subCategorySlug` *(string, optional)*: Filter by subcategory slug.
   - `search` *(string, optional)*: Case-insensitive search on product title.
@@ -353,8 +247,8 @@ Enhanced product search and category filtering endpoint.
       "slug": "front-load-smart-washer-8kg",
       "description": "...",
       "basePriceMinor": 34500000,
-      "categoryName": "Home & Office",
-      "categorySlug": "home-office",
+      "categoryName": "Home",
+      "categorySlug": "home",
       "merchantName": "TechHome Nigeria",
       "variants": [...],
       "media": [...]
@@ -414,7 +308,7 @@ To complete the end-to-end integration:
    curl -s http://localhost:3000/v1/catalog/categories/taxonomy | jq .
 
    # Check products filtered by category slug
-   curl -s "http://localhost:3000/v1/catalog/products?categorySlug=home-office" | jq .
+   curl -s "http://localhost:3000/v1/catalog/products?categorySlug=home" | jq .
    ```
 
 3. **Run Backend Test Suite:**

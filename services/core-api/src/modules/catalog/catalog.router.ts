@@ -6,6 +6,7 @@ import { categories, products, productVariants, productMedia, merchants, invento
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { eq, and, or, gt, gte, lte, inArray, isNull, isNotNull, ilike, sql, getTableColumns } from 'drizzle-orm';
+import { categorySlugsForFilter, LEGACY_CATEGORY_ALIASES } from './catalog.categoryAliases.js';
 
 export const catalogRouter = Router();
 
@@ -43,6 +44,49 @@ catalogRouter.get('/categories/taxonomy', async (_req: Request, res: Response) =
 catalogRouter.get('/categories/:slug/taxonomy', async (req: Request, res: Response) => {
   try {
     const { slug } = req.params;
+    const legacyAlias = LEGACY_CATEGORY_ALIASES[slug];
+    if (legacyAlias) {
+      const roots = await db
+        .select()
+        .from(categories)
+        .where(and(inArray(categories.slug, legacyAlias.roots), isNull(categories.parentId), eq(categories.isActive, true)))
+        .orderBy(categories.sortOrder);
+      if (!roots.length) {
+        res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Category not found.' } });
+        return;
+      }
+      const subcategories = await db
+        .select({
+          ...getTableColumns(categories),
+          coverImageUrl: sql<string | null>`(
+            select media.media_url
+            from products listing
+            join merchants store on store.id = listing.merchant_id
+            join product_media media on media.product_id = listing.id
+            where listing.category_id = categories.id
+              and listing.status = 'published' and store.status = 'active'
+              and media.media_type = 'image'
+            order by listing.is_featured desc, listing.created_at desc,
+              listing.id, media.sort_order, media.id
+            limit 1
+          )`,
+        })
+        .from(categories)
+        .where(and(inArray(categories.parentId, roots.map((root) => root.id)), eq(categories.isActive, true)))
+        .orderBy(categories.sortOrder);
+      res.json({
+        success: true,
+        data: {
+          id: roots[0].id,
+          name: legacyAlias.name,
+          slug,
+          icon: legacyAlias.icon,
+          bannerTitle: 'SEE ALL PRODUCTS',
+          subcategories,
+        },
+      });
+      return;
+    }
     const [category] = await db
       .select()
       .from(categories)
@@ -262,7 +306,8 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
     if (categoryId && typeof categoryId === 'string') {
       conditions.push(eq(products.categoryId, categoryId));
     } else if (categorySlug && typeof categorySlug === 'string' && categorySlug !== 'all') {
-      conditions.push(or(eq(categories.slug, categorySlug), eq(parentCategory.slug, categorySlug))!);
+      const rootSlugs = categorySlugsForFilter(categorySlug);
+      conditions.push(or(inArray(categories.slug, rootSlugs), inArray(parentCategory.slug, rootSlugs))!);
     }
     if (typeof subCategorySlug === 'string' && subCategorySlug) {
       conditions.push(isNotNull(categories.parentId), eq(categories.slug, subCategorySlug));
@@ -425,7 +470,8 @@ catalogRouter.get('/products/filter-options', async (req: Request, res: Response
     }).parse(req.query);
     const conditions = [eq(products.status, 'published'), eq(merchants.status, 'active')];
     if (categorySlug && categorySlug !== 'all') {
-      conditions.push(or(eq(categories.slug, categorySlug), eq(parentCategory.slug, categorySlug))!);
+      const rootSlugs = categorySlugsForFilter(categorySlug);
+      conditions.push(or(inArray(categories.slug, rootSlugs), inArray(parentCategory.slug, rootSlugs))!);
     }
     if (subCategorySlug) conditions.push(isNotNull(categories.parentId), eq(categories.slug, subCategorySlug));
     if (sectionSlugs) conditions.push(isNotNull(categories.parentId), inArray(categories.slug, sectionSlugs));

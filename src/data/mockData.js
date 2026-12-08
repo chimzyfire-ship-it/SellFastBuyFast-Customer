@@ -29,10 +29,13 @@ export const HERO_SLIDES = [
 ];
 
 export const CATEGORIES = [
-  { id: 'home-office', name: 'Home & Office', iconName: 'business-outline', slug: 'home-office' },
+  { id: 'home', name: 'Home', iconName: 'home-outline', slug: 'home' },
+  { id: 'kitchen', name: 'Kitchen', iconName: 'restaurant-outline', slug: 'kitchen' },
+  { id: 'office', name: 'Office', iconName: 'briefcase-outline', slug: 'office' },
   { id: 'phones-tablets', name: 'Phones & Tablets', iconName: 'phone-portrait-outline', slug: 'phones-tablets' },
   { id: 'fashion', name: 'Fashion', iconName: 'shirt-outline', slug: 'fashion' },
-  { id: 'health-beauty', name: 'Health & Beauty', iconName: 'sparkles-outline', slug: 'health-beauty' },
+  { id: 'health', name: 'Health', iconName: 'medkit-outline', slug: 'health' },
+  { id: 'beauty', name: 'Beauty', iconName: 'sparkles-outline', slug: 'beauty' },
   { id: 'electronics', name: 'Electronics', iconName: 'tv-outline', slug: 'electronics' },
   { id: 'computing', name: 'Computing', iconName: 'laptop-outline', slug: 'computing' },
   { id: 'grocery', name: 'Grocery', iconName: 'cart-outline', slug: 'grocery' },
@@ -44,9 +47,9 @@ export const CATEGORIES = [
 ];
 
 export const CATEGORY_TAXONOMY = {
-  'home-office': {
-    name: 'Home & Office',
-    slug: 'home-office',
+  'home': {
+    name: 'Home',
+    slug: 'home',
     bannerTitle: 'SEE ALL PRODUCTS',
     sections: [
       {
@@ -61,48 +64,10 @@ export const CATEGORY_TAXONOMY = {
             slug: 'appliances',
             image: 'https://images.unsplash.com/photo-1626806787461-102c1bfaaea1?auto=format&fit=crop&w=400&h=400&q=80',
           },
-          {
-            id: 'small-appliances',
-            name: 'Small Appliances',
-            slug: 'small-appliances',
-            image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=400&h=400&q=80',
-          },
         ],
       },
       {
-        id: 'home-kitchen',
-        title: 'HOME & KITCHEN',
-        columns: 3,
-        showSeeAll: true,
-        subcategories: [
-          {
-            id: 'cookware',
-            name: 'Cookware',
-            slug: 'cookware',
-            image: 'https://images.unsplash.com/photo-1584269600464-37b1b58a9fe7?auto=format&fit=crop&w=400&h=400&q=80',
-          },
-          {
-            id: 'deep-fryers',
-            name: 'Small Appliances',
-            slug: 'kitchen-fryers',
-            image: 'https://images.unsplash.com/photo-1585515320310-259814833e62?auto=format&fit=crop&w=400&h=400&q=80',
-          },
-          {
-            id: 'bakeware',
-            name: 'Bakeware',
-            slug: 'bakeware',
-            image: 'https://images.unsplash.com/photo-1590794056226-79ef3a8147e1?auto=format&fit=crop&w=400&h=400&q=80',
-          },
-          {
-            id: 'cutlery',
-            name: 'Cutlery & Knife Acces...',
-            slug: 'cutlery',
-            image: 'https://images.unsplash.com/photo-1584346133934-a3afd2a33c4c?auto=format&fit=crop&w=400&h=400&q=80',
-          },
-        ],
-      },
-      {
-        id: 'home-living',
+        id: 'home-interiors',
         title: 'HOME',
         columns: 3,
         showSeeAll: false,
@@ -119,6 +84,10 @@ export const CATEGORY_TAXONOMY = {
             slug: 'home-decor',
             image: 'https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?auto=format&fit=crop&w=400&h=400&q=80',
           },
+          { id: 'cleaning-laundry-supplies', name: 'Cleaning & Laundry Supplies', slug: 'cleaning-laundry-supplies' },
+          { id: 'bath-accessories', name: 'Bath Accessories', slug: 'bath-accessories' },
+          { id: 'lighting', name: 'Lighting', slug: 'lighting' },
+          { id: 'tools-home-improvement', name: 'Tools & Home Improvement', slug: 'tools-home-improvement' },
           {
             id: 'kitchen-dining',
             name: 'Kitchen Dining',
@@ -273,14 +242,67 @@ export const CATEGORY_TAXONOMY = {
       },
     ],
   },
-  'health-beauty': {
-    name: 'Health & Beauty',
-    slug: 'health-beauty',
+  'kitchen': {
+    name: 'Kitchen',
+    slug: 'kitchen',
     bannerTitle: 'SEE ALL PRODUCTS',
     sections: [
       {
-        id: 'fragrances-group',
-        title: 'FRAGRANCES',
+        id: 'kitchen-cooking',
+        title: 'COOKING & PREPARATION',
+        columns: 3,
+        showSeeAll: true,
+        subcategories: [
+          { id: 'small-appliances', name: 'Small Appliances', slug: 'small-appliances' },
+          { id: 'cookware', name: 'Cookware', slug: 'cookware', image: 'https://images.unsplash.com/photo-1584269600464-37b1b58a9fe7?auto=format&fit=crop&w=400&h=400&q=80' },
+          { id: 'bakeware', name: 'Bakeware', slug: 'bakeware', image: 'https://images.unsplash.com/photo-1590794056226-79ef3a8147e1?auto=format&fit=crop&w=400&h=400&q=80' },
+          { id: 'cutlery', name: 'Cutlery & Accessories', slug: 'cutlery', image: 'https://images.unsplash.com/photo-1584346133934-a3afd2a33c4c?auto=format&fit=crop&w=400&h=400&q=80' },
+          { id: 'kitchen-storage-organization', name: 'Kitchen Storage & Organization', slug: 'kitchen-storage-organization' },
+          { id: 'drinkware', name: 'Drinkware', slug: 'drinkware' },
+        ],
+      },
+    ],
+  },
+  'office': {
+    name: 'Office',
+    slug: 'office',
+    bannerTitle: 'SEE ALL PRODUCTS',
+    sections: [
+      {
+        id: 'office-supplies',
+        title: 'OFFICE SUPPLIES',
+        columns: 3,
+        showSeeAll: true,
+        subcategories: [
+          { id: 'office-supplies-stationery', name: 'Office Supplies & Stationery', slug: 'office-supplies-stationery' },
+        ],
+      },
+    ],
+  },
+  'health': {
+    name: 'Health',
+    slug: 'health',
+    bannerTitle: 'SEE ALL PRODUCTS',
+    sections: [
+      {
+        id: 'health-products',
+        title: 'HEALTH',
+        columns: 3,
+        showSeeAll: true,
+        subcategories: [
+          { id: 'oral-care', name: 'Oral Care', slug: 'oral-care', image: 'https://images.unsplash.com/photo-1609840114035-3c981b782dfe?auto=format&fit=crop&w=400&h=400&q=80' },
+        ],
+      },
+    ],
+  },
+  'beauty': {
+    name: 'Beauty',
+    slug: 'beauty',
+    bannerTitle: 'SEE ALL PRODUCTS',
+    sections: [
+      {
+        id: 'beauty-fragrance',
+        title: 'FRAGRANCE',
         columns: 3,
         showSeeAll: true,
         subcategories: [
@@ -289,18 +311,6 @@ export const CATEGORY_TAXONOMY = {
             name: 'Luxury Perfumes',
             slug: 'luxury-perfumes',
             image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=400&h=400&q=80',
-          },
-          {
-            id: 'body-mists',
-            name: 'Body Mists',
-            slug: 'body-mists',
-            image: 'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=400&h=400&q=80',
-          },
-          {
-            id: 'deodorants',
-            name: 'Deodorants',
-            slug: 'deodorants',
-            image: 'https://images.unsplash.com/photo-1616949755610-8c9bbc08f138?auto=format&fit=crop&w=400&h=400&q=80',
           },
         ],
       },
@@ -311,9 +321,9 @@ export const CATEGORY_TAXONOMY = {
         showSeeAll: true,
         subcategories: [
           {
-            id: 'face-cleansers',
-            name: 'Cleansers',
-            slug: 'face-cleansers',
+            id: 'face-cleansers-moisturisers',
+            name: 'Face Cleansers & Moisturisers',
+            slug: 'face-cleansers-moisturisers',
             image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&h=400&q=80',
           },
           {
@@ -329,6 +339,37 @@ export const CATEGORY_TAXONOMY = {
             image: 'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=400&h=400&q=80',
           },
         ],
+      },
+      {
+        id: 'makeup-group',
+        title: 'MAKEUP & NAILS',
+        columns: 3,
+        showSeeAll: true,
+        subcategories: [
+          { id: 'makeup-tools', name: 'Makeup & Tools', slug: 'makeup-tools' },
+          { id: 'nail-care', name: 'Nail Care', slug: 'nail-care' },
+        ],
+      },
+      {
+        id: 'hair-group',
+        title: 'HAIR CARE',
+        columns: 3,
+        showSeeAll: false,
+        subcategories: [{ id: 'hair-care-styling', name: 'Hair Care & Styling', slug: 'hair-care-styling' }],
+      },
+      {
+        id: 'body-care-group',
+        title: 'BATH & BODY',
+        columns: 3,
+        showSeeAll: false,
+        subcategories: [{ id: 'bath-body-care', name: 'Bath & Body Care', slug: 'bath-body-care' }],
+      },
+      {
+        id: 'grooming-group',
+        title: 'GROOMING',
+        columns: 3,
+        showSeeAll: false,
+        subcategories: [{ id: 'mens-grooming', name: 'Men’s Grooming', slug: 'mens-grooming' }],
       },
     ],
   },
@@ -382,6 +423,13 @@ export const CATEGORY_TAXONOMY = {
             image: 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=400&h=400&q=80',
           },
         ],
+      },
+      {
+        id: 'wearables-group',
+        title: 'WEARABLES',
+        columns: 2,
+        showSeeAll: false,
+        subcategories: [{ id: 'wearables', name: 'Wearables', slug: 'wearables' }],
       },
     ],
   },
@@ -756,8 +804,8 @@ export const PRODUCTS = [
   {
     id: 'p1',
     name: 'Smart Watch Series 9',
-    category: 'phones-tablets',
-    subCategory: 'smartphones',
+    category: 'electronics',
+    subCategory: 'wearables',
     price: 150000,
     formattedPrice: '₦ 150,000',
     rating: 4.9,
@@ -790,7 +838,7 @@ export const PRODUCTS = [
   {
     id: 'p3',
     name: 'Eau de Parfum Nectar',
-    category: 'health-beauty',
+    category: 'beauty',
     subCategory: 'luxury-perfumes',
     price: 27000,
     formattedPrice: '₦ 27,000',
@@ -841,7 +889,7 @@ export const PRODUCTS = [
   {
     id: 'p6',
     name: 'Nordic Minimalist Armchair',
-    category: 'home-office',
+    category: 'home',
     subCategory: 'home-decor',
     price: 195000,
     formattedPrice: '₦ 195,000',
@@ -858,7 +906,7 @@ export const PRODUCTS = [
   {
     id: 'p7',
     name: 'Front-Load Smart Washer 8kg',
-    category: 'home-office',
+    category: 'home',
     subCategory: 'appliances',
     price: 345000,
     formattedPrice: '₦ 345,000',
@@ -875,8 +923,8 @@ export const PRODUCTS = [
   {
     id: 'p8',
     name: 'Digital Air Fryer 5.5L',
-    category: 'home-office',
-    subCategory: 'kitchen-fryers',
+    category: 'kitchen',
+    subCategory: 'small-appliances',
     price: 68000,
     formattedPrice: '₦ 68,000',
     rating: 4.9,
@@ -943,7 +991,7 @@ export const PRODUCTS = [
   {
     id: 'p12',
     name: 'Non-Stick Cast Iron Cookware Set',
-    category: 'home-office',
+    category: 'kitchen',
     subCategory: 'cookware',
     price: 54000,
     formattedPrice: '₦ 54,000',
