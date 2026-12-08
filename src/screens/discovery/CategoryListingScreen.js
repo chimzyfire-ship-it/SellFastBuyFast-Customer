@@ -494,32 +494,6 @@ export default function CategoryListingScreen({
           </ScrollView>
         </View>}
 
-        {!discoveryMode && featuredProducts.length > 0 && (
-          <View style={styles.featuredSection}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>From this collection</Text>
-              <Text style={styles.sectionCount}>{featuredProducts.length} items</Text>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.featuredRow}
-            >
-              {featuredProducts.map(product => (
-                <ProductCard
-                  key={`featured-${product.id}`}
-                  product={product}
-                  variant="category"
-                  cardWidth={featuredCardWidth}
-                  isWishlisted={wishlist.includes(product.id)}
-                  onToggleWishlist={toggleWishlist}
-                  onPress={openProduct}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
         {(subcategories.length > 0 || (selectedCategorySlug === 'all' && liveCategories.length > 1)) && (
           <>
             <View style={styles.filterHeader}>
@@ -573,6 +547,32 @@ export default function CategoryListingScreen({
               })}
             </ScrollView>
           </>
+        )}
+
+        {!discoveryMode && featuredProducts.length > 0 && (
+          <View style={styles.featuredSection}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>From this collection</Text>
+              <Text style={styles.sectionCount}>{featuredProducts.length} items</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.featuredRow}
+            >
+              {featuredProducts.map(product => (
+                <ProductCard
+                  key={`featured-${product.id}`}
+                  product={product}
+                  variant="category"
+                  cardWidth={featuredCardWidth}
+                  isWishlisted={wishlist.includes(product.id)}
+                  onToggleWishlist={toggleWishlist}
+                  onPress={openProduct}
+                />
+              ))}
+            </ScrollView>
+          </View>
         )}
 
         <View style={styles.productsHeader}>
