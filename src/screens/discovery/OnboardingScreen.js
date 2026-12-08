@@ -1,22 +1,23 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  FlatList,
+  Image,
+  Platform,
   StyleSheet,
   Text,
-  View,
   TouchableOpacity,
-  Image,
   useWindowDimensions,
-  Platform,
-  FlatList,
-  StatusBar,
+  View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
-import { useNavigation } from '../../navigation/NavigationContext';
-
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../../components/AppModal';
+import { useNavigation } from '../../navigation/NavigationContext';
+
+const BRAND_GREEN = '#003B29';
+const DEEP_GREEN = '#00291D';
+const BRAND_GOLD = '#FFB900';
 
 const SLIDES = [
   {
@@ -24,14 +25,16 @@ const SLIDES = [
     kicker: 'CURATED FOR EVERYDAY SHOPPING',
     title: 'Shop Great Finds\nAll in One Place',
     description: 'Browse approved listings across electronics, fashion, beauty, and more from active marketplace merchants.',
-    image: require('../../../assets/onboarding-slide1.png'),
+    image: require('../../../assets/onboarding-shopping-hero.jpg'),
+    imageDescription: 'Woman browsing a marketplace on her phone at home',
   },
   {
     id: '2',
-    kicker: 'PAYSTACK CHECKOUT',
+    kicker: 'SECURE & RELIABLE PAYMENTS',
     title: 'Choose How\nYou Want to Pay',
-    description: 'Pay by card, bank transfer, or USSD. Successful payments are confirmed before an order moves to fulfilment.',
-    image: require('../../../assets/onboarding-slide2.png'),
+    description: 'Pay by card or bank transfer. Fast, secure and hassle-free.',
+    image: require('../../../assets/onboarding-payments-hero.jpg'),
+    imageDescription: 'Customer viewing a successful payment on a phone',
   },
   {
     id: '3',
@@ -39,6 +42,7 @@ const SLIDES = [
     title: 'Follow Your Order\nAlong the Way',
     description: 'See delivery options for supported locations and follow tracking updates when they are available.',
     image: require('../../../assets/onboarding-slide3.jpg'),
+    imageDescription: 'Courier handing a parcel to a customer at home',
   },
 ];
 
@@ -48,17 +52,14 @@ export default function OnboardingScreen() {
   const reducedMotion = useReducedMotion();
   const { navigate, reset } = useNavigation();
   const [pageSize, setPageSize] = useState(null);
-  const [footerHeight, setFooterHeight] = useState(137);
+  const [footerHeight, setFooterHeight] = useState(148);
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef(null);
   const activeIndexRef = useRef(0);
 
-  // Measure the space this screen actually receives. Window dimensions include
-  // system safe areas on some devices, while this screen is rendered inside the
-  // app's safe-area container.
   const width = pageSize?.width || windowSize.width;
   const height = pageSize?.height || windowSize.height;
-  const logoTop = Platform.OS === 'ios' ? 82 : 68;
+  const logoTop = Math.max(insets.top + 10, Platform.OS === 'ios' ? 60 : 48);
 
   const handlePageLayout = ({ nativeEvent: { layout } }) => {
     if (layout.width <= 0 || layout.height <= 0) return;
@@ -96,9 +97,7 @@ export default function OnboardingScreen() {
     });
   }, [pageSize, width]);
 
-  const handleSkip = () => {
-    reset('home');
-  };
+  const handleSkip = () => reset('home');
 
   const scrollToSlide = (index) => {
     flatListRef.current?.scrollToOffset({
@@ -109,53 +108,86 @@ export default function OnboardingScreen() {
     setActiveIndex(index);
   };
 
-  const renderSlideItem = ({ item }) => (
-    <View style={[styles.slideItem, { width, height }]}>
-      {/* Fill the measured page so safe-area and split-screen sizes stay aligned. */}
-      <Image
-        source={item.image}
-        style={[styles.fullScreenImage, { width, height }]}
-        resizeMode="cover"
-        fadeDuration={0}
-      />
+  const renderSlideItem = ({ item }) => {
+    const isShoppingSlide = item.id === '1';
+    const isPaymentSlide = item.id === '2';
+    const copyTop = isShoppingSlide ? height * 0.34 : height * 0.44;
+    const copyBottom = footerHeight + insets.bottom + (isShoppingSlide ? 28 : 22);
 
-      {/* Keep the copy readable while letting the onboarding photo fill the page. */}
-      <LinearGradient
-        colors={[
-          'rgba(7, 32, 25, 0)',
-          'rgba(7, 32, 25, 0.25)',
-          'rgba(7, 32, 25, 0.65)',
-          'rgba(7, 32, 25, 0.92)',
-          '#072019',
-          '#051813',
-        ]}
-        locations={[0, 0.22, 0.45, 0.7, 0.88, 1]}
-        pointerEvents="none"
-        style={[styles.gradientOverlay, { height: height * 0.78 }]}
-      />
+    return (
+      <View style={[styles.slideItem, { width, height }]}>
+        <Image
+          source={item.image}
+          style={[styles.fullScreenImage, { width, height }]}
+          resizeMode="cover"
+          fadeDuration={0}
+          accessible
+          accessibilityLabel={item.imageDescription}
+        />
 
-      <View
-        pointerEvents="none"
-        style={[
-          styles.textContent,
-          {
-            top: logoTop + 60 + 16,
-            bottom: footerHeight + insets.bottom + 32,
-          },
-        ]}
-      >
-        <Text style={styles.kickerText}>{item.kicker}</Text>
-        <Text style={styles.titleText}>{item.title}</Text>
-        <Text style={styles.descriptionText}>{item.description}</Text>
+        <LinearGradient
+          colors={[
+            'rgba(0, 45, 32, 0)',
+            'rgba(0, 45, 32, 0.03)',
+            'rgba(0, 45, 32, 0.2)',
+            'rgba(0, 45, 32, 0.56)',
+            'rgba(0, 45, 32, 0.9)',
+            DEEP_GREEN,
+          ]}
+          locations={[0, 0.12, 0.31, 0.53, 0.78, 1]}
+          pointerEvents="none"
+          style={[styles.gradientOverlay, { height: height * 0.62 }]}
+        />
+
+        <View
+          pointerEvents="none"
+          style={[
+            styles.textContent,
+            isShoppingSlide && styles.shoppingTextContent,
+            !isShoppingSlide && styles.centeredTextContent,
+            isPaymentSlide && styles.paymentTextContent,
+            { top: copyTop, bottom: copyBottom },
+          ]}
+        >
+          <Text
+            style={[
+              styles.kickerText,
+              isShoppingSlide ? styles.shoppingKicker : styles.outlinedKicker,
+            ]}
+          >
+            {item.kicker}
+          </Text>
+
+          {isShoppingSlide ? (
+            <Text style={[styles.titleText, styles.shoppingTitle]}>
+              Shop Great Finds{'\n'}
+              <Text style={styles.shoppingTitleAccent}>All in One Place</Text>
+            </Text>
+          ) : isPaymentSlide ? (
+            <Text style={[styles.titleText, styles.paymentTitle]}>
+              Choose How{'\n'}You Want to <Text style={styles.paymentTitleAccent}>Pay</Text>
+            </Text>
+          ) : (
+            <Text style={[styles.titleText, styles.deliveryTitle]}>{item.title}</Text>
+          )}
+
+          {isShoppingSlide && <View style={styles.shoppingTitleUnderline} />}
+
+          <Text
+            style={[
+              styles.descriptionText,
+              isShoppingSlide ? styles.shoppingDescription : styles.centeredDescription,
+            ]}
+          >
+            {item.description}
+          </Text>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <View style={styles.container}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-
-      {/* Full-Screen Horizontal Paging Carousel */}
       <FlatList
         ref={flatListRef}
         data={SLIDES}
@@ -174,22 +206,25 @@ export default function OnboardingScreen() {
         removeClippedSubviews={false}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
         style={styles.flatList}
+        accessibilityLabel="Welcome introduction"
       />
 
-      {/* Floating Skip Action Top Right */}
       <TouchableOpacity
         onPress={handleSkip}
-        style={[styles.skipBtn, { top: insets.top + 12 }]}
+        style={[styles.skipBtn, { top: insets.top + 8 }]}
         activeOpacity={0.75}
-        hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityRole="button"
         accessibilityLabel="Skip introduction"
       >
-        <Text style={styles.skipText}>Skip</Text>
-        <Ionicons name="chevron-forward" size={13} color="rgba(255, 255, 255, 0.95)" />
+        <Text style={[styles.skipText, activeIndex === 0 && styles.skipTextDark]}>Skip</Text>
+        <Ionicons
+          name="chevron-forward"
+          size={15}
+          color={activeIndex === 0 ? BRAND_GREEN : '#FFFFFF'}
+        />
       </TouchableOpacity>
 
-      {/* Centered Bigger Floating Hero Logo (Dropped Down from Top Bar) */}
       <View
         style={[styles.floatingHeroLogoContainer, { top: logoTop }]}
         pointerEvents="none"
@@ -198,48 +233,52 @@ export default function OnboardingScreen() {
           source={require('../../../assets/sellfastbuyfast-logo.png')}
           style={styles.heroLogo}
           resizeMode="contain"
+          accessible
           accessibilityLabel="SellFastBuyFast"
         />
       </View>
 
-      {/* Floating Bottom Action Dock & Paging Dots */}
       <View
         style={[styles.floatingFooterContainer, { bottom: insets.bottom + 12 }]}
         pointerEvents="box-none"
         onLayout={handleFooterLayout}
       >
-        {/* Paging Indicators */}
-        <View style={styles.paginationRow}>
+        <View style={styles.paginationRow} accessibilityRole="tablist" accessibilityLabel="Introduction pages">
           {SLIDES.map((_, idx) => (
-            <TouchableOpacity accessibilityLabel={`Go to introduction slide ${idx + 1}`} accessibilityRole="button" accessibilityState={{ selected: idx === activeIndex }}
+            <TouchableOpacity
               key={idx}
+              accessibilityLabel={`Go to introduction slide ${idx + 1}`}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: idx === activeIndex }}
               onPress={() => scrollToSlide(idx)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={[
-                styles.dot,
-                idx === activeIndex ? styles.dotActive : styles.dotInactive,
-              ]}
-            />
+              style={styles.dotTapTarget}
+            >
+              <View
+                style={[styles.dot, idx === activeIndex ? styles.dotActive : styles.dotInactive]}
+              />
+            </TouchableOpacity>
           ))}
         </View>
 
-        {/* Primary Action Button Pill */}
         <TouchableOpacity
           style={styles.primaryBtnPill}
-          activeOpacity={0.88}
+          activeOpacity={0.9}
           onPress={() => navigate('auth-signup')}
+          accessibilityRole="button"
+          accessibilityLabel="Create Free Account"
         >
           <Text style={styles.primaryBtnText}>Create Free Account</Text>
           <View style={styles.btnIconBadge}>
-            <Ionicons name="arrow-forward" size={14} color={COLORS.goldAccent} />
+            <Ionicons name="arrow-forward" size={18} color={BRAND_GOLD} />
           </View>
         </TouchableOpacity>
 
-        {/* Secondary Action Button Pill */}
         <TouchableOpacity
           style={styles.secondaryBtnPill}
-          activeOpacity={0.78}
+          activeOpacity={0.82}
           onPress={() => navigate('auth-signin')}
+          accessibilityRole="button"
+          accessibilityLabel="Sign In to Account"
         >
           <Text style={styles.secondaryBtnText}>Sign In to Account</Text>
         </TouchableOpacity>
@@ -251,7 +290,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#072019',
+    backgroundColor: DEEP_GREEN,
   },
   flatList: {
     flex: 1,
@@ -277,41 +316,112 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    paddingHorizontal: 26,
+    paddingHorizontal: 24,
+    justifyContent: 'center',
+  },
+  shoppingTextContent: {
+    alignItems: 'flex-start',
+    paddingRight: 58,
+  },
+  centeredTextContent: {
     alignItems: 'center',
     justifyContent: 'center',
   },
+  paymentTextContent: {
+    justifyContent: 'flex-end',
+    paddingBottom: 4,
+  },
   kickerText: {
-    fontSize: 11.5,
+    overflow: 'hidden',
+    borderRadius: 24,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    fontSize: 11,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
-    color: COLORS.goldLight,
-    letterSpacing: 1.6,
     textTransform: 'uppercase',
-    marginBottom: 8,
+    marginBottom: 12,
     textAlign: 'center',
   },
+  shoppingKicker: {
+    color: BRAND_GREEN,
+    backgroundColor: '#FFF7E9',
+    letterSpacing: 0.45,
+  },
+  outlinedKicker: {
+    color: BRAND_GOLD,
+    backgroundColor: 'rgba(0, 36, 25, 0.28)',
+    borderColor: BRAND_GOLD,
+    borderWidth: 1,
+    letterSpacing: 0.9,
+  },
   titleText: {
-    fontSize: 28,
-    fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
+    marginBottom: 10,
     color: '#FFFFFF',
+    fontFamily: 'PlayfairDisplay-Bold',
+    fontSize: 34,
+    fontWeight: '700',
     textAlign: 'center',
-    lineHeight: 34,
-    letterSpacing: -0.4,
-    marginBottom: 8,
-    textShadowColor: 'rgba(0, 0, 0, 0.45)',
+    lineHeight: 40,
+    letterSpacing: -0.55,
+    textShadowColor: 'rgba(0, 0, 0, 0.35)',
     textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 6,
+    textShadowRadius: 5,
+  },
+  shoppingTitle: {
+    width: '100%',
+    marginBottom: 0,
+    color: BRAND_GREEN,
+    fontFamily: 'PlusJakartaSans-ExtraBold',
+    fontSize: 28,
+    fontWeight: '800',
+    lineHeight: 34,
+    letterSpacing: -0.85,
+    textAlign: 'left',
+    textShadowColor: 'transparent',
+    textShadowRadius: 0,
+  },
+  shoppingTitleAccent: {
+    color: BRAND_GOLD,
+    fontFamily: 'PlusJakartaSans-ExtraBold',
+    fontWeight: '800',
+  },
+  shoppingTitleUnderline: {
+    width: 116,
+    height: 3,
+    marginTop: 5,
+    marginBottom: 12,
+    borderRadius: 2,
+    backgroundColor: BRAND_GOLD,
+    transform: [{ rotate: '-2deg' }],
+  },
+  paymentTitle: {
+    maxWidth: '100%',
+    marginBottom: 12,
+  },
+  paymentTitleAccent: {
+    color: BRAND_GOLD,
+    fontStyle: 'italic',
+  },
+  deliveryTitle: {
+    marginBottom: 10,
   },
   descriptionText: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: 'rgba(255, 255, 255, 0.88)',
-    textAlign: 'center',
     lineHeight: 21,
+  },
+  shoppingDescription: {
+    width: '100%',
+    color: '#103D2F',
+    textAlign: 'left',
+    paddingHorizontal: 0,
+  },
+  centeredDescription: {
+    color: 'rgba(255, 255, 255, 0.92)',
+    textAlign: 'center',
     paddingHorizontal: 6,
-    textShadowColor: 'rgba(0, 0, 0, 0.35)',
+    textShadowColor: 'rgba(0, 0, 0, 0.32)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
@@ -326,33 +436,34 @@ const styles = StyleSheet.create({
   heroLogo: {
     height: 60,
     width: 248,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.55,
-    shadowRadius: 12,
   },
   skipBtn: {
     position: 'absolute',
-    right: 20,
+    right: 18,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
     paddingVertical: 6,
     paddingHorizontal: 8,
     zIndex: 30,
   },
   skipText: {
-    fontSize: 13.5,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.95)',
-    textShadowColor: 'rgba(0, 0, 0, 0.65)',
+    textShadowColor: 'rgba(0, 0, 0, 0.4)',
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
+    textShadowRadius: 3,
+  },
+  skipTextDark: {
+    color: BRAND_GREEN,
+    textShadowColor: 'transparent',
+    textShadowRadius: 0,
   },
   floatingFooterContainer: {
     position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 34 : 26,
     left: 0,
     right: 0,
     paddingHorizontal: 22,
@@ -360,70 +471,75 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   paginationRow: {
+    minHeight: 44,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 7,
-    marginBottom: 8,
+    gap: 0,
+    marginBottom: 2,
+  },
+  dotTapTarget: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dot: {
-    height: 4.5,
-    borderRadius: 2.5,
+    height: 8,
+    borderRadius: 5,
   },
   dotActive: {
-    width: 26,
-    backgroundColor: COLORS.goldAccent,
+    width: 28,
+    backgroundColor: BRAND_GOLD,
   },
   dotInactive: {
-    width: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.35)',
+    width: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.42)',
   },
   primaryBtnPill: {
-    backgroundColor: COLORS.goldAccent,
-    height: 54,
-    borderRadius: 27,
+    minHeight: 56,
+    borderRadius: 30,
+    backgroundColor: BRAND_GOLD,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 6,
+    gap: 9,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 5,
   },
   primaryBtnText: {
-    color: '#072019',
-    fontSize: 16,
+    color: BRAND_GREEN,
+    fontSize: 17,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
-    letterSpacing: 0.2,
+    letterSpacing: -0.2,
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
   btnIconBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#072019',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: BRAND_GREEN,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryBtnPill: {
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    minHeight: 52,
+    borderRadius: 28,
+    backgroundColor: 'rgba(0, 25, 18, 0.16)',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    includeFontPadding: false,
-    textAlignVertical: 'center',
+    fontSize: 16,
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    fontWeight: '600',
   },
 });
