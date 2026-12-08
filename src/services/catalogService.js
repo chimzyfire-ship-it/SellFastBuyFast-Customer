@@ -63,7 +63,10 @@ export async function fetchCategoryTaxonomy(categorySlug) {
     if (categorySlug && categorySlug !== 'all') {
       return mockOrThrow(MOCK_TAXONOMY[categorySlug] || null, error);
     }
-    return mockOrThrow(Object.values(MOCK_TAXONOMY), error);
+    return mockOrThrow(
+      MOCK_CATEGORIES.map(category => MOCK_TAXONOMY[category.slug]).filter(Boolean),
+      error,
+    );
   }
 }
 

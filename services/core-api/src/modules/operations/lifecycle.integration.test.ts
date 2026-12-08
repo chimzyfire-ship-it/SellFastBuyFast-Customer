@@ -228,14 +228,23 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal(bucket.public, true);
       assert.equal(Number(bucket.file_size_limit), 5 * 1024 * 1024);
       const categories = (await request('/v1/catalog/categories?tree=true', null)).body.data;
-      assert.equal(categories.length, 12);
-      assert.equal(categories.flatMap((root: any) => root.subcategories).length, 119);
+      assert.equal(categories.length, 15);
+      assert.equal(categories.flatMap((root: any) => root.subcategories).length, 121);
       assert.ok(categories.every((root: any) => root.subcategories.length > 0));
       for (const root of categories) {
         const response = await request('/v1/catalog/categories/' + root.slug + '/taxonomy', null);
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.deepEqual(response.body.data.subcategories.map((child: any) => child.id), root.subcategories.map((child: any) => child.id));
       }
+      const legacyHousehold = await request('/v1/catalog/categories/home-office/taxonomy', null);
+      assert.equal(legacyHousehold.status, 200);
+      assert.ok(legacyHousehold.body.data.subcategories.some((child: any) => child.slug === 'cookware'));
+      assert.ok(legacyHousehold.body.data.subcategories.some((child: any) => child.slug === 'office-supplies-stationery'));
+      const legacyPersonalCare = await request('/v1/catalog/categories/health-beauty/taxonomy', null);
+      assert.equal(legacyPersonalCare.status, 200);
+      assert.ok(legacyPersonalCare.body.data.subcategories.some((child: any) => child.slug === 'oral-care'));
+      assert.ok(legacyPersonalCare.body.data.subcategories.some((child: any) => child.slug === 'luxury-perfumes'));
+      assert.equal((await request('/v1/catalog/categories/home-beauty/taxonomy', null)).status, 404);
       const garden = categories.find((root: any) => root.slug === 'garden-outdoors');
       const category = garden.subcategories.find((child: any) => child.slug === 'gardening-tools').id;
       const originalFrom = supabaseAdmin.storage.from;

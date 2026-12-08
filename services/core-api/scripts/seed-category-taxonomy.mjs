@@ -1,9 +1,5 @@
 #!/usr/bin/env node
-/**
- * seed-category-taxonomy.mjs
- * Seeds the 12 primary categories and their hierarchical subcategories
- * into PostgreSQL for SellFastBuyFast Mobile App Category Screen.
- */
+/** Seed the canonical shopper roots and the uploadable leaf categories. */
 import 'dotenv/config';
 import postgres from 'postgres';
 
@@ -16,90 +12,127 @@ if (!databaseUrl) {
 const sql = postgres(databaseUrl, { max: 1 });
 
 const ROOT_CATEGORIES = [
-  { id: 'c0000001-0000-4000-8000-000000000001', name: 'Home & Office', slug: 'home-office', icon: 'business-outline', sort_order: 1 },
-  { id: 'c0000001-0000-4000-8000-000000000002', name: 'Phones & Tablets', slug: 'phones-tablets', icon: 'phone-portrait-outline', sort_order: 2 },
-  { id: 'c0000001-0000-4000-8000-000000000003', name: 'Fashion', slug: 'fashion', icon: 'shirt-outline', sort_order: 3 },
-  { id: 'c0000001-0000-4000-8000-000000000004', name: 'Health & Beauty', slug: 'health-beauty', icon: 'sparkles-outline', sort_order: 4 },
-  { id: 'c0000001-0000-4000-8000-000000000005', name: 'Electronics', slug: 'electronics', icon: 'tv-outline', sort_order: 5 },
-  { id: 'c0000001-0000-4000-8000-000000000006', name: 'Computing', slug: 'computing', icon: 'laptop-outline', sort_order: 6 },
-  { id: 'c0000001-0000-4000-8000-000000000007', name: 'Grocery', slug: 'grocery', icon: 'cart-outline', sort_order: 7 },
-  { id: 'c0000001-0000-4000-8000-000000000008', name: 'Garden & Outdoors', slug: 'garden-outdoors', icon: 'leaf-outline', sort_order: 8 },
-  { id: 'c0000001-0000-4000-8000-000000000009', name: 'Automobile', slug: 'automobile', icon: 'car-sport-outline', sort_order: 9 },
-  { id: 'c0000001-0000-4000-8000-000000000010', name: 'Sporting Goods', slug: 'sporting-goods', icon: 'football-outline', sort_order: 10 },
-  { id: 'c0000001-0000-4000-8000-000000000011', name: 'Gaming', slug: 'gaming', icon: 'game-controller-outline', sort_order: 11 },
-  { id: 'c0000001-0000-4000-8000-000000000012', name: 'Baby Products', slug: 'baby-products', icon: 'happy-outline', sort_order: 12 },
+  ['Home', 'home', 'home-outline', 1],
+  ['Kitchen', 'kitchen', 'restaurant-outline', 2],
+  ['Office', 'office', 'briefcase-outline', 3],
+  ['Phones & Tablets', 'phones-tablets', 'phone-portrait-outline', 4],
+  ['Fashion', 'fashion', 'shirt-outline', 5],
+  ['Health', 'health', 'medkit-outline', 6],
+  ['Beauty', 'beauty', 'sparkles-outline', 7],
+  ['Electronics', 'electronics', 'tv-outline', 8],
+  ['Computing', 'computing', 'laptop-outline', 9],
+  ['Grocery', 'grocery', 'cart-outline', 10],
+  ['Garden & Outdoors', 'garden-outdoors', 'leaf-outline', 11],
+  ['Automobile', 'automobile', 'car-sport-outline', 12],
+  ['Sporting Goods', 'sporting-goods', 'football-outline', 13],
+  ['Gaming', 'gaming', 'game-controller-outline', 14],
+  ['Baby Products', 'baby-products', 'happy-outline', 15],
 ];
 
 const SUBCATEGORIES = [
-  // Home & Office
-  { name: 'Large Appliances', slug: 'appliances', icon: 'cube-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 1 },
-  { name: 'Small Appliances', slug: 'small-appliances', icon: 'cafe-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 2 },
-  { name: 'Cookware', slug: 'cookware', icon: 'restaurant-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 3 },
-  { name: 'Bakeware', slug: 'bakeware', icon: 'pizza-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 4 },
-  { name: 'Cutlery & Accessories', slug: 'cutlery', icon: 'cutlery-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 5 },
-  { name: 'Bedding', slug: 'bedding', icon: 'bed-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 6 },
-  { name: 'Home Decor', slug: 'home-decor', icon: 'flower-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 7 },
-  { name: 'Dining Furniture', slug: 'dining-furniture', icon: 'file-tray-stacked-outline', parent_id: 'c0000001-0000-4000-8000-000000000001', sort_order: 8 },
+  // Home
+  ['Large Appliances', 'appliances', 'cube-outline', 'home', 1],
+  ['Bedding & Linens', 'bedding', 'bed-outline', 'home', 2],
+  ['Home Decor', 'home-decor', 'flower-outline', 'home', 3],
+  ['Dining & Furniture', 'dining-furniture', 'file-tray-stacked-outline', 'home', 4],
+  ['Cleaning & Laundry Supplies', 'cleaning-laundry-supplies', 'home-outline', 'home', 5],
+  ['Bath Accessories', 'bath-accessories', 'home-outline', 'home', 6],
+  ['Lighting', 'lighting', 'bulb-outline', 'home', 7],
+  ['Tools & Home Improvement', 'tools-home-improvement', 'hammer-outline', 'home', 8],
+
+  // Kitchen
+  ['Small Appliances', 'small-appliances', 'cafe-outline', 'kitchen', 1],
+  ['Cookware', 'cookware', 'restaurant-outline', 'kitchen', 2],
+  ['Bakeware', 'bakeware', 'pizza-outline', 'kitchen', 3],
+  ['Cutlery & Accessories', 'cutlery', 'cutlery-outline', 'kitchen', 4],
+  ['Kitchen Storage & Organization', 'kitchen-storage-organization', 'business-outline', 'kitchen', 5],
+  ['Drinkware', 'drinkware', 'cafe-outline', 'kitchen', 6],
+
+  // Office
+  ['Office Supplies & Stationery', 'office-supplies-stationery', 'briefcase-outline', 'office', 1],
 
   // Phones & Tablets
-  { name: 'Smartphones', slug: 'smartphones', icon: 'phone-portrait-outline', parent_id: 'c0000001-0000-4000-8000-000000000002', sort_order: 1 },
-  { name: 'Basic Phones', slug: 'basic-phones', icon: 'call-outline', parent_id: 'c0000001-0000-4000-8000-000000000002', sort_order: 2 },
-  { name: 'iPads', slug: 'ipads', icon: 'tablet-portrait-outline', parent_id: 'c0000001-0000-4000-8000-000000000002', sort_order: 3 },
-  { name: 'Cases & Covers', slug: 'cases-covers', icon: 'shield-outline', parent_id: 'c0000001-0000-4000-8000-000000000002', sort_order: 4 },
+  ['Smartphones', 'smartphones', 'phone-portrait-outline', 'phones-tablets', 1],
+  ['Basic Phones', 'basic-phones', 'call-outline', 'phones-tablets', 2],
+  ['iPads & Tablets', 'ipads', 'tablet-portrait-outline', 'phones-tablets', 3],
+  ['Cases & Covers', 'cases-covers', 'shield-outline', 'phones-tablets', 4],
+  ['Chargers & Cables', 'chargers-cables', 'battery-charging-outline', 'phones-tablets', 5],
 
   // Fashion
-  { name: 'Dresses', slug: 'dresses', icon: 'woman-outline', parent_id: 'c0000001-0000-4000-8000-000000000003', sort_order: 1 },
-  { name: 'Handbags & Totes', slug: 'handbags', icon: 'bag-handle-outline', parent_id: 'c0000001-0000-4000-8000-000000000003', sort_order: 2 },
-  { name: 'Men Sneakers', slug: 'men-sneakers', icon: 'footsteps-outline', parent_id: 'c0000001-0000-4000-8000-000000000003', sort_order: 3 },
+  ['Dresses', 'dresses', 'woman-outline', 'fashion', 1],
+  ['Handbags & Clutches', 'handbags', 'bag-handle-outline', 'fashion', 2],
+  ['Men Sneakers & Shoes', 'men-sneakers', 'footsteps-outline', 'fashion', 3],
+  ['Shirts & Polos', 'shirts-polos', 'shirt-outline', 'fashion', 4],
+  ['Watches & Accessories', 'men-watches', 'watch-outline', 'fashion', 5],
 
-  // Health & Beauty
-  { name: 'Luxury Perfumes', slug: 'luxury-perfumes', icon: 'sparkles-outline', parent_id: 'c0000001-0000-4000-8000-000000000004', sort_order: 1 },
-  { name: 'Skincare Serums', slug: 'serums-oils', icon: 'water-outline', parent_id: 'c0000001-0000-4000-8000-000000000004', sort_order: 2 },
+  // Health and Beauty
+  ['Oral Care', 'oral-care', 'medkit-outline', 'health', 1],
+  ['Luxury Perfumes', 'luxury-perfumes', 'sparkles-outline', 'beauty', 1],
+  ['Skincare Serums', 'serums-oils', 'water-outline', 'beauty', 2],
+  ['Sunscreen & Lotions', 'sunscreen', 'sunny-outline', 'beauty', 3],
+  ['Face Cleansers & Moisturisers', 'face-cleansers-moisturisers', 'sparkles-outline', 'beauty', 4],
+  ['Makeup & Tools', 'makeup-tools', 'sparkles-outline', 'beauty', 5],
+  ['Hair Care & Styling', 'hair-care-styling', 'sparkles-outline', 'beauty', 6],
+  ['Bath & Body Care', 'bath-body-care', 'sparkles-outline', 'beauty', 7],
+  ['Men’s Grooming', 'mens-grooming', 'sparkles-outline', 'beauty', 8],
+  ['Nail Care', 'nail-care', 'sparkles-outline', 'beauty', 9],
 
-  // Electronics
-  { name: 'Smart TVs', slug: 'smart-tvs', icon: 'tv-outline', parent_id: 'c0000001-0000-4000-8000-000000000005', sort_order: 1 },
-  { name: 'Headphones', slug: 'headphones', icon: 'headset-outline', parent_id: 'c0000001-0000-4000-8000-000000000005', sort_order: 2 },
+  // Electronics and Computing
+  ['Smart TVs', 'smart-tvs', 'tv-outline', 'electronics', 1],
+  ['Headphones & Earbuds', 'headphones', 'headset-outline', 'electronics', 2],
+  ['Bluetooth Speakers', 'bluetooth-speakers', 'volume-high-outline', 'electronics', 3],
+  ['Wearables', 'wearables', 'watch-outline', 'electronics', 4],
+  ['MacBooks & Laptops', 'macbooks', 'laptop-outline', 'computing', 1],
+  ['External Storage', 'external-drives', 'save-outline', 'computing', 2],
+  ['Keyboards & Mice', 'keyboards-mice', 'hardware-chip-outline', 'computing', 3],
 
-  // Gaming
-  { name: 'PlayStation 5', slug: 'playstation-5', icon: 'game-controller-outline', parent_id: 'c0000001-0000-4000-8000-000000000011', sort_order: 1 },
-  { name: 'Xbox Series', slug: 'xbox-series', icon: 'game-controller-outline', parent_id: 'c0000001-0000-4000-8000-000000000011', sort_order: 2 },
+  // Grocery and Gaming
+  ['Rice & Pantry Staples', 'rice-grains', 'cart-outline', 'grocery', 1],
+  ['Cooking Oils', 'cooking-oils', 'water-outline', 'grocery', 2],
+  ['Coffee & Tea', 'coffee-tea', 'cafe-outline', 'grocery', 3],
+  ['PlayStation 5', 'playstation-5', 'game-controller-outline', 'gaming', 1],
+  ['Xbox Series', 'xbox-series', 'game-controller-outline', 'gaming', 2],
+  ['Controllers', 'controllers', 'game-controller-outline', 'gaming', 3],
 ];
 
 async function seed() {
-  console.log('Seeding category taxonomy...');
+  try {
+    console.log('Seeding canonical category taxonomy...');
+    for (const [name, slug, icon, sortOrder] of ROOT_CATEGORIES) {
+      await sql`
+        INSERT INTO public.categories (name, slug, icon, parent_id, sort_order, is_active)
+        VALUES (${name}, ${slug}, ${icon}, NULL, ${sortOrder}, TRUE)
+        ON CONFLICT (slug) DO UPDATE SET
+          name = EXCLUDED.name,
+          icon = EXCLUDED.icon,
+          parent_id = NULL,
+          sort_order = EXCLUDED.sort_order,
+          is_active = TRUE
+      `;
+    }
 
-  for (const cat of ROOT_CATEGORIES) {
-    await sql`
-      INSERT INTO public.categories (id, name, slug, icon, parent_id, sort_order, is_active)
-      VALUES (${cat.id}, ${cat.name}, ${cat.slug}, ${cat.icon}, NULL, ${cat.sort_order}, TRUE)
-      ON CONFLICT (slug) DO UPDATE SET
-        name = EXCLUDED.name,
-        icon = EXCLUDED.icon,
-        sort_order = EXCLUDED.sort_order,
-        is_active = EXCLUDED.is_active
-    `;
+    for (const [name, slug, icon, parentSlug, sortOrder] of SUBCATEGORIES) {
+      await sql`
+        INSERT INTO public.categories (name, slug, icon, parent_id, sort_order, is_active)
+        SELECT ${name}, ${slug}, ${icon}, parent.id, ${sortOrder}, TRUE
+        FROM public.categories parent
+        WHERE parent.slug = ${parentSlug} AND parent.parent_id IS NULL
+        ON CONFLICT (slug) DO UPDATE SET
+          name = EXCLUDED.name,
+          icon = EXCLUDED.icon,
+          parent_id = EXCLUDED.parent_id,
+          sort_order = EXCLUDED.sort_order,
+          is_active = TRUE
+      `;
+    }
+
+    console.log(`Seeded ${ROOT_CATEGORIES.length} roots and ${SUBCATEGORIES.length} subcategories.`);
+  } finally {
+    await sql.end();
   }
-  console.log(`Seeded ${ROOT_CATEGORIES.length} root categories.`);
-
-  for (const sub of SUBCATEGORIES) {
-    await sql`
-      INSERT INTO public.categories (name, slug, icon, parent_id, sort_order, is_active)
-      VALUES (${sub.name}, ${sub.slug}, ${sub.icon}, ${sub.parent_id}, ${sub.sort_order}, TRUE)
-      ON CONFLICT (slug) DO UPDATE SET
-        name = EXCLUDED.name,
-        icon = EXCLUDED.icon,
-        parent_id = EXCLUDED.parent_id,
-        sort_order = EXCLUDED.sort_order,
-        is_active = EXCLUDED.is_active
-    `;
-  }
-  console.log(`Seeded ${SUBCATEGORIES.length} subcategories.`);
-
-  console.log('Category taxonomy seed completed successfully.');
-  await sql.end();
 }
 
 seed().catch((err) => {
   console.error('Seed failed:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });
