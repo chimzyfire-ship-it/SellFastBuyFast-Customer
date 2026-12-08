@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import {
   StyleSheet,
   View,
@@ -77,6 +78,7 @@ function AppContent() {
 
   const unreadNotifsCount = notifications.filter((n) => !n.read).length;
   const activeOrdersCount = orders.filter((o) => ['Placed', 'Accepted', 'Shipped', 'Out for Delivery'].includes(o.status)).length;
+  const isOnboarding = currentRoute.name === 'onboarding';
 
   const renderScreen = () => {
     switch (currentRoute.name) {
@@ -152,9 +154,15 @@ function AppContent() {
   const showBottomNav = !['onboarding', 'checkout-processing', 'checkout-paystack'].includes(currentRoute.name)
     && !isCategoryListing;
 
+  const AppContainer = isOnboarding ? View : SafeAreaView;
+
   return (
-    <SafeAreaView style={styles.safeContainer}>
-      <StatusBar style="dark" backgroundColor={COLORS.background} />
+    <AppContainer style={isOnboarding ? styles.fullBleedContainer : styles.safeContainer}>
+      <StatusBar
+        style="dark"
+        backgroundColor={isOnboarding ? 'transparent' : COLORS.background}
+        translucent={isOnboarding}
+      />
 
       <OfflineBanner isOffline={isOffline} />
 
@@ -192,17 +200,19 @@ function AppContent() {
           activeOrdersCount={activeOrdersCount}
         />
       )}
-    </SafeAreaView>
+    </AppContainer>
   );
 }
 
 export default function App() {
   return (
-    <AppProvider>
-      <NavigationProvider>
-        <AppContent />
-      </NavigationProvider>
-    </AppProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <AppProvider>
+        <NavigationProvider>
+          <AppContent />
+        </NavigationProvider>
+      </AppProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -211,6 +221,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
     paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight : 0,
+  },
+  fullBleedContainer: {
+    flex: 1,
+    backgroundColor: '#00291D',
   },
   screenWrapper: {
     flex: 1,
