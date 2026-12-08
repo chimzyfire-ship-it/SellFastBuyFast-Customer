@@ -106,8 +106,12 @@ function ShoppingSession({ children, authUser, handoff }) {
 
 const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   const recentStorageKey = `sellfastbuyfast:recently-viewed:v1:${authUser?.id || 'guest'}`;
+  const searchStorageKey = `sellfastbuyfast:last-search:v1:${authUser?.id || 'guest'}`;
   const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [recentlyViewedLoaded, setRecentlyViewedLoaded] = useState(false);
+  const [lastSearchQuery, setLastSearchQuery] = useState('');
+  const [lastSearchLoaded, setLastSearchLoaded] = useState(false);
+  const pendingSearchQuery = useRef(null);
   useEffect(() => {
     let active = true;
     setRecentlyViewedLoaded(false);
@@ -138,6 +142,28 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   const recordRecentlyViewed = useCallback(product => {
     if (!product?.id || !product?.name) return;
     setRecentlyViewed(current => [product, ...current.filter(item => item.id !== product.id)].slice(0, 20));
+  }, []);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(searchStorageKey).then(raw => {
+      if (!active) return;
+      setLastSearchQuery(pendingSearchQuery.current || (raw || '').trim().slice(0, 120));
+      setLastSearchLoaded(true);
+    }).catch(() => {
+      if (active) setLastSearchLoaded(true);
+    });
+    return () => { active = false; };
+  }, [searchStorageKey]);
+  useEffect(() => {
+    if (lastSearchLoaded && lastSearchQuery) {
+      AsyncStorage.setItem(searchStorageKey, lastSearchQuery).catch(() => {});
+    }
+  }, [lastSearchLoaded, lastSearchQuery, searchStorageKey]);
+  const recordSearchQuery = useCallback(query => {
+    const normalized = typeof query === 'string' ? query.trim().slice(0, 120) : '';
+    if (!normalized) return;
+    pendingSearchQuery.current = normalized;
+    setLastSearchQuery(normalized);
   }, []);
 
   // Live Catalogue State
@@ -569,6 +595,8 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         toggleWishlist,
         recentlyViewed,
         recordRecentlyViewed,
+        lastSearchQuery,
+        recordSearchQuery,
         addresses,
         selectedAddressId,
         setSelectedAddressId,

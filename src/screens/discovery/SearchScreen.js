@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
   StyleSheet,
+  Text,
   View,
   TouchableOpacity,
   SafeAreaView,
@@ -10,11 +12,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import CatalogueResults from '../../components/CatalogueResults';
 import { useNavigation } from '../../navigation/NavigationContext';
+import { useApp } from '../../context/AppContext';
 
 export default function SearchScreen() {
-  const { goBack, currentRoute, updateCurrentParams } = useNavigation();
+  const { goBack, currentRoute, updateCurrentParams, navigate } = useNavigation();
+  const { recordSearchQuery } = useApp();
   const [query, setQuery] = useState(currentRoute.params?.query || '');
   const term = query.trim();
+  const basedOnSearch = currentRoute.params?.discoveryMode === 'based-on-search';
+
+  useEffect(() => {
+    setQuery(currentRoute.params?.query || '');
+  }, [currentRoute.params?.query]);
+
+  useEffect(() => {
+    if (!term) return undefined;
+    const timer = setTimeout(() => recordSearchQuery(term), 400);
+    return () => clearTimeout(timer);
+  }, [term, recordSearchQuery]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -43,12 +58,19 @@ export default function SearchScreen() {
               updateCurrentParams({ query: value });
             }}
             returnKeyType="search"
+            onSubmitEditing={() => {
+              Keyboard.dismiss();
+              recordSearchQuery(term);
+            }}
             autoCapitalize="none"
           />
           {query.length > 0 && (
             <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button"
               style={styles.clearButton}
-              onPress={() => setQuery('')}
+              onPress={() => {
+                setQuery('');
+                updateCurrentParams({ query: '', discoveryMode: null });
+              }}
             >
               <Ionicons name="close-circle" size={18} color="#8F948B" />
             </TouchableOpacity>
@@ -56,9 +78,24 @@ export default function SearchScreen() {
         </View>
 
       </View>
-      <CatalogueResults key={term} query={term || undefined}
-        heading={term ? 'Search results' : 'Browse products'}
-        emptyText={term ? 'No matching products. Try another search.' : 'No products available yet.'} />
+      <View style={styles.browseRow}>
+        <Text style={styles.browseHint}>Prefer to browse?</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigate('category')} style={styles.browseButton}>
+          <Text style={styles.browseButtonText}>Browse categories</Text>
+          <Ionicons name="chevron-forward" size={15} color={COLORS.emeraldPrimary} />
+        </TouchableOpacity>
+      </View>
+      {basedOnSearch && !term ? (
+        <View style={styles.emptySearch}>
+          <Ionicons name="search-outline" size={30} color="#858A82" />
+          <Text style={styles.emptyTitle}>No products yet</Text>
+          <Text style={styles.emptyCopy}>Search for a product and we’ll show matching items here.</Text>
+        </View>
+      ) : (
+        <CatalogueResults key={term} query={term || undefined}
+          heading={basedOnSearch && term ? 'Based on your search' : term ? 'Search results' : 'Browse products'}
+          emptyText={term ? 'Try another search or browse categories.' : 'Products will appear here when they are available.'} />
+      )}
     </SafeAreaView>
   );
 }
@@ -77,6 +114,53 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#ECE8E1',
+  },
+  browseRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#ECE8E1',
+  },
+  browseHint: {
+    color: COLORS.textSecondary,
+    fontFamily: 'PlusJakartaSans-Medium',
+    fontSize: 11,
+  },
+  browseButton: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  browseButtonText: {
+    color: COLORS.emeraldPrimary,
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 12,
+  },
+  emptySearch: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 30,
+    paddingBottom: 36,
+  },
+  emptyTitle: {
+    marginTop: 12,
+    color: COLORS.textPrimary,
+    fontFamily: 'PlusJakartaSans-Bold',
+    fontSize: 16,
+  },
+  emptyCopy: {
+    marginTop: 5,
+    color: COLORS.textSecondary,
+    fontFamily: 'PlusJakartaSans-Regular',
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   headerIconBtn: {
     width: 38,
