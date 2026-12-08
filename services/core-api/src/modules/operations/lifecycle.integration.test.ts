@@ -260,6 +260,7 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
         };
       }) as any;
       let imageUrl = '';
+      let secondImageUrl = '';
       try {
         const uploadRoute = `/v1/catalog-management/merchant/${merchant}/media/upload-url`;
         const input = {contentType: 'image/png', sizeBytes: 1024, filename: 'photo.png'};
@@ -269,15 +270,24 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
         assert.equal(upload.status, 201, JSON.stringify(upload.body));
         assert.ok(signedPath.startsWith(merchant + '/products/'));
         imageUrl = upload.body.data.publicUrl;
+        const secondUpload = await request(uploadRoute, merchantUser, 'POST', input);
+        assert.equal(secondUpload.status, 201, JSON.stringify(secondUpload.body));
+        secondImageUrl = secondUpload.body.data.publicUrl;
       } finally {
         supabaseAdmin.storage.from = originalFrom;
       }
+      const listingHighlights = ['Raised drainage base', 'Weather-resistant resin'];
+      const listingSpecifications = { Material: 'Resin', Finish: 'Matte' };
       const created = await request(`/v1/catalog-management/merchant/${merchant}/products`, merchantUser, 'POST', {
-        title: 'Vendor photo listing', description: 'wrong details for admin review', categoryId: category, weightKg: null, dimensionsCm: 'wrong dimensions',
+        title: 'Vendor photo listing', description: 'Lightweight resin planter with a drainage base for balcony flowers.', categoryId: category, weightKg: null, dimensionsCm: 'wrong dimensions',
+        highlights: listingHighlights,
+        specifications: listingSpecifications,
         variants: [{sku: 'PHOTO-TEST', priceMinor: 20000, availableQuantity: 4}],
-        media: [{mediaUrl: imageUrl, mediaType: 'image'}],
+        media: [imageUrl, secondImageUrl].map((mediaUrl) => ({mediaUrl, mediaType: 'image'})),
       });
       assert.equal(created.status, 201, JSON.stringify(created.body));
+      assert.deepEqual(created.body.data.highlights, listingHighlights);
+      assert.deepEqual(created.body.data.specifications, listingSpecifications);
       const productId = created.body.data.id;
       const root = `/v1/catalog-management/products/${productId}`;
       const visible = async (filters = 'categorySlug=garden-outdoors&subCategorySlug=gardening-tools') =>
@@ -295,6 +305,8 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal(detail.status, 200, JSON.stringify(detail.body));
       assert.equal(detail.body.data.record.weightKg, null);
       assert.equal(detail.body.data.record.dimensionsCm, 'wrong dimensions');
+      assert.deepEqual(detail.body.data.record.highlights, listingHighlights);
+      assert.deepEqual(detail.body.data.record.specifications, listingSpecifications);
       await db.execute(sql`update merchants set registration_state='not_registered' where id=${merchant}`);
       const approved = await request(root + '/moderate', moderator, 'POST', {decision: 'publish', note: 'Photo reviewed and approved.'}, id(), {'If-Match': String(detail.body.data.record.version)});
       assert.equal(approved.status, 200, JSON.stringify(approved.body));
@@ -302,7 +314,7 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal(await cover(), imageUrl);
       assert.equal((await visible('categorySlug=garden-outdoors')).subCategorySlug, 'gardening-tools');
       assert.equal(await visible('categorySlug=garden-outdoors&subCategorySlug=planters-pots'), undefined);
-      assert.equal((await visible()).description, 'wrong details for admin review');
+      assert.equal((await visible()).description, 'Lightweight resin planter with a drainage base for balcony flowers.');
       assert.equal((await visible()).dimensionsCm, 'wrong dimensions');
       assert.equal((await request('/v1/catalog/products/' + productId, null)).status, 200);
       await db.execute(sql`update merchants set registration_state='registered' where id=${merchant}`);

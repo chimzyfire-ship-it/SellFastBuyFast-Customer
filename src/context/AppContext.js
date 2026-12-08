@@ -360,21 +360,22 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   };
 
   // Cart / Bag Methods with single-merchant enforcement
-  const addToCart = (product, color, size, overrideConflict = false) => {
+  const addToCart = (product, color, size, overrideConflict = false, quantity = 1) => {
+    const requestedQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
     if (cart.length > 0) {
       const currentMerchant = cart[0].product.merchantId || cart[0].product.merchant;
       if (currentMerchant !== (product.merchantId || product.merchant) && !overrideConflict) {
         // Trigger single-merchant conflict modal
-        setPendingConflictProduct({ product, color, size });
+        setPendingConflictProduct({ product, color, size, quantity: requestedQuantity });
         setIsMerchantConflictOpen(true);
         return false;
       }
     }
 
-    const line = { product, quantity: 1, color: color || product.colors?.[0], size: size || product.sizes?.[0] };
+    const line = { product, quantity: requestedQuantity, color: color || product.colors?.[0], size: size || product.sizes?.[0] };
     const key = bagLineKey(line);
     setCart(previous => previous.some(item => bagLineKey(item) === key)
-      ? previous.map(item => bagLineKey(item) === key ? { ...line, quantity: item.quantity + 1 } : item)
+      ? previous.map(item => bagLineKey(item) === key ? { ...line, quantity: item.quantity + requestedQuantity } : item)
       : [...previous, line]);
     showToast(`Added "${product.name}" to Bag`, 'success');
     return true;
@@ -382,11 +383,11 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
 
   const replaceCartWithProduct = () => {
     if (pendingConflictProduct) {
-      const { product, color, size } = pendingConflictProduct;
+      const { product, color, size, quantity = 1 } = pendingConflictProduct;
       setCart([
         {
           product,
-          quantity: 1,
+          quantity,
           color: color || product.colors?.[0],
           size: size || product.sizes?.[0],
         },

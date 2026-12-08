@@ -292,6 +292,8 @@ export const products = pgTable('products', {
   returnPolicy: text('return_policy').default('7_day_escrow').notNull(),
   warranty: text('warranty').default('30_days').notNull(),
   tags: text('tags').array().default([]).notNull(),
+  highlights: text('highlights').array().default([]).notNull(),
+  specifications: jsonb('specifications').$type<Record<string, string>>().default({}).notNull(),
   rejectionReason: text('rejection_reason'),
   moderatedBy: uuid('moderated_by').references(() => profiles.id),
   moderatedAt: timestamp('moderated_at', { withTimezone: true }),

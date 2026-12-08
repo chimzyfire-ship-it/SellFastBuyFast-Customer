@@ -1,5 +1,5 @@
 import AppModal from './AppModal';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -7,28 +7,37 @@ import {
   TouchableOpacity,
   Image,
   SafeAreaView,
-  Dimensions,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { useNavigation } from '../navigation/NavigationContext';
 
-const { width, height } = Dimensions.get('window');
-
 export default function ImageGalleryModal() {
   const { activeModal, closeModal } = useNavigation();
   const visible = activeModal?.name === 'image-gallery';
   const imageUrl = activeModal?.params?.imageUrl;
+  const images = activeModal?.params?.images?.length ? activeModal.params.images : (imageUrl ? [imageUrl] : []);
   const title = activeModal?.params?.title;
+  const initialIndex = Math.max(0, Math.min(Number(activeModal?.params?.initialIndex || 0), images.length - 1));
+  const { width, height } = useWindowDimensions();
+  const galleryRef = useRef(null);
+  const [activeIndex, setActiveIndex] = useState(initialIndex);
 
-  if (!visible || !imageUrl) return null;
+  useEffect(() => {
+    setActiveIndex(initialIndex);
+    galleryRef.current?.scrollTo({ x: initialIndex * width, animated: false });
+  }, [activeModal?.name, activeModal?.params?.initialIndex, width]);
 
-  const imageSource =
-    typeof imageUrl === 'number' || (typeof imageUrl === 'object' && !imageUrl?.uri)
-      ? imageUrl
-      : typeof imageUrl === 'string'
-      ? { uri: imageUrl }
-      : imageUrl;
+  if (!visible || !images.length) return null;
+
+  const imageSource = (value) =>
+    typeof value === 'number' || (typeof value === 'object' && !value?.uri)
+      ? value
+      : typeof value === 'string'
+        ? { uri: value }
+        : value;
 
   return (
     <AppModal onRequestClose={closeModal} visible={visible} animationType="fade" transparent={false}>
@@ -45,14 +54,25 @@ export default function ImageGalleryModal() {
         </View>
 
         {/* Fullscreen Image Container */}
-        <View style={styles.imageWrapper}>
-          <Image source={imageSource} style={styles.image} resizeMode="contain" />
-        </View>
+        <ScrollView
+          ref={galleryRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(event) => setActiveIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
+          style={styles.imageWrapper}
+        >
+          {images.map((source, index) => (
+            <View key={`${String(source)}-${index}`} style={{ width, height: height * 0.75 }}>
+              <Image source={imageSource(source)} style={styles.image} resizeMode="contain" />
+            </View>
+          ))}
+        </ScrollView>
 
         {/* Caption bar */}
         <View style={styles.captionBar}>
-          <Ionicons name="sparkles" size={14} color={COLORS.goldAccent} />
-          <Text style={styles.captionText}>Pinch or double tap to inspect detail craftsmanship</Text>
+          <Ionicons name="images-outline" size={14} color={COLORS.goldAccent} />
+          <Text style={styles.captionText}>{images.length > 1 ? `Photo ${activeIndex + 1} of ${images.length}` : 'Product photo'}</Text>
         </View>
       </SafeAreaView>
     </AppModal>
@@ -85,12 +105,10 @@ const styles = StyleSheet.create({
   },
   imageWrapper: {
     flex: 1,
-    alignItems: 'center',
-    justify: 'center',
   },
   image: {
-    width: width,
-    height: height * 0.75,
+    width: '100%',
+    height: '100%',
   },
   captionBar: {
     flexDirection: 'row',

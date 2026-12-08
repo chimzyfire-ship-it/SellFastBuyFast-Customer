@@ -6,11 +6,13 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const helperStart = source.indexOf('function productCategoryProfile(categoryName');
 const helperEnd = source.indexOf('function safeMediaUrl(value)', helperStart);
+const previewStart = source.indexOf('function refreshProductGalleryPreview()');
+const previewEnd = source.indexOf('\nasync function uploadProductMediaImage(file)', previewStart);
 const uploadStart = source.indexOf('async function uploadProductMediaImage(file)');
 const uploadEnd = source.indexOf("document.addEventListener('dragover'", uploadStart);
 function harness(upload = async () => ({ error: null }), dimensions = { width: 1200, height: 1200 }) {
   const nodes = new Map();
-  for (const id of ['prod-image', 'prod-image-file', 'prod-image-upload-status', 'cover-thumb-preview']) {
+  for (const id of ['prod-image', 'prod-image-file', 'prod-image-upload-status', 'cover-thumb-preview', 'product-gallery-preview', 'product-photo-count']) {
     nodes.set(id, { value: '', style: {}, dispatchEvent() {}, removeAttribute() {}, setAttribute() {} });
   }
   const submit = { disabled: false };
@@ -42,9 +44,10 @@ function harness(upload = async () => ({ error: null }), dimensions = { width: 1
     },
     api: async () => { signingCalls++; return { path: 'merchant-one/products/photo.png', token: 'signed', signedUrl: 'https://storage.invalid/upload', publicUrl: 'https://storage.invalid/photo.png' }; },
     showNotice: (message, type) => notices.push({ message, type }),
-    escapeHtml: (value) => value, icon: () => '', Event: class {}, console: { error() {} },
+    escapeHtml: (value) => value, escapeAttribute: (value) => value, safeMediaUrl: (value) => value,
+    icon: () => '', Event: class {}, console: { error() {} },
   });
-  vm.runInContext(source.slice(helperStart, helperEnd) + source.slice(uploadStart, uploadEnd), context);
+  vm.runInContext(source.slice(helperStart, helperEnd) + source.slice(previewStart, previewEnd) + source.slice(uploadStart, uploadEnd), context);
   return { run: (file) => context.uploadProductMediaImage(file), state, nodes, notices, submit, calls: () => signingCalls };
 }
 const photo = { name: 'photo.png', type: 'image/png', size: 1024 };
@@ -68,7 +71,12 @@ test('Storage failures preserve the previous photo and allow retrying the same f
   assert.equal(h.nodes.get('prod-image-file').value, '');
   assert.equal(h.notices.at(-1).type, 'error');
   await h.run(photo);
-  assert.equal(h.state.productDraft.imageUrl, 'https://storage.invalid/photo.png');
+  assert.equal(h.state.productDraft.imageUrl, 'https://storage.invalid/previous.png');
+  assert.deepEqual(Array.from(h.state.productDraft.media, (item) => item.mediaUrl), [
+    'https://storage.invalid/previous.png',
+    'https://storage.invalid/photo.png',
+  ]);
+  assert.equal(h.nodes.get('product-photo-count').className, 'status-pill status-pill-success');
 });
 
 test('Concurrent uploads are ignored and an upload cannot overwrite a different merchant draft', async () => {
@@ -93,7 +101,7 @@ test('A non-recommended image size uploads for Operations review instead of bloc
   assert.equal(h.state.productDraft.imageUrl, 'https://storage.invalid/photo.png');
   assert.equal(h.state.productDraft.imageValidation.valid, true);
   assert.equal(h.state.productDraft.imageValidation.meetsGridRecommendation, false);
-  assert.match(h.nodes.get('prod-image-upload-status').innerHTML, /Recommended for the customer app grid/);
+  assert.match(h.nodes.get('prod-image-upload-status').innerHTML, /Recommended shopper-grid guidance/);
 });
 
 test('Unsupported formats and oversized files never request an upload', async () => {

@@ -9,7 +9,7 @@ const migration = readFileSync(
   'utf8',
 );
 const teaPressMigration = readFileSync(
-  resolve(process.cwd(), '../../supabase/migrations/20261208000003_classify_glass_tea_press.sql'),
+  resolve(process.cwd(), '../../supabase/migrations/20261208000004_classify_glass_tea_press.sql'),
   'utf8',
 );
 

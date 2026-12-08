@@ -29,6 +29,7 @@ import {
   MediaUploadUrlSchema,
   extensionForMediaContentType,
   ProductStatus,
+  assertProductDetailContentReadyForSubmission,
   requiresRemoderation,
 } from './catalogManagement.policy.js';
 import { recordInventoryTransaction } from '../inventory/inventory.service.js';
@@ -41,6 +42,12 @@ const ReturnPolicySchema = z.enum(['7_day_escrow', 'inspection_only']);
 const WarrantySchema = z.enum(['no_warranty', '30_days', '6_months', '1_year']);
 const TagsSchema = z.array(z.string().trim().min(1).max(60)).max(20)
   .transform((tags) => [...new Set(tags.map((tag) => tag.toLowerCase()))]);
+const HighlightsSchema = z.array(z.string().trim().min(1).max(240)).max(8)
+  .transform((items) => [...new Set(items)]);
+const SpecificationsSchema = z.record(
+  z.string().trim().min(1).max(80),
+  z.string().trim().min(1).max(500),
+).refine((specifications) => Object.keys(specifications).length <= 20, 'At most 20 specifications are allowed.');
 const WeightKgSchema = z.number().finite().min(-9_999.99).max(9_999.99).nullable();
 
 const VariantSchema = z.object({
@@ -76,6 +83,8 @@ const CreateProductSchema = z.object({
   returnPolicy: ReturnPolicySchema.default('7_day_escrow'),
   warranty: WarrantySchema.default('30_days'),
   tags: TagsSchema.default([]),
+  highlights: HighlightsSchema.default([]),
+  specifications: SpecificationsSchema.default({}),
   variants: z.array(VariantSchema).min(1).max(100),
   media: z.array(MediaSchema).max(30).default([]),
 });
@@ -93,6 +102,8 @@ const UpdateProductSchema = z.object({
   returnPolicy: ReturnPolicySchema.optional(),
   warranty: WarrantySchema.optional(),
   tags: TagsSchema.optional(),
+  highlights: HighlightsSchema.optional(),
+  specifications: SpecificationsSchema.optional(),
 }).refine((value) => Object.keys(value).some(key => key !== 'expectedVersion'), 'At least one field is required.');
 const UpdateVariantSchema = z.object({
   sku: z.string().trim().max(80).optional().transform((sku) => sku || undefined),
@@ -271,6 +282,8 @@ catalogManagementRouter.post(
           returnPolicy: parsed.data.returnPolicy,
           warranty: parsed.data.warranty,
           tags: parsed.data.tags,
+          highlights: parsed.data.highlights,
+          specifications: parsed.data.specifications,
           currency: 'NGN',
           status: 'draft',
         }).returning();
@@ -700,6 +713,12 @@ catalogManagementRouter.post(
         media,
         weightKg: product.weightKg,
         dimensionsCm: product.dimensionsCm,
+      });
+      assertProductDetailContentReadyForSubmission({
+        description: product.description,
+        highlights: product.highlights ?? [],
+        specifications: product.specifications ?? {},
+        media,
       });
       const [updated] = await tx.update(products).set({ status: 'pending_approval', rejectionReason: null, updatedAt: new Date() })
         .where(eq(products.id, product.id)).returning();
