@@ -370,6 +370,8 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
         returnPolicy: products.returnPolicy,
         warranty: products.warranty,
         tags: products.tags,
+        highlights: products.highlights,
+        specifications: products.specifications,
         currency: products.currency,
         isFeatured: products.isFeatured,
         createdAt: products.createdAt,
@@ -380,6 +382,10 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
         merchantName: merchants.businessName,
         merchantSlug: merchants.slug,
         merchantVacationMode: merchants.vacationMode,
+        merchantVerified: sql<boolean>`exists (
+          select 1 from merchant_verifications mv
+          where mv.merchant_id = ${products.merchantId} and mv.status = 'approved'
+        )`,
         categoryName: sql<string | null>`coalesce(${parentCategory.name}, ${categories.name})`,
         categorySlug: sql<string | null>`coalesce(${parentCategory.slug}, ${categories.slug})`,
         subCategorySlug: sql<string | null>`case when ${categories.parentId} is not null then ${categories.slug} end`,
@@ -551,6 +557,10 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
         merchantName: merchants.businessName,
         merchantSlug: merchants.slug,
         merchantVacationMode: merchants.vacationMode,
+        merchantVerified: sql<boolean>`exists (
+          select 1 from merchant_verifications mv
+          where mv.merchant_id = ${products.merchantId} and mv.status = 'approved'
+        )`,
         categoryId: products.categoryId,
         categorySlug: sql<string | null>`coalesce(${parentCategory.slug}, ${categories.slug})`,
         subCategorySlug: sql<string | null>`case when ${categories.parentId} is not null then ${categories.slug} end`,
@@ -567,6 +577,9 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
         returnPolicy: products.returnPolicy,
         warranty: products.warranty,
         tags: products.tags,
+        highlights: products.highlights,
+        specifications: products.specifications,
+        productUnitsSold,
         currency: products.currency,
         isFeatured: products.isFeatured,
         createdAt: products.createdAt,

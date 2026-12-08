@@ -2003,6 +2003,40 @@ function renderCatalogueView() {
    VIEW 3: PRODUCT STUDIO (PRO MARKETPLACE LISTING STUDIO & MOBILE SIMULATOR)
    ========================================================================== */
 
+function parseLegacyProductDetails(description) {
+  const source = String(description || '');
+  const pattern = /\n{2}(Care instructions|Key Highlights|Product Specifications):\s*\n/g;
+  const matches = [...source.matchAll(pattern)];
+  if (!matches.length) return { description: source, highlights: [], specifications: {} };
+  const sections = new Map();
+  matches.forEach((match, index) => {
+    const start = match.index + match[0].length;
+    const end = matches[index + 1]?.index ?? source.length;
+    sections.set(match[1], source.slice(start, end).trim());
+  });
+  const highlights = (sections.get('Key Highlights') || '').split('\n')
+    .map((line) => line.replace(/^\s*[•*-]\s*/, '').trim()).filter(Boolean);
+  const specifications = {};
+  for (const line of (sections.get('Product Specifications') || '').split('\n')) {
+    const match = line.match(/^\s*[•*-]\s*([^:]{1,80}):\s*(.+?)\s*$/);
+    if (match) specifications[match[1].trim()] = match[2].trim();
+  }
+  if (sections.has('Care instructions')) specifications['Care instructions'] = sections.get('Care instructions');
+  return { description: source.slice(0, matches[0].index).trim(), highlights, specifications };
+}
+
+function parseProductSpecifications(text) {
+  const result = {};
+  for (const line of String(text || '').split('\n')) {
+    const separator = line.indexOf(':');
+    if (separator < 1) continue;
+    const label = line.slice(0, separator).trim();
+    const value = line.slice(separator + 1).trim();
+    if (label && value) result[label] = value;
+  }
+  return result;
+}
+
 function renderAddProductView() {
   const isEditing = Boolean(state.editingProductId);
   const existingProduct = state.editingProductId ? state.products.find((p) => String(p.id) === String(state.editingProductId)) : null;
@@ -2043,11 +2077,19 @@ function renderAddProductView() {
     `${variant.optionSize || ''}:${variant.optionColor || ''}`,
     variant,
   ]));
-  const bullet1 = draft.bullet1 || '';
-  const bullet2 = draft.bullet2 || '';
-  const bullet3 = draft.bullet3 || '';
-  const careInstructions = draft.careInstructions || '';
-  const imageUrl = draft.imageUrl || '';
+  const savedHighlights = Array.isArray(draft.highlights) ? draft.highlights : [];
+  const bullet1 = draft.bullet1 || savedHighlights[0] || '';
+  const bullet2 = draft.bullet2 || savedHighlights[1] || '';
+  const bullet3 = draft.bullet3 || savedHighlights[2] || '';
+  const savedSpecifications = draft.specifications || {};
+  const careInstructions = draft.careInstructions || savedSpecifications['Care instructions'] || '';
+  const specificationText = draft.specificationsText || Object.entries(savedSpecifications)
+    .filter(([key]) => key !== 'Care instructions')
+    .map(([key, value]) => `${key}: ${value}`).join('\n');
+  const galleryMedia = Array.isArray(draft.media)
+    ? draft.media.filter((item) => item?.mediaType !== 'video' && item?.mediaUrl)
+    : (draft.imageUrl ? [{ mediaUrl: draft.imageUrl, mediaType: 'image' }] : []);
+  const imageUrl = draft.imageUrl || galleryMedia[0]?.mediaUrl || '';
   const weightKg = draft.weightKg || '';
   const dimensionsCm = draft.dimensionsCm || '';
   const returnPolicy = draft.returnPolicy || '7_day_escrow';
@@ -2078,13 +2120,15 @@ function renderAddProductView() {
   // Quality score & readiness checklist
   const checkTitle = title.trim().length >= 10;
   const checkCategory = Boolean(categoryId);
-  const checkImage = isMediaUrlValid(imageUrl) && draft.imageValidation?.valid !== false;
+  const checkImage = galleryMedia.length >= 2 && galleryMedia.every((item) => isMediaUrlValid(item.mediaUrl));
   const checkPrice = previewPriceNum > 0;
   const checkStock = qtyNum > 0;
-  const checkDesc = description.trim().length >= 20 || (bullet1 && bullet2);
+  const checkDesc = description.trim().length >= 20;
+  const checkHighlights = Boolean(bullet1.trim() && bullet2.trim());
+  const checkSpecifications = Object.keys(parseProductSpecifications(specificationText)).length >= 2;
   const checkShipping = Boolean(weightKg && dimensionsCm);
-  const checksPassed = [checkTitle, checkCategory, checkImage, checkPrice, checkStock, checkDesc, checkShipping].filter(Boolean).length;
-  const qualityScore = Math.round((checksPassed / 7) * 100);
+  const checksPassed = [checkTitle, checkCategory, checkImage, checkPrice, checkStock, checkDesc, checkHighlights, checkSpecifications, checkShipping].filter(Boolean).length;
+  const qualityScore = Math.round((checksPassed / 9) * 100);
 
   const categoryProfile = productCategoryProfile(state.categories.find((c) => c.id === categoryId)?.name || '');
   const variantFields = productOptionFields(categoryProfile);
@@ -2195,25 +2239,35 @@ function renderAddProductView() {
           <div class="studio-section-body">
             <div class="product-upload-container">
               <!-- Native hidden file input for photo gallery / camera / file selector -->
-              <input type="file" id="prod-image-file" accept="image/jpeg,image/png,image/webp" style="display:none;" />
+              <input type="file" id="prod-image-file" accept="image/jpeg,image/png,image/webp" multiple style="display:none;" />
 
               <!-- Drag and drop / click upload area -->
               <div class="product-upload-dropzone" id="prod-image-dropzone" data-action="trigger-product-image-upload">
                 <div class="product-upload-icon-circle">
                   ${icon('upload')}
                 </div>
-                <div class="product-upload-title">Select or Take Product Photo</div>
+                <div class="product-upload-title">Add Product Photos</div>
                 <div class="product-upload-subtitle">
-                  Upload directly from your phone photo gallery, camera, or computer files. Images must comply with <a href="javascript:void(0)" data-action="open-photo-standards" style="color:var(--forest-700);text-decoration:underline;font-weight:600;">Marketplace Photography Standards</a> to be approved by Operations Admins.
+                  Upload at least 2 clear photos of the actual item from different angles. Choose them from your phone gallery or computer. Images must comply with <a href="javascript:void(0)" data-action="open-photo-standards" style="color:var(--forest-700);text-decoration:underline;font-weight:600;">Marketplace Photography Standards</a>.
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm" data-action="trigger-product-image-upload">
-                  ${icon('upload')} Choose Image from Device or Gallery
+                  ${icon('upload')} Choose Photos from Device or Gallery
                 </button>
                 <div class="product-upload-badges">
                   <span class="product-upload-badge highlight">Allowed Formats: JPG, PNG, WebP</span>
                   <span class="product-upload-badge">Max: 5 MB</span>
                   <span class="product-upload-badge" id="product-photo-rule-short">Category-aware image rules</span>
                 </div>
+              </div>
+              <div id="product-gallery-summary" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <strong style="font-size:12px;color:var(--ink-primary);">Listing photo gallery</strong>
+                <span id="product-photo-count" class="status-pill ${galleryMedia.length >= 2 ? 'status-pill-success' : 'status-pill-warning'}">${galleryMedia.length} / 2 photos</span>
+              </div>
+              <div id="product-gallery-preview" style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px;">
+                ${galleryMedia.map((item, index) => {
+                  const url = safeMediaUrl(item.mediaUrl);
+                  return url ? `<div style="width:68px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--border-light);background:var(--page-subtle);position:relative;"><img src="${escapeAttribute(url)}" alt="Product view ${index + 1}" style="width:100%;height:100%;object-fit:cover;" /><span style="position:absolute;left:3px;bottom:3px;border-radius:5px;padding:2px 4px;background:rgba(10,61,44,.82);color:#fff;font-size:8px;">${index === 0 ? 'Cover' : `View ${index + 1}`}</span></div>` : '';
+                }).join('')}
               </div>
 
               <!-- Upload Status / Progress -->
@@ -2239,7 +2293,7 @@ function renderAddProductView() {
                   </p>
                   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                     <button type="button" class="btn btn-quiet btn-xs" data-action="trigger-product-image-upload">
-                      ${icon('camera')} Change Photo
+                      ${icon('camera')} Add More Photos
                     </button>
                     <button type="button" class="btn btn-quiet btn-xs" data-action="open-photo-standards">
                       ${icon('book-open')} Read Guidelines & Examples
@@ -2413,24 +2467,29 @@ function renderAddProductView() {
             <div class="form-group">
               <label class="form-label">
                 <span>Key Feature Highlights (Bullet Points)</span>
-                <span class="field-help">Displayed prominently on mobile app product page</span>
+                <span class="field-help">Add at least 2 accurate benefits or features. Do not include claims you cannot verify.</span>
               </label>
               <div style="display:flex;flex-direction:column;gap:8px;">
-                <input class="input" id="prod-bullet1" name="bullet1" placeholder="• Material: 100% Genuine Handcrafted Italian Leather" value="${escapeAttribute(bullet1)}" />
-                <input class="input" id="prod-bullet2" name="bullet2" placeholder="• Insole & Sole: Memory foam cushioning with non-skid traction" value="${escapeAttribute(bullet2)}" />
-                <input class="input" id="prod-bullet3" name="bullet3" placeholder="• Craftsmanship: Goodyear welted construction for durability" value="${escapeAttribute(bullet3)}" />
+                <input class="input" id="prod-bullet1" name="bullet1" placeholder="e.g. Adjustable shoulder strap" value="${escapeAttribute(bullet1)}" />
+                <input class="input" id="prod-bullet2" name="bullet2" placeholder="e.g. Interior zip pocket" value="${escapeAttribute(bullet2)}" />
+                <input class="input" id="prod-bullet3" name="bullet3" placeholder="e.g. Includes a storage pouch" value="${escapeAttribute(bullet3)}" />
               </div>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="prod-desc">Product description</label>
               <textarea class="textarea" id="prod-desc" name="description" placeholder="Example: Lightweight blue canvas sneakers with a cushioned insole. Best for everyday wear. Includes original box." style="min-height:110px;">${escapeHtml(description)}</textarea>
-              <span class="field-help">This appears below the image on the product page.</span>
+              <span class="field-help">Write at least 20 characters. This appears in About This Item.</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="prod-specifications">Item specifications</label>
+              <textarea class="textarea" id="prod-specifications" name="specificationsText" placeholder="One accurate item detail per line, for example:\nMaterial: Cotton\nFit: Relaxed\nCare: Machine wash cold" style="min-height:105px;">${escapeHtml(specificationText)}</textarea>
+              <span class="field-help">Add at least 2 item-specific details. Only include facts you can confirm; suitable details depend on the category.</span>
             </div>
             <div class="form-group">
               <label class="form-label" for="prod-care">Care instructions (optional)</label>
               <textarea class="textarea" id="prod-care" name="careInstructions" placeholder="Example: Wipe with a damp cloth. Air dry away from direct heat." style="min-height:78px;">${escapeHtml(careInstructions)}</textarea>
-              <span class="field-help">Shoppers see this below the product description.</span>
+              <span class="field-help">Shown with the product specifications.</span>
             </div>
 
             <div class="grid-2col">
@@ -2479,7 +2538,7 @@ function renderAddProductView() {
             <div class="quality-checklist-card">
               <div class="quality-header">
                 <div class="quality-title">${icon('check-square')} Marketplace Moderation Readiness</div>
-                <span style="font-size:11px;font-weight:700;color:var(--ink-muted);" id="quality-count-text">${checksPassed}/7 Checks complete</span>
+                <span style="font-size:11px;font-weight:700;color:var(--ink-muted);" id="quality-count-text">${checksPassed}/9 Checks complete</span>
               </div>
               <div class="quality-items-list">
                 <div class="quality-item ${checkTitle ? 'passed' : 'missing'}" id="chk-title">
@@ -2489,7 +2548,7 @@ function renderAddProductView() {
                   ${icon(checkCategory ? 'check' : 'circle')} Category chosen
                 </div>
                 <div class="quality-item ${checkImage ? 'passed' : 'missing'}" id="chk-img">
-                  ${icon(checkImage ? 'check' : 'circle')} Photo meets category rules
+                  ${icon(checkImage ? 'check' : 'circle')} Two product photos added
                 </div>
                 <div class="quality-item ${checkPrice ? 'passed' : 'missing'}" id="chk-price">
                   ${icon(checkPrice ? 'check' : 'circle')} Selling price added
@@ -2498,7 +2557,13 @@ function renderAddProductView() {
                   ${icon(checkStock ? 'check' : 'circle')} Sellable quantity added
                 </div>
                 <div class="quality-item ${checkDesc ? 'passed' : 'missing'}" id="chk-desc">
-                  ${icon(checkDesc ? 'check' : 'circle')} Description or key highlights added
+                  ${icon(checkDesc ? 'check' : 'circle')} Product description added
+                </div>
+                <div class="quality-item ${checkHighlights ? 'passed' : 'missing'}" id="chk-highlights">
+                  ${icon(checkHighlights ? 'check' : 'circle')} Two product highlights added
+                </div>
+                <div class="quality-item ${checkSpecifications ? 'passed' : 'missing'}" id="chk-specifications">
+                  ${icon(checkSpecifications ? 'check' : 'circle')} Two item specifications added
                 </div>
                 <div class="quality-item ${weightKg && dimensionsCm ? 'passed' : 'missing'}" id="chk-shipping">
                   ${icon(weightKg && dimensionsCm ? 'check' : 'circle')} Packed weight and size added
@@ -4362,7 +4427,10 @@ async function markAllNotificationsAsRead() {
 function loadProductIntoStudio(prod, isFix = false) {
   if (!prod) return;
   const variant = prod.variants?.[0];
-  const media = prod.media?.find((m) => m.mediaType === 'image');
+  const media = (prod.media || []).filter((m) => m.mediaType === 'image');
+  const legacyContent = parseLegacyProductDetails(prod.description);
+  const specifications = { ...legacyContent.specifications, ...(prod.specifications || {}) };
+  const highlights = prod.highlights?.length ? prod.highlights : legacyContent.highlights;
   const isRejected = prod.status === 'rejected' || isFix;
   state.editingProductId = prod.id;
   state.productDraft = {
@@ -4380,8 +4448,16 @@ function loadProductIntoStudio(prod, isFix = false) {
     selectedSizes: [...new Set((prod.variants || []).map((item) => item.optionSize).filter(Boolean))],
     selectedColors: [...new Set((prod.variants || []).map((item) => item.optionColor).filter(Boolean))],
     variantMatrix: prod.variants || [],
-    description: prod.description || '',
-    imageUrl: media?.mediaUrl || '',
+    description: legacyContent.description || '',
+    highlights,
+    bullet1: highlights[0] || '',
+    bullet2: highlights[1] || '',
+    bullet3: highlights[2] || '',
+    specifications,
+    specificationsText: Object.entries(specifications).filter(([key]) => key !== 'Care instructions').map(([key, value]) => `${key}: ${value}`).join('\n'),
+    careInstructions: specifications['Care instructions'] || '',
+    media,
+    imageUrl: media[0]?.mediaUrl || '',
     weightKg: prod.weightKg == null ? '' : String(prod.weightKg),
     dimensionsCm: prod.dimensionsCm || '',
     returnPolicy: prod.returnPolicy || '7_day_escrow',
@@ -4843,7 +4919,10 @@ document.addEventListener('click', async (event) => {
     const prod = state.products.find((p) => p.id === productId);
     if (prod) {
       const variant = prod.variants?.[0];
-      const media = prod.media?.find((m) => m.mediaType === 'image')?.mediaUrl || '';
+      const media = (prod.media || []).filter((m) => m.mediaType === 'image');
+      const legacyContent = parseLegacyProductDetails(prod.description);
+      const specifications = { ...legacyContent.specifications, ...(prod.specifications || {}) };
+      const highlights = prod.highlights?.length ? prod.highlights : legacyContent.highlights;
       state.editingProductId = prod.id;
       state.productDraft = {
         title: prod.title,
@@ -4856,8 +4935,16 @@ document.addEventListener('click', async (event) => {
         comparePriceNaira: String((prod.comparePriceMinor || 0) / 100),
         availableQuantity: String(variant?.availableQuantity ?? 10),
         lowStockThreshold: '3',
-        description: prod.description || '',
-        imageUrl: media,
+        description: legacyContent.description || '',
+        highlights,
+        bullet1: highlights[0] || '',
+        bullet2: highlights[1] || '',
+        bullet3: highlights[2] || '',
+        specifications,
+        specificationsText: Object.entries(specifications).filter(([key]) => key !== 'Care instructions').map(([key, value]) => `${key}: ${value}`).join('\n'),
+        careInstructions: specifications['Care instructions'] || '',
+        media,
+        imageUrl: media[0]?.mediaUrl || '',
       };
       state.activeView = 'add-product';
       state.simMode = 'detail';
@@ -5554,7 +5641,7 @@ document.addEventListener('input', (event) => {
   }
 
   // Live sync of Product Studio Shopper Preview & Realtime Calculators
-  if (['prod-title', 'prod-category', 'prod-price', 'prod-compare-price', 'prod-stock', 'prod-image', 'prod-brand', 'prod-bullet1', 'prod-bullet2', 'prod-bullet3', 'prod-desc', 'prod-care', 'prod-weight', 'prod-dims'].includes(event.target.id)) {
+  if (['prod-title', 'prod-category', 'prod-price', 'prod-compare-price', 'prod-stock', 'prod-image', 'prod-brand', 'prod-bullet1', 'prod-bullet2', 'prod-bullet3', 'prod-desc', 'prod-specifications', 'prod-care', 'prod-weight', 'prod-dims'].includes(event.target.id)) {
     const enteredTitle = document.getElementById('prod-title')?.value || '';
     const titleVal = enteredTitle || 'Your product name';
     const brandVal = document.getElementById('prod-brand')?.value || 'Your brand';
@@ -5566,6 +5653,7 @@ document.addEventListener('input', (event) => {
     const b2 = document.getElementById('prod-bullet2')?.value?.trim();
     const b3 = document.getElementById('prod-bullet3')?.value?.trim();
     const descVal = document.getElementById('prod-desc')?.value?.trim() || '';
+    const specificationsVal = document.getElementById('prod-specifications')?.value || '';
     const careVal = document.getElementById('prod-care')?.value?.trim() || '';
     const weightVal = document.getElementById('prod-weight')?.value?.trim() || '';
     const dimensionsVal = document.getElementById('prod-dims')?.value?.trim() || '';
@@ -5651,10 +5739,13 @@ document.addEventListener('input', (event) => {
 
     // Quality Score Checklist
     const isTitleOk = enteredTitle.trim().length >= 10;
-    const isImgOk = Boolean(safeUrl(imgVal) || imgVal?.startsWith('assets/')) && state.productDraft?.imageValidation?.valid !== false;
+    const galleryItems = (state.productDraft?.media || []).filter((item) => item?.mediaType !== 'video' && item?.mediaUrl);
+    const isImgOk = galleryItems.length >= 2 && galleryItems.every((item) => isMediaUrlValid(item.mediaUrl));
     const isPriceOk = priceVal > 0;
     const isStockOk = stockVal > 0;
-    const isDescOk = descVal.length >= 20 || (b1 && b2);
+    const isDescOk = descVal.length >= 20;
+    const isHighlightsOk = Boolean(b1 && b2);
+    const isSpecificationsOk = Object.keys(parseProductSpecifications(specificationsVal)).length >= 2;
 
     const updateChk = (id, ok, label) => {
       const el = document.getElementById(id);
@@ -5664,18 +5755,20 @@ document.addEventListener('input', (event) => {
     };
 
     updateChk('chk-title', isTitleOk, 'Title Length (10+ characters)');
-    updateChk('chk-img', isImgOk, '1:1 High-Res Media Loaded');
+    updateChk('chk-img', isImgOk, 'Two product photos added');
     updateChk('chk-price', isPriceOk, 'Valid Retail Naira Price');
     updateChk('chk-stock', isStockOk, 'Inventory Units Configured');
-    updateChk('chk-desc', isDescOk, 'Specifications & Bullet Highlights');
+    updateChk('chk-desc', isDescOk, 'Product description added');
+    updateChk('chk-highlights', isHighlightsOk, 'Two product highlights added');
+    updateChk('chk-specifications', isSpecificationsOk, 'Two item specifications added');
     updateChk('chk-shipping', Boolean(weightVal && dimensionsVal), 'Packed weight and size added');
 
     const catSelected = Boolean(document.getElementById('prod-category')?.value);
-    const passedCount = [isTitleOk, catSelected, isImgOk, isPriceOk, isStockOk, isDescOk, Boolean(weightVal && dimensionsVal)].filter(Boolean).length;
-    const scorePct = Math.round((passedCount / 7) * 100);
+    const passedCount = [isTitleOk, catSelected, isImgOk, isPriceOk, isStockOk, isDescOk, isHighlightsOk, isSpecificationsOk, Boolean(weightVal && dimensionsVal)].filter(Boolean).length;
+    const scorePct = Math.round((passedCount / 9) * 100);
 
     const countText = document.getElementById('quality-count-text');
-    if (countText) countText.textContent = `${passedCount}/7 Checks complete`;
+    if (countText) countText.textContent = `${passedCount}/9 Checks complete`;
 
     const scorePill = document.getElementById('quality-score-pill');
     if (scorePill) {
@@ -5769,9 +5862,16 @@ document.addEventListener('change', (event) => {
   }
 
   if (event.target.id === 'prod-image-file') {
-    const file = event.target.files?.[0];
-    if (file) {
-      uploadProductMediaImage(file);
+    const files = Array.from(event.target.files || []);
+    if (files.length) {
+      const currentCount = state.productDraft?.media?.filter((item) => item?.mediaType !== 'video').length || 0;
+      if (currentCount + files.length > 30) {
+        showNotice('A listing can include up to 30 photos. Select fewer images.', 'error');
+      } else {
+        void (async () => {
+          for (const file of files) await uploadProductMediaImage(file);
+        })();
+      }
     }
     return;
   }
@@ -5795,6 +5895,23 @@ document.addEventListener('change', (event) => {
     render();
   }
 });
+
+function refreshProductGalleryPreview() {
+  const gallery = document.getElementById('product-gallery-preview');
+  const count = document.getElementById('product-photo-count');
+  const media = (state.productDraft?.media || []).filter((item) => item?.mediaType !== 'video' && item?.mediaUrl);
+  if (gallery) {
+    gallery.innerHTML = media.map((item, index) => {
+      const url = safeMediaUrl(item.mediaUrl);
+      if (!url) return '';
+      return `<div style="width:68px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--border-light);background:var(--page-subtle);position:relative;"><img src="${escapeAttribute(url)}" alt="Product view ${index + 1}" style="width:100%;height:100%;object-fit:cover;" /><span style="position:absolute;left:3px;bottom:3px;border-radius:5px;padding:2px 4px;background:rgba(10,61,44,.82);color:#fff;font-size:8px;">${index === 0 ? 'Cover' : `View ${index + 1}`}</span></div>`;
+    }).join('');
+  }
+  if (count) {
+    count.textContent = `${media.length} / 2 photos`;
+    count.className = `status-pill ${media.length >= 2 ? 'status-pill-success' : 'status-pill-warning'}`;
+  }
+}
 
 async function uploadProductMediaImage(file) {
   if (!file || state.isUploadingProductImage || state.busy) return;
@@ -5840,7 +5957,7 @@ async function uploadProductMediaImage(file) {
     ...dimensions,
     profile: profile.key,
   };
-  const uploadBtn = document.querySelector('[data-action="trigger-product-image-upload"]');
+  const uploadBtn = document.querySelector('#product-form button[data-action="trigger-product-image-upload"]');
   const uploadStatus = document.getElementById('prod-image-upload-status');
 
   try {
@@ -5879,34 +5996,38 @@ async function uploadProductMediaImage(file) {
     // Step 3: Populate imageUrl input and preview thumbnails
     const publicUrl = uploadRes.publicUrl;
     if (state.merchant?.id !== merchantId || state.productDraft !== draft) return;
-    draft.imageUrl = publicUrl;
+    draft.media ||= draft.imageUrl ? [{ mediaUrl: draft.imageUrl, mediaType: 'image', sortOrder: 0 }] : [];
+    const isCover = !draft.media.some((item) => item.mediaType === 'image');
+    draft.media.push({ mediaUrl: publicUrl, mediaType: 'image', sortOrder: draft.media.length, altText: draft.title || '' });
+    if (isCover) draft.imageUrl = publicUrl;
     const imgInput = document.getElementById('prod-image');
     const thumbPreview = document.getElementById('cover-thumb-preview');
     const cardMockImg = document.getElementById('preview-card-img') || document.getElementById('mockup-cover-img');
     const detailMockImg = document.getElementById('detail-hero-img') || document.getElementById('mockup-detail-img');
     if (imgInput) {
-      imgInput.value = publicUrl;
+      imgInput.value = draft.imageUrl;
       imgInput.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    if (thumbPreview) thumbPreview.src = publicUrl;
+    if (thumbPreview && draft.imageUrl) thumbPreview.src = draft.imageUrl;
     thumbPreview?.removeAttribute('hidden');
     document.getElementById('cover-thumb-empty')?.setAttribute('hidden', '');
-    if (cardMockImg) cardMockImg.src = publicUrl;
-    if (detailMockImg) detailMockImg.src = publicUrl;
+    if (isCover && cardMockImg) cardMockImg.src = draft.imageUrl;
+    if (isCover && detailMockImg) detailMockImg.src = draft.imageUrl;
+    refreshProductGalleryPreview();
 
     if (state.productDraft) {
-      state.productDraft.imageUrl = publicUrl;
+      state.productDraft.imageUrl = draft.imageUrl;
     }
 
     if (uploadStatus) {
       uploadStatus.style.display = 'flex';
       uploadStatus.innerHTML = meetsGridRecommendation
-        ? `${icon('check-circle')} <span style="color:var(--forest-900);font-weight:600;">${escapeHtml(file.name)} (${dimensions.width} × ${dimensions.height}px) matches the shopper-grid guidance.</span>`
-        : `${icon('alert-triangle')} <span style="color:var(--gold-700);font-weight:600;">${escapeHtml(file.name)} is ${dimensions.width} × ${dimensions.height}px. Recommended for the customer app grid: ${escapeHtml(profile.label)}. It was uploaded and will be shown to Operations for review.</span>`;
+        ? `${icon('check-circle')} <span style="color:var(--forest-900);font-weight:600;">Added ${escapeHtml(file.name)} (${dimensions.width} × ${dimensions.height}px). ${draft.media.filter((item) => item.mediaType === 'image').length} product photos uploaded.</span>`
+        : `${icon('alert-triangle')} <span style="color:var(--gold-700);font-weight:600;">Added ${escapeHtml(file.name)} (${dimensions.width} × ${dimensions.height}px). Recommended shopper-grid guidance: ${escapeHtml(profile.label)}. Operations will review it.</span>`;
     }
     showNotice(meetsGridRecommendation
-      ? 'Product image uploaded successfully!'
-      : 'Product image uploaded. Its dimensions are outside the shopper-grid recommendation, so Operations will review it.', meetsGridRecommendation ? 'success' : 'warning');
+      ? 'Product photo added successfully.'
+      : 'Product photo added. It is outside the shopper-grid recommendation and will be reviewed by Operations.', meetsGridRecommendation ? 'success' : 'warning');
   } catch (err) {
     console.error('Image upload failed:', err);
     if (uploadStatus) {
@@ -5921,7 +6042,7 @@ async function uploadProductMediaImage(file) {
     document.querySelectorAll('#product-form button[type="submit"], #product-form [data-action="save-as-draft"]').forEach((button) => { button.disabled = Boolean(state.busy); });
     if (uploadBtn) {
       uploadBtn.disabled = false;
-      uploadBtn.innerHTML = `${icon('upload')} Choose Image from Device or Gallery`;
+      uploadBtn.innerHTML = `${icon('upload')} Choose Photos from Device or Gallery`;
     }
   }
 }
@@ -5946,10 +6067,15 @@ document.addEventListener('drop', (event) => {
   if (dropzone) {
     event.preventDefault();
     dropzone.classList.remove('drag-over');
-    const file = event.dataTransfer?.files?.[0];
-    if (file) {
-      uploadProductMediaImage(file);
+    const files = Array.from(event.dataTransfer?.files || []);
+    const currentCount = state.productDraft?.media?.filter((item) => item?.mediaType !== 'video').length || 0;
+    if (currentCount + files.length > 30) {
+      showNotice('A listing can include up to 30 photos. Select fewer images.', 'error');
+      return;
     }
+    void (async () => {
+      for (const file of files) await uploadProductMediaImage(file);
+    })();
   }
 });
 
@@ -6392,6 +6518,7 @@ document.addEventListener('submit', async (event) => {
     const dimensionsCm = form.elements.dimensionsCm?.value.trim() || '';
     const returnPolicy = form.elements.returnPolicy?.value || '7_day_escrow';
     const warranty = form.elements.warranty?.value || '30_days';
+    const specificationsText = form.elements.specificationsText?.value || '';
     const submitForReview = form.elements.submitForReview.checked;
     const variantMode = state.productDraft?.variantMode || 'single';
     const categoryName = state.categories.find((category) => category.id === categoryId)?.name || '';
@@ -6433,33 +6560,48 @@ document.addEventListener('submit', async (event) => {
     // an Operations moderator approves it.
     if (!title || !brand || (weightKgNumber !== null && (!Number.isFinite(weightKgNumber) || Math.abs(weightKgNumber) > 9999.99)) ||
       !Number.isFinite(priceNaira) || !Number.isSafeInteger(priceMinor) || priceNaira < 0 ||
-      (imageUrl && !isMediaUrlValid(imageUrl)) || variants.length === 0 || variants.some((variant) =>
+      variants.length === 0 || variants.some((variant) =>
         !Number.isSafeInteger(variant.priceMinor) || variant.priceMinor < 0 ||
         !Number.isSafeInteger(variant.availableQuantity) || variant.availableQuantity < 0
       )) {
-      if (imageUrl && !isMediaUrlValid(imageUrl)) {
-        state.formError = 'Please upload a product photo from your device or gallery, or provide a valid image URL.';
-      } else {
-        state.formError = 'Please add a product name and use numeric price and whole-number stock values. Packed weight and size are optional for review.';
-      }
+      state.formError = 'Please add a product name and use numeric price and whole-number stock values. Packed weight and size are optional for review.';
       render();
       return;
     }
 
-    const bulletsList = [bullet1, bullet2, bullet3].filter(Boolean);
-    const formattedDescription = [
-      description,
-      careInstructions ? `\n\nCare instructions:\n${careInstructions}` : '',
-      bulletsList.length > 0 ? `\n\nKey Highlights:\n${bulletsList.map((b) => `• ${b}`).join('\n')}` : '',
-      `\n\nProduct Specifications:\n• Brand: ${brand}\n• Condition: ${condition.replace('_', ' ')}\n• Tags: ${tags}\n• Weight: ${weightKg}kg\n• Dimensions: ${dimensionsCm}\n• Return Guarantee: ${returnPolicy.replace(/_/g, ' ')}\n• Warranty: ${warranty.replace(/_/g, ' ')}`,
-    ].join('').trim();
+    const bulletsList = [...new Set([bullet1, bullet2, bullet3].map((item) => item.trim()).filter(Boolean))];
+    const specifications = parseProductSpecifications(specificationsText);
+    if (careInstructions) specifications['Care instructions'] = careInstructions;
+    const galleryMedia = (Array.isArray(state.productDraft?.media)
+      ? state.productDraft.media
+      : (imageUrl ? [{ mediaUrl: imageUrl, mediaType: 'image', sortOrder: 0 }] : []))
+      .filter((item) => item?.mediaType !== 'video' && item?.mediaUrl);
+    const filledSpecificationCount = Object.keys(parseProductSpecifications(specificationsText)).length;
+
+    if (galleryMedia.some((item) => !isMediaUrlValid(item.mediaUrl))) {
+      state.formError = 'One or more product photos have an invalid address. Re-upload those photos before saving.';
+      render();
+      return;
+    }
+
+    if (submitForReview) {
+      const missingDetails = [];
+      if (description.length < 20) missingDetails.push('a product description of at least 20 characters');
+      if (galleryMedia.length < 2) missingDetails.push('at least 2 clear photos from different angles');
+      if (bulletsList.length < 2) missingDetails.push('at least 2 product highlights');
+      if (filledSpecificationCount < 2) missingDetails.push('at least 2 item-specific specifications');
+      if (missingDetails.length) {
+        state.formError = `Before submitting for review, add ${missingDetails.join(', ')}. You can save this listing as a draft while you finish.`;
+        render();
+        return;
+      }
+    }
 
     if (state.editingProductId) {
       const prodId = state.editingProductId;
       const existingProduct = state.products.find((p) => p.id === prodId);
       const isRejected = existingProduct?.status === 'rejected';
       const variantId = existingProduct?.variants?.[0]?.id;
-      const imageMedia = existingProduct?.media?.find((m) => m.mediaType === 'image');
 
       await performServerAction('update-product', async () => {
         try {
@@ -6468,7 +6610,7 @@ document.addEventListener('submit', async (event) => {
             idempotencyScope: 'catalog-update',
             body: {
               title,
-              description: formattedDescription,
+              description,
               categoryId: categoryId || null,
               brand,
               condition,
@@ -6478,6 +6620,8 @@ document.addEventListener('submit', async (event) => {
               returnPolicy,
               warranty,
               tags: tagList,
+              highlights: bulletsList,
+              specifications,
             },
           });
           if ((existingProduct?.variants?.length ?? 0) !== variants.length) {
@@ -6506,18 +6650,20 @@ document.addEventListener('submit', async (event) => {
               ]);
             }));
           }
-          const mediaUpdate = !imageUrl ? null : imageMedia?.id
-            ? await api(`/v1/catalog-management/media/${imageMedia.id}`, {
-                method: 'PATCH',
-                idempotencyScope: 'catalog-media-update',
-                body: { mediaUrl: imageUrl, altText: title },
-              })
-            : await api(`/v1/catalog-management/products/${prodId}/media`, {
-                method: 'POST',
-                idempotencyScope: 'catalog-media-create',
-                body: { mediaUrl: imageUrl, mediaType: 'image', altText: title, sortOrder: 0 },
-              });
-          if (submitForReview && (productUpdate?.status === 'draft' || mediaUpdate?.productStatus === 'draft' || isRejected)) {
+          const unregisteredMedia = galleryMedia.filter((item) => !item.id);
+          for (const [index, item] of unregisteredMedia.entries()) {
+            await api(`/v1/catalog-management/products/${prodId}/media`, {
+              method: 'POST',
+              idempotencyScope: `catalog-media-create-${index}`,
+              body: {
+                mediaUrl: item.mediaUrl,
+                mediaType: 'image',
+                altText: title,
+                sortOrder: galleryMedia.indexOf(item),
+              },
+            });
+          }
+          if (submitForReview && (productUpdate?.status === 'draft' || isRejected || existingProduct?.status === 'draft')) {
             await api(`/v1/catalog-management/products/${prodId}/submit`, {
               method: 'POST',
               idempotencyScope: 'catalog-submit',
@@ -6530,7 +6676,7 @@ document.addEventListener('submit', async (event) => {
         state.editingProductId = null;
         state.productDraft = null;
         state.activeView = 'catalogue';
-      }, isRejected ? 'Product updated and resubmitted for Operations moderation.' : 'Product specifications updated successfully.');
+      }, submitForReview ? 'Product updated and submitted for Operations moderation.' : 'Product specifications saved as a private draft.');
       return;
     }
 
@@ -6545,15 +6691,22 @@ document.addEventListener('submit', async (event) => {
             title,
             brand,
             condition,
-            description: formattedDescription,
+            description,
             comparePriceMinor,
             weightKg: weightKgNumber,
             dimensionsCm,
             returnPolicy,
             warranty,
             tags: tagList,
+            highlights: bulletsList,
+            specifications,
             variants,
-            media: imageUrl ? [{ mediaUrl: imageUrl, mediaType: 'image', altText: title, sortOrder: 0 }] : [],
+            media: galleryMedia.map((item, index) => ({
+              mediaUrl: item.mediaUrl,
+              mediaType: 'image',
+              altText: title,
+              sortOrder: index,
+            })),
           },
         });
         state.editingProductId = created.id;

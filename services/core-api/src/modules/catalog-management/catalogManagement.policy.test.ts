@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AppError } from '../../lib/errors.js';
 import {
+  assertProductDetailContentReadyForSubmission,
   assertProductReadyForSubmission,
   assertProductTransition,
   requiresRemoderation,
@@ -35,6 +36,25 @@ test('allows Operations to review incomplete submissions and remoderates listing
   assert.equal(requiresRemoderation({ title: 'Updated product title' }), true);
   assert.equal(requiresRemoderation({ condition: 'open_box' }), true);
   assert.equal(requiresRemoderation({ tags: ['leather', 'formal'] }), true);
+});
+
+test('requires two product photos, a description, highlights, and item specifications for submission', () => {
+  const complete = {
+    description: 'Lightweight canvas sneakers with a cushioned insole for everyday wear.',
+    highlights: ['Cushioned insole', 'Breathable canvas upper'],
+    specifications: { Material: 'Canvas', Fit: 'Regular' },
+    media: [{ mediaType: 'image' }, { mediaType: 'image' }],
+  };
+  assert.doesNotThrow(() => assertProductDetailContentReadyForSubmission(complete));
+
+  assert.throws(() => assertProductDetailContentReadyForSubmission({
+    ...complete,
+    media: [{ mediaType: 'image' }],
+  }), /at least 2 clear product photos/);
+  assert.throws(() => assertProductDetailContentReadyForSubmission({
+    ...complete,
+    specifications: { Material: 'Canvas', 'Care instructions': 'Wipe clean' },
+  }), /at least 2 item-specific specifications/);
 });
 
 test('rejects publishing without moderation and editing a pending product', () => {

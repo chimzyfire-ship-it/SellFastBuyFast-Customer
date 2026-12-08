@@ -46,11 +46,13 @@ export function requiresRemoderation(patch: {
   returnPolicy?: string;
   warranty?: string;
   tags?: string[];
+  highlights?: string[];
+  specifications?: Record<string, string>;
 }): boolean {
   return patch.title !== undefined || patch.description !== undefined || patch.categoryId !== undefined || patch.brandId !== undefined ||
     patch.brand !== undefined || patch.condition !== undefined || patch.weightKg !== undefined ||
     patch.dimensionsCm !== undefined || patch.returnPolicy !== undefined || patch.warranty !== undefined ||
-    patch.tags !== undefined;
+    patch.tags !== undefined || patch.highlights !== undefined || patch.specifications !== undefined;
 }
 
 export function assertProductReadyForSubmission(input: {
@@ -67,4 +69,27 @@ export function assertProductReadyForSubmission(input: {
   // make the publish/reject decision after seeing the original submission.
   // The typed input is retained here as the explicit moderation contract.
   void input;
+}
+
+export function assertProductDetailContentReadyForSubmission(input: {
+  description: string | null;
+  highlights: string[];
+  specifications: Record<string, string>;
+  media: Array<{ mediaType: string }>;
+}): void {
+  if (!input.description?.trim() || input.description.trim().length < 20) {
+    throw errors.validation('Add a product description of at least 20 characters before submitting this listing.');
+  }
+  const imageCount = input.media.filter((item) => item.mediaType === 'image').length;
+  if (imageCount < 2) {
+    throw errors.validation('Add at least 2 clear product photos from different views before submitting this listing.');
+  }
+  if (input.highlights.filter((item) => item.trim()).length < 2) {
+    throw errors.validation('Add at least 2 product highlights before submitting this listing.');
+  }
+  const specificationCount = Object.entries(input.specifications)
+    .filter(([label, value]) => label.trim() && label.trim().toLowerCase() !== 'care instructions' && value.trim()).length;
+  if (specificationCount < 2) {
+    throw errors.validation('Add at least 2 item-specific specifications before submitting this listing.');
+  }
 }

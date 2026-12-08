@@ -242,7 +242,7 @@ export async function detailRecord(section: string, id: string, actor: Actor) {
   };
   if (section === "catalogue") {
     const [shipping] = await query(
-      sql`select weight_kg::text as "weightKg",dimensions_cm as "dimensionsCm",return_policy::text as "returnPolicy",warranty::text as warranty from products where id=${id}`,
+      sql`select weight_kg::text as "weightKg",dimensions_cm as "dimensionsCm",return_policy::text as "returnPolicy",warranty::text as warranty,highlights,specifications from products where id=${id}`,
     );
     if (shipping) data.record = { ...record, ...shipping };
     data.media = await query(

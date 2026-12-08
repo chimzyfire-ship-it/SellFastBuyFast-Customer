@@ -14,6 +14,37 @@ function mockOrThrow(fallback, error) {
   throw error;
 }
 
+function splitLegacyProductContent(description) {
+  const source = String(description || '');
+  const sectionPattern = /\n{2}(Care instructions|Key Highlights|Product Specifications):\s*\n/g;
+  const matches = [...source.matchAll(sectionPattern)];
+  if (!matches.length) return { description: source, highlights: [], specifications: {} };
+
+  const sections = new Map();
+  matches.forEach((match, index) => {
+    const start = match.index + match[0].length;
+    const end = matches[index + 1]?.index ?? source.length;
+    sections.set(match[1], source.slice(start, end).trim());
+  });
+  const highlights = (sections.get('Key Highlights') || '')
+    .split('\n')
+    .map((line) => line.replace(/^\s*[•*-]\s*/, '').trim())
+    .filter(Boolean);
+  const specifications = {};
+  for (const line of (sections.get('Product Specifications') || '').split('\n')) {
+    const match = line.match(/^\s*[•*-]\s*([^:]{1,80}):\s*(.+?)\s*$/);
+    if (match) specifications[match[1].trim()] = match[2].trim();
+  }
+  return {
+    description: source.slice(0, matches[0].index).trim(),
+    highlights,
+    specifications: {
+      ...specifications,
+      ...(sections.has('Care instructions') ? { 'Care instructions': sections.get('Care instructions') } : {}),
+    },
+  };
+}
+
 export async function fetchLiveCategories() {
   try {
     const data = await apiRequest('/v1/catalog/categories?root=true', { auth: false });
@@ -75,6 +106,7 @@ function formatProduct(product) {
   const variant = variants.find(item => Number(item.availableQuantity) > 0) || variants[0];
   const priceMinor = Number(variant?.priceMinor ?? product.basePriceMinor);
   const images = (product.media || []).filter(item => item.mediaType !== 'video').map(item => item.mediaUrl);
+  const legacyContent = splitLegacyProductContent(product.description);
   return {
     id: product.id,
     variants, images, priceMinor,
@@ -94,10 +126,22 @@ function formatProduct(product) {
     formattedPrice: `₦ ${(priceMinor / 100).toLocaleString()}`,
     merchant: product.merchantName,
     merchantId: product.merchantId,
+    merchantSlug: product.merchantSlug,
+    merchantVerified: Boolean(product.merchantVerified),
     badge: product.isFeatured ? 'Featured' : null,
     image: images[0] || null,
-    description: product.description,
-    colors: variant?.optionColor ? [variant.optionColor] : [],
+    description: legacyContent.description,
+    highlights: product.highlights?.length ? product.highlights : legacyContent.highlights,
+    specifications: { ...legacyContent.specifications, ...(product.specifications || {}) },
+    condition: product.condition,
+    sku: variant?.sku || null,
+    weightKg: product.weightKg,
+    dimensionsCm: product.dimensionsCm,
+    returnPolicy: product.returnPolicy,
+    warranty: product.warranty,
+    ratingAverage: product.ratingAverage ?? null,
+    reviewCount: Number(product.reviewCount || 0),
+    colors: variant?.optionColor ? [variant.optionColor] : (product.variants?.length ? [] : (product.colors || [])),
     sizes: [variant?.optionSize || variant?.title || 'Standard'],
     inStock: Number(variant?.availableQuantity || 0) > 0,
     discountPercent: product.comparePriceMinor > priceMinor

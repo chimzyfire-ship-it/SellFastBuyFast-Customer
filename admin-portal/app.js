@@ -564,23 +564,31 @@ function catalogueReview(data, actions) {
   const primaryLabel = primaryMedia ? (primaryMedia.alt || primaryMedia.label || record.title || "Product photo") : "";
 
   const rawDesc = String(record.description || "");
-  let cleanDesc = rawDesc;
-  let highlights = [];
-  let parsedSpecs = [];
-
-  const highlightsMatch = rawDesc.match(/Key Highlights:\s*([\s\S]*?)(?=Product Specifications:|Care instructions:|$)/i);
-  if (highlightsMatch) {
-    highlights = highlightsMatch[1].split(/\n/).map((l) => l.replace(/^•\s*/, "").trim()).filter(Boolean);
-    cleanDesc = cleanDesc.replace(highlightsMatch[0], "");
+  const sectionPattern = /\n{2}(Care instructions|Key Highlights|Product Specifications):\s*\n/g;
+  const sectionMatches = [...rawDesc.matchAll(sectionPattern)];
+  const legacySections = new Map();
+  sectionMatches.forEach((match, index) => {
+    const start = match.index + match[0].length;
+    const end = sectionMatches[index + 1]?.index ?? rawDesc.length;
+    legacySections.set(match[1], rawDesc.slice(start, end).trim());
+  });
+  const cleanDesc = sectionMatches.length ? rawDesc.slice(0, sectionMatches[0].index).trim() : rawDesc.trim();
+  const legacyHighlights = (legacySections.get("Key Highlights") || "")
+    .split(/\n/).map((line) => line.replace(/^\s*[•*-]\s*/, "").trim()).filter(Boolean);
+  const legacySpecs = [];
+  for (const line of (legacySections.get("Product Specifications") || "").split(/\n/)) {
+    const match = line.match(/^\s*[•*-]\s*([^:]{1,80}):\s*(.+?)\s*$/);
+    if (match) legacySpecs.push(`${match[1].trim()}: ${match[2].trim()}`);
   }
-
-  const specsMatch = rawDesc.match(/Product Specifications:\s*([\s\S]*?)(?=Care instructions:|Key Highlights:|$)/i);
-  if (specsMatch) {
-    parsedSpecs = specsMatch[1].split(/\n/).map((l) => l.replace(/^•\s*/, "").trim()).filter(Boolean);
-    cleanDesc = cleanDesc.replace(specsMatch[0], "");
-  }
-
-  cleanDesc = cleanDesc.trim();
+  const legacyCare = legacySections.get("Care instructions");
+  if (legacyCare) legacySpecs.push(`Care instructions: ${legacyCare}`);
+  const highlights = Array.isArray(record.highlights) && record.highlights.length
+    ? record.highlights
+    : legacyHighlights;
+  const structuredSpecs = record.specifications && typeof record.specifications === "object" && !Array.isArray(record.specifications)
+    ? Object.entries(record.specifications).map(([label, value]) => `${label}: ${value}`)
+    : [];
+  const parsedSpecs = structuredSpecs.length ? structuredSpecs : legacySpecs;
 
   return `
     <div class="catalogue-review-component">
