@@ -126,8 +126,28 @@ export default function OnboardingScreen() {
   const renderSlideItem = ({ item }) => {
     const isShoppingSlide = item.id === '1';
     const isPaymentSlide = item.id === '2';
-    const copyTop = isShoppingSlide ? height * 0.34 : height * 0.44;
+    const copyTop = isShoppingSlide ? height * 0.38 : height * 0.44;
     const copyBottom = footerHeight + insets.bottom + (isShoppingSlide ? 28 : 22);
+    const gradientColors = isShoppingSlide
+      ? [
+          'rgba(0, 45, 32, 0)',
+          'rgba(0, 45, 32, 0.08)',
+          'rgba(0, 45, 32, 0.38)',
+          'rgba(0, 45, 32, 0.72)',
+          'rgba(0, 45, 32, 0.94)',
+          DEEP_GREEN,
+        ]
+      : [
+          'rgba(0, 45, 32, 0)',
+          'rgba(0, 45, 32, 0.03)',
+          'rgba(0, 45, 32, 0.2)',
+          'rgba(0, 45, 32, 0.56)',
+          'rgba(0, 45, 32, 0.9)',
+          DEEP_GREEN,
+        ];
+    const gradientLocations = isShoppingSlide
+      ? [0, 0.05, 0.18, 0.45, 0.75, 1]
+      : [0, 0.12, 0.31, 0.53, 0.78, 1];
 
     return (
       <View style={[styles.slideItem, { width, height }]}>
@@ -141,17 +161,10 @@ export default function OnboardingScreen() {
         />
 
         <LinearGradient
-          colors={[
-            'rgba(0, 45, 32, 0)',
-            'rgba(0, 45, 32, 0.03)',
-            'rgba(0, 45, 32, 0.2)',
-            'rgba(0, 45, 32, 0.56)',
-            'rgba(0, 45, 32, 0.9)',
-            DEEP_GREEN,
-          ]}
-          locations={[0, 0.12, 0.31, 0.53, 0.78, 1]}
+          colors={gradientColors}
+          locations={gradientLocations}
           pointerEvents="none"
-          style={[styles.gradientOverlay, { height: height * 0.62 }]}
+          style={[styles.gradientOverlay, { height: height * (isShoppingSlide ? 0.66 : 0.62) }]}
         />
 
         <View
@@ -176,8 +189,6 @@ export default function OnboardingScreen() {
           ) : (
             <Text style={[styles.titleText, styles.deliveryTitle]}>{item.title}</Text>
           )}
-
-          {isShoppingSlide && <View style={styles.shoppingTitleUnderline} />}
 
           <Text
             style={[
@@ -330,7 +341,7 @@ const styles = StyleSheet.create({
   },
   shoppingTextContent: {
     alignItems: 'flex-start',
-    paddingRight: 58,
+    paddingRight: 72,
   },
   centeredTextContent: {
     alignItems: 'center',
@@ -355,30 +366,13 @@ const styles = StyleSheet.create({
   },
   shoppingTitle: {
     width: '100%',
-    marginBottom: 0,
-    color: BRAND_GREEN,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontSize: 28,
-    fontWeight: '800',
-    lineHeight: 34,
-    letterSpacing: -0.85,
     textAlign: 'left',
-    textShadowColor: 'transparent',
-    textShadowRadius: 0,
   },
   shoppingTitleAccent: {
     color: BRAND_GOLD,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-  },
-  shoppingTitleUnderline: {
-    width: 116,
-    height: 3,
-    marginTop: 5,
-    marginBottom: 12,
-    borderRadius: 2,
-    backgroundColor: BRAND_GOLD,
-    transform: [{ rotate: '-2deg' }],
+    fontFamily: 'PlayfairDisplay-Bold',
+    fontWeight: '700',
+    fontStyle: 'italic',
   },
   paymentTitle: {
     maxWidth: '100%',
@@ -398,9 +392,12 @@ const styles = StyleSheet.create({
   },
   shoppingDescription: {
     width: '100%',
-    color: '#103D2F',
+    color: 'rgba(255, 255, 255, 0.92)',
     textAlign: 'left',
     paddingHorizontal: 0,
+    textShadowColor: 'rgba(0, 0, 0, 0.32)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   centeredDescription: {
     color: 'rgba(255, 255, 255, 0.92)',
