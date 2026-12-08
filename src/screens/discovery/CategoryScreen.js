@@ -104,11 +104,15 @@ export default function CategoryScreen() {
     }
   };
 
-  const openCategoryListing = (subCategory) => {
+  const openCategoryListing = ({ subCategory, section } = {}) => {
     navigate('category', {
       categorySlug: activeCategorySlug,
       view: 'listing',
       query: productSearch || query || undefined,
+      ...(section ? {
+        sectionTitle: section.title,
+        sectionSlugs: section.subcategories.map(item => item.slug).join(','),
+      } : {}),
       ...(subCategory ? {
         subCategorySlug: subCategory.slug,
         subCategoryName: subCategory.name,
@@ -130,7 +134,7 @@ export default function CategoryScreen() {
     <SafeAreaView style={styles.safeContainer}>
       {listingMode ? (
         <CategoryListingScreen
-          key={JSON.stringify([activeCategorySlug, currentRoute.params?.subCategorySlug || null])}
+          key={JSON.stringify([activeCategorySlug, currentRoute.params?.subCategorySlug, currentRoute.params?.sectionSlugs])}
           categorySlug={activeCategorySlug}
           categoryName={activeCategoryTitle}
           taxonomy={taxonomyData}
@@ -279,18 +283,18 @@ export default function CategoryScreen() {
                 )}
                 {activeCategorySlug && (
                   <>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`View all products in ${activeCategoryTitle}`}
-                      style={styles.seeAllBanner}
-                      activeOpacity={0.85}
-                      onPress={() => openCategoryListing()}
-                    >
-                      <Text style={styles.seeAllBannerText}>
-                        View all products
-                      </Text>
-                      <Ionicons name="chevron-forward" size={16} color="#1A1D1A" />
-                    </TouchableOpacity>
+                    <View style={styles.departmentHeader}>
+                      <Text accessibilityRole="header" style={styles.departmentTitle}>{activeCategoryTitle}</Text>
+                      <TouchableOpacity
+                        accessibilityRole="link"
+                        accessibilityLabel={`View all products in ${activeCategoryTitle}`}
+                        style={styles.sectionSeeAll}
+                        onPress={() => openCategoryListing()}
+                      >
+                        <Text style={styles.sectionSeeAllText}>Shop all</Text>
+                        <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
+                      </TouchableOpacity>
+                    </View>
 
                     {!taxonomyData && (
                       <View style={styles.searchPending} accessibilityState={{ busy: true }}>
@@ -312,40 +316,56 @@ export default function CategoryScreen() {
                       </View>
                     )}
 
-                    {sectionsToDisplay.map((section) => {
+                    {sectionsToDisplay.map(section => {
                       const columns = screenWidth - sidebarWidth < 300 ? 2 : section.columns || 3;
-                      const itemWidthPercent = columns === 2 ? '48%' : '31%';
 
                       return (
                         <View key={section.id} style={styles.sectionBlock}>
                           <View style={styles.sectionHeaderRow}>
-                            <Text style={styles.sectionTitle}>{section.title}</Text>
-                            {section.showSeeAll && (
-                              <TouchableOpacity accessibilityRole="button" activeOpacity={0.7} onPress={() => openCategoryListing()}>
+                            <Text accessibilityRole="header" style={styles.sectionTitle}>{section.title}</Text>
+                            {!section.isUngrouped && (
+                              <TouchableOpacity
+                                accessibilityRole="link"
+                                accessibilityLabel={`View all products in ${section.title}`}
+                                style={styles.sectionSeeAll}
+                                onPress={() => openCategoryListing({ section })}
+                              >
                                 <Text style={styles.sectionSeeAllText}>View all</Text>
+                                <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
                               </TouchableOpacity>
                             )}
                           </View>
 
-                          <View style={styles.subcatGrid}>
-                            {section.subcategories.map((sub) => {
+                          <View style={section.isUngrouped ? styles.subcategoryList : styles.subcatGrid}>
+                            {section.subcategories.map(sub => {
+                              const icon = Object.hasOwn(CATEGORY_ICONS, sub.icon) ? sub.icon : 'grid-outline';
                               return (
                                 <TouchableOpacity
                                   key={sub.id}
-                                  style={[
-                                    styles.subcatCard,
-                                    { width: itemWidthPercent },
-                                  ]}
-                                  activeOpacity={0.8}
-                                  onPress={() => openCategoryListing(sub)}
-                                  accessibilityRole="button"
+                                  style={section.isUngrouped
+                                    ? styles.subcategoryRow
+                                    : [styles.subcatCard, { width: columns === 2 ? '48%' : '31%' }]}
+                                  activeOpacity={0.72}
+                                  onPress={() => openCategoryListing({ subCategory: sub })}
+                                  accessibilityRole="link"
                                   accessibilityLabel={`Browse ${sub.name}`}
                                 >
-                                  <View style={styles.subcatImageContainer}>
-                                    {sub.image ? <Image source={{ uri: sub.image }} style={styles.subcatImage} resizeMode="cover" />
-                                      : <Ionicons name={Object.hasOwn(CATEGORY_ICONS, sub.icon) ? sub.icon : 'grid-outline'} size={22} color={COLORS.emeraldPrimary} />}
-                                  </View>
-                                  <Text style={styles.subcatName}>{sub.name}</Text>
+                                  {section.isUngrouped ? (
+                                    <>
+                                      <View style={styles.subcategoryIcon}>
+                                        <CategoryCover uri={sub.coverImageUrl} icon={icon} size={17} />
+                                      </View>
+                                      <Text style={styles.subcategoryLabel}>{sub.name}</Text>
+                                      <Ionicons name="chevron-forward" size={14} color={COLORS.textSecondary} />
+                                    </>
+                                  ) : (
+                                    <>
+                                      <View style={styles.subcatImageContainer}>
+                                        <CategoryCover uri={sub.coverImageUrl || sub.image} icon={icon} size={24} />
+                                      </View>
+                                      <Text style={styles.subcatName}>{sub.name}</Text>
+                                    </>
+                                  )}
                                 </TouchableOpacity>
                               );
                             })}
@@ -365,10 +385,18 @@ export default function CategoryScreen() {
   );
 }
 
+function CategoryCover({ uri, icon, size }) {
+  const [failedUri, setFailedUri] = useState(null);
+  if (uri && failedUri !== uri) {
+    return <Image source={{ uri }} style={styles.subcatImage} resizeMode="cover" onError={() => setFailedUri(uri)} />;
+  }
+  return <Ionicons name={icon} size={size} color={COLORS.emeraldPrimary} />;
+}
+
 const styles = StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.background,
   },
   headerBar: {
     flexDirection: 'row',
@@ -377,9 +405,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: Platform.OS === 'android' ? 10 : 6,
     paddingBottom: 8,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
+    backgroundColor: COLORS.background,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.border,
   },
   sidebarToggle: {
     width: 44,
@@ -474,96 +502,112 @@ const styles = StyleSheet.create({
   },
   contentPane: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.background,
   },
   contentScroll: {
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 24,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 28,
   },
-  seeAllBanner: {
+  departmentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FAF8F4',
-    borderWidth: 1,
-    borderColor: '#ECE7DD',
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 14,
+    gap: 8,
+    marginBottom: 10,
   },
-  seeAllBannerText: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
-    letterSpacing: 0.3,
+  departmentTitle: {
+    flex: 1,
+    fontFamily: 'PlayfairDisplay-SemiBold',
+    fontSize: 24,
+    lineHeight: 30,
+    color: COLORS.emeraldPrimary,
   },
   sectionBlock: {
-    marginBottom: 18,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#F0ECE4',
-    padding: 10,
+    marginBottom: 22,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3EFE8',
-    marginBottom: 10,
+    gap: 8,
+    minHeight: 44,
+    marginBottom: 6,
   },
   sectionTitle: {
-    fontSize: 12,
+    flex: 1,
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
-    letterSpacing: 0.4,
+    color: COLORS.textPrimary,
+  },
+  sectionSeeAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 44,
   },
   sectionSeeAllText: {
     fontSize: 11.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
     color: COLORS.emeraldPrimary,
-    letterSpacing: 0.2,
   },
   subcatGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 12,
+    columnGap: '3%',
+    rowGap: 14,
   },
   subcatCard: {
-    alignItems: 'center',
-    paddingVertical: 4,
+    minHeight: 48,
   },
   subcatImageContainer: {
     width: '100%',
-    aspectRatio: 1,
-    backgroundColor: '#F8F6F0',
-    borderRadius: 8,
+    aspectRatio: 1.24,
+    backgroundColor: COLORS.imageBg,
+    borderRadius: 14,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: '#ECE7DE',
+    marginBottom: 7,
   },
   subcatImage: {
     width: '100%',
     height: '100%',
   },
   subcatName: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#2F322D',
-    textAlign: 'center',
-    lineHeight: 14,
-    paddingHorizontal: 2,
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    color: COLORS.textPrimary,
+    lineHeight: 17,
+  },
+  subcategoryList: {
+    gap: 7,
+  },
+  subcategoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  subcategoryIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: COLORS.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  subcategoryLabel: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans-SemiBold',
+    color: COLORS.textPrimary,
+    lineHeight: 17,
   },
   searchPending: {
     flexDirection: 'row',

@@ -71,17 +71,20 @@ export default function CategoryListingScreen({
   const [request, setRequest] = useState({ key: null, after: null });
   const [status, setStatus] = useState(initialSnapshot ? 'ready' : 'loading');
 
+  const sectionSlugs = selectedCategorySlug === categorySlug ? currentRoute.params?.sectionSlugs : undefined;
+  const sectionTitle = sectionSlugs ? currentRoute.params?.sectionTitle : null;
+  const sectionMembers = useMemo(() => sectionSlugs?.split(','), [sectionSlugs]);
   const activeTaxonomy = selectedCategorySlug === categorySlug
     ? taxonomy
     : listingTaxonomy?.slug === selectedCategorySlug ? listingTaxonomy : null;
   const subcategories = useMemo(() => {
     const seen = new Set();
     return (activeTaxonomy?.sections || []).flatMap(section => section.subcategories || []).filter(item => {
-      if (!item.slug || seen.has(item.slug)) return false;
+      if (!item.slug || seen.has(item.slug) || (sectionMembers && !sectionMembers.includes(item.slug))) return false;
       seen.add(item.slug);
       return true;
     });
-  }, [activeTaxonomy]);
+  }, [activeTaxonomy, sectionMembers]);
   const selectedSubCategoryName = subcategories.find(item => item.slug === selectedSubCategory)?.name
     || (selectedCategorySlug === categorySlug && selectedSubCategory !== 'all' ? initialSubCategoryName : null);
   const selectedCategoryName = selectedCategorySlug === 'all'
@@ -96,8 +99,8 @@ export default function CategoryListingScreen({
     'new-arrivals': 'New arrivals',
     'top-selling': 'Top selling items',
   })[discoveryMode];
-  const pageTitle = selectedSubCategoryName || discoveryTitle || selectedCategoryName;
-  const collectionTitle = discoveryTitle || (selectedCategorySlug === 'all' ? 'All products' : `All ${selectedCategoryName}`);
+  const pageTitle = selectedSubCategoryName || sectionTitle || discoveryTitle || selectedCategoryName;
+  const collectionTitle = sectionTitle || discoveryTitle || (selectedCategorySlug === 'all' ? 'All products' : `All ${selectedCategoryName}`);
   const effectiveSort = discoveryMode === 'new-arrivals' ? 'newest'
     : discoveryMode === 'top-sellers' ? 'top-sellers'
       : discoveryMode === 'top-selling' ? 'best-selling'
@@ -107,7 +110,7 @@ export default function CategoryListingScreen({
   const maxPriceMinor = filters.maxPriceNaira ? Math.round(Number(filters.maxPriceNaira) * 100) : undefined;
   const localMode = discoveryMode === 'recently-viewed' || discoveryMode === 'customer-saves';
   const queryKey = JSON.stringify([
-    selectedCategorySlug, selectedSubCategory, appliedSearch, discoveryMode, effectiveSort,
+    selectedCategorySlug, selectedSubCategory, sectionSlugs, appliedSearch, discoveryMode, effectiveSort,
     filters.brand, filters.color, minPriceMinor, maxPriceMinor, effectiveDiscount, filters.stock,
   ]);
   const after = request.key === queryKey ? request.after : null;
@@ -145,6 +148,7 @@ export default function CategoryListingScreen({
     fetchCatalogFilterOptions({
       categorySlug: selectedCategorySlug,
       subCategorySlug: selectedSubCategory === 'all' ? undefined : selectedSubCategory,
+      sectionSlugs,
       q: appliedSearch || undefined,
     }).then(options => {
       if (active) {
@@ -158,7 +162,7 @@ export default function CategoryListingScreen({
       }
     });
     return () => { active = false; };
-  }, [selectedCategorySlug, selectedSubCategory, appliedSearch]);
+  }, [selectedCategorySlug, selectedSubCategory, sectionSlugs, appliedSearch]);
 
   useEffect(() => {
     let active = true;
@@ -223,6 +227,7 @@ export default function CategoryListingScreen({
     fetchLiveProducts({
       categorySlug: selectedCategorySlug === 'all' ? undefined : selectedCategorySlug,
       subCategorySlug: selectedSubCategory === 'all' ? undefined : selectedSubCategory,
+      sectionSlugs,
       q: appliedSearch || undefined,
       sortBy: effectiveSort,
       brand: filters.brand || undefined,
@@ -293,10 +298,10 @@ export default function CategoryListingScreen({
         && (maxPriceMinor === undefined || price <= maxPriceMinor);
       const matchesDiscount = !effectiveDiscount || Number(product.comparePriceMinor || 0) > price;
       const matchesStock = filters.stock === 'all' || Boolean(product.inStock) === (filters.stock === 'in-stock');
-      return matchesCategory && matchesSubcategory && matchesSearch && matchesBrand && matchesColor
+      return matchesCategory && matchesSubcategory && (!sectionMembers || sectionMembers.includes(product.subCategory)) && matchesSearch && matchesBrand && matchesColor
         && matchesPrice && matchesDiscount && matchesStock;
     });
-  }, [discoveryMode, recentlyViewed, savedProducts, appliedSearch, selectedCategorySlug, selectedSubCategory, filters, minPriceMinor, maxPriceMinor, effectiveDiscount]);
+  }, [discoveryMode, recentlyViewed, savedProducts, appliedSearch, selectedCategorySlug, selectedSubCategory, sectionMembers, filters, minPriceMinor, maxPriceMinor, effectiveDiscount]);
   const isHolidayDealProduct = product => Number(product.comparePriceMinor || 0) > Number(product.priceMinor || 0)
     && activeCampaigns.some(campaign => {
       const label = `${campaign.title || ''} ${campaign.placement || ''}`;

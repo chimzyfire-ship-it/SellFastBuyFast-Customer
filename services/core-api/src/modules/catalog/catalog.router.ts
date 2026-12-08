@@ -5,7 +5,7 @@ import { db } from '../../db/client.js';
 import { categories, products, productVariants, productMedia, merchants, inventoryLevels, orderLines, orders } from '../../db/schema.js';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
-import { eq, and, or, gt, gte, lte, inArray, isNull, isNotNull, ilike, sql } from 'drizzle-orm';
+import { eq, and, or, gt, gte, lte, inArray, isNull, isNotNull, ilike, sql, getTableColumns } from 'drizzle-orm';
 
 export const catalogRouter = Router();
 
@@ -55,7 +55,21 @@ catalogRouter.get('/categories/:slug/taxonomy', async (req: Request, res: Respon
     }
 
     const subcategories = await db
-      .select()
+      .select({
+        ...getTableColumns(categories),
+        coverImageUrl: sql<string | null>`(
+          select media.media_url
+          from products listing
+          join merchants store on store.id = listing.merchant_id
+          join product_media media on media.product_id = listing.id
+          where listing.category_id = categories.id
+            and listing.status = 'published' and store.status = 'active'
+            and media.media_type = 'image'
+          order by listing.is_featured desc, listing.created_at desc,
+            listing.id, media.sort_order, media.id
+          limit 1
+        )`,
+      })
       .from(categories)
       .where(and(eq(categories.parentId, category.id), eq(categories.isActive, true)))
       .orderBy(categories.sortOrder);
@@ -118,7 +132,13 @@ catalogRouter.get('/categories', async (req: Request, res: Response) => {
 });
 
 const parentCategory = alias(categories, 'parent_category');
+const sectionSlugsQuery = z.string().max(1000)
+  .transform(value => value.split(','))
+  .pipe(z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).min(1).max(20))
+  .optional();
+
 const pageQuery = z.object({
+  sectionSlugs: sectionSlugsQuery,
   pageSize: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).optional(),
   after: z.string().max(300).optional(),
   merchantId: z.string().uuid().optional(),
@@ -225,7 +245,7 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
   try {
     const { categoryId, categorySlug, subCategorySlug, featured, search } = req.query;
     const {
-      pageSize, after, merchantId, q, sortBy, minPriceMinor, maxPriceMinor,
+      pageSize, after, merchantId, q, sortBy, minPriceMinor, maxPriceMinor, sectionSlugs,
       brand, color, discounted, inStock,
     } = pageQuery.parse(req.query);
     if (after && !pageSize) throw errors.validation('A page size is required with a cursor.');
@@ -247,6 +267,7 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
     if (typeof subCategorySlug === 'string' && subCategorySlug) {
       conditions.push(isNotNull(categories.parentId), eq(categories.slug, subCategorySlug));
     }
+    if (sectionSlugs) conditions.push(isNotNull(categories.parentId), inArray(categories.slug, sectionSlugs));
     if (merchantId) conditions.push(eq(products.merchantId, merchantId));
     if (q) {
       // Match the existing GIN index, including prefixes while shoppers type.
@@ -396,7 +417,8 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
 // GET /v1/catalog/products/filter-options
 catalogRouter.get('/products/filter-options', async (req: Request, res: Response) => {
   try {
-    const { categorySlug, subCategorySlug, q } = z.object({
+    const { categorySlug, subCategorySlug, sectionSlugs, q } = z.object({
+      sectionSlugs: sectionSlugsQuery,
       categorySlug: z.string().trim().min(1).max(80).optional(),
       subCategorySlug: z.string().trim().min(1).max(80).optional(),
       q: z.string().trim().min(1).max(120).optional(),
@@ -406,6 +428,7 @@ catalogRouter.get('/products/filter-options', async (req: Request, res: Response
       conditions.push(or(eq(categories.slug, categorySlug), eq(parentCategory.slug, categorySlug))!);
     }
     if (subCategorySlug) conditions.push(isNotNull(categories.parentId), eq(categories.slug, subCategorySlug));
+    if (sectionSlugs) conditions.push(isNotNull(categories.parentId), inArray(categories.slug, sectionSlugs));
     if (q) {
       const tokens = q.match(/[\p{L}\p{N}]+/gu) ?? [];
       const term = tokens.join(' ');

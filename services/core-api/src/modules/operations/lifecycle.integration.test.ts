@@ -234,7 +234,7 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       for (const root of categories) {
         const response = await request('/v1/catalog/categories/' + root.slug + '/taxonomy', null);
         assert.equal(response.status, 200, JSON.stringify(response.body));
-        assert.deepEqual(response.body.data.subcategories, root.subcategories);
+        assert.deepEqual(response.body.data.subcategories.map((child: any) => child.id), root.subcategories.map((child: any) => child.id));
       }
       const garden = categories.find((root: any) => root.slug === 'garden-outdoors');
       const category = garden.subcategories.find((child: any) => child.slug === 'gardening-tools').id;
@@ -274,6 +274,9 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       const visible = async (filters = 'categorySlug=garden-outdoors&subCategorySlug=gardening-tools') =>
         (await request('/v1/catalog/products?' + filters, null)).body.data.find((p: any) => p.id === productId);
       assert.equal(await visible(), undefined);
+      const cover = async () => (await request('/v1/catalog/categories/garden-outdoors/taxonomy', null))
+        .body.data.subcategories.find((child: any) => child.slug === 'gardening-tools').coverImageUrl;
+      assert.equal(await cover(), null);
       assert.equal((await request(root + '/submit', merchantUser, 'POST', {})).status, 200);
       assert.equal(await visible(), undefined);
       const queue = await request('/v1/catalog-management/moderation/queue', moderator);
@@ -287,6 +290,7 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       const approved = await request(root + '/moderate', moderator, 'POST', {decision: 'publish', note: 'Photo reviewed and approved.'}, id(), {'If-Match': String(detail.body.data.record.version)});
       assert.equal(approved.status, 200, JSON.stringify(approved.body));
       assert.equal((await visible()).media[0].mediaUrl, imageUrl);
+      assert.equal(await cover(), imageUrl);
       assert.equal((await visible('categorySlug=garden-outdoors')).subCategorySlug, 'gardening-tools');
       assert.equal(await visible('categorySlug=garden-outdoors&subCategorySlug=planters-pots'), undefined);
       assert.equal((await visible()).description, 'wrong details for admin review');
@@ -678,6 +682,12 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       const filtered = await request(path + '&subCategorySlug=dresses&pageSize=1', null);
       assert.deepEqual(filtered.body.data.items.map((p: any) => [p.id, p.categorySlug, p.subCategorySlug]), [[dress, 'fashion', 'dresses']]);
       assert.equal(filtered.body.data.nextCursor, null);
+      const group = '&sectionSlugs=dresses,shirts-polos';
+      const scoped = await request(path + group, null);
+      assert.deepEqual(scoped.body.data.map((p: any) => p.id).sort(), [dress, jacket].sort());
+      const scopedChild = await request(path + group + '&subCategorySlug=dresses', null);
+      assert.deepEqual(scopedChild.body.data.map((p: any) => p.id), [dress]);
+      assert.equal((await request(path + '&sectionSlugs=dresses,', null)).status, 400);
       const mismatch = await request('/v1/catalog/products?categorySlug=electronics&subCategorySlug=dresses&pageSize=1', null);
       assert.deepEqual(mismatch.body.data, { items: [], nextCursor: null });
       const first = (await request(path + '&pageSize=2', null)).body.data;
