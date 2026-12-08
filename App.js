@@ -202,7 +202,7 @@ function AppContent() {
   }
 
   const showTopHeader = ['home'].includes(currentRoute.name);
-  const showBottomNav = ['home', 'search', 'account'].includes(currentRoute.name)
+  const showBottomNav = ['home', 'search', 'category', 'account'].includes(currentRoute.name)
     || (currentRoute.name === 'saved' && routeHistory.length === 1);
 
   const mainContent = (

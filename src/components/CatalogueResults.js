@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 import { fetchLiveProducts } from '../services/catalogService';
@@ -19,7 +20,9 @@ export default function CatalogueResults({
   const { width } = useWindowDimensions();
   const cardWidth = providedCardWidth ?? Math.floor((width - 44) / 2);
   const initialSnapshot = currentRoute.params?.catalogueState;
-  const snapshotMatches = initialSnapshot?.query === query && initialSnapshot?.merchantId === merchantId;
+  const snapshotMatches = Boolean(initialSnapshot)
+    && initialSnapshot.query === query
+    && initialSnapshot.merchantId === merchantId;
   const snapshotRef = useRef(snapshotMatches ? initialSnapshot : null);
   const listRef = useRef(null);
   const scrollOffset = useRef(snapshotMatches ? initialSnapshot?.scrollY || 0 : 0);
@@ -83,7 +86,11 @@ export default function CatalogueResults({
     renderItem={({ item }) => <ProductCard product={item} cardWidth={cardWidth}
       isWishlisted={wishlist.includes(item.id)} onToggleWishlist={toggleWishlist}
       onPress={() => openProduct(item)} />}
-    ListEmptyComponent={status === 'ready' ? <Text>{emptyText}</Text> : null}
+    ListEmptyComponent={status === 'ready' ? <View style={{ alignItems: 'center', paddingHorizontal: 28, paddingVertical: 36 }}>
+      <Ionicons name="search-outline" size={28} color="#858A82" />
+      <Text style={{ marginTop: 10, color: '#1A1D1A', fontSize: 15, fontWeight: '700', textAlign: 'center' }}>No products yet</Text>
+      <Text style={{ marginTop: 5, color: '#73786F', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{emptyText}</Text>
+    </View> : null}
     ListFooterComponent={<View accessibilityLiveRegion="polite">
       {status === 'loading' && <ActivityIndicator accessibilityLabel="Loading products" />}
       {status === 'error' && <Text>Products could not be loaded.</Text>}

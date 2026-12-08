@@ -22,6 +22,7 @@ import CategoryFiltersSheet from './CategoryFiltersSheet';
 const EMPTY_FILTERS = { brand: '', color: '', minPriceNaira: '', maxPriceNaira: '', discounted: false, stock: 'all' };
 
 const RECOMMENDATION_PILLS = [
+  { id: 'based-on-search', label: 'Based on your search' },
   { id: 'recently-viewed', label: 'Recently viewed' },
   { id: 'top-sellers', label: 'Top sellers' },
   { id: 'holiday-deals', label: 'Holiday sales deals' },
@@ -46,19 +47,23 @@ export default function CategoryListingScreen({
   const scrollOffset = useRef(initialSnapshot?.scrollY || 0);
   const {
     cart, wishlist, savedProducts, recentlyViewed, liveCategories,
-    toggleWishlist, addToCart, showToast,
+    lastSearchQuery, recordSearchQuery, toggleWishlist, addToCart, showToast,
   } = useApp();
   const [searchText, setSearchText] = useState(initialSnapshot?.searchText ?? initialQuery ?? '');
   const [appliedSearch, setAppliedSearch] = useState(initialSnapshot?.appliedSearch ?? initialQuery?.trim() ?? '');
   const [selectedCategorySlug, setSelectedCategorySlug] = useState(initialSnapshot?.selectedCategorySlug || categorySlug || 'all');
   const [selectedSubCategory, setSelectedSubCategory] = useState(initialSnapshot?.selectedSubCategory || initialSubCategorySlug || 'all');
   const [sortMode, setSortMode] = useState(initialSnapshot?.sortMode || 'recommended');
-  const [discoveryMode, setDiscoveryMode] = useState(initialSnapshot?.discoveryMode || null);
+  const [discoveryMode, setDiscoveryMode] = useState(initialSnapshot
+    ? initialSnapshot.discoveryMode ?? null
+    : currentRoute.params?.discoveryMode || null);
   const [filters, setFilters] = useState(initialSnapshot?.filters || EMPTY_FILTERS);
   const [showSortSheet, setShowSortSheet] = useState(false);
   const [showFiltersSheet, setShowFiltersSheet] = useState(false);
   const [filterOptions, setFilterOptions] = useState(initialSnapshot?.filterOptions || { brands: [], colors: [], hasDiscount: false });
+  const [filterOptionsLoaded, setFilterOptionsLoaded] = useState(Boolean(initialSnapshot?.filterOptions));
   const [activeCampaigns, setActiveCampaigns] = useState([]);
+  const [campaignsLoaded, setCampaignsLoaded] = useState(false);
   const [listingTaxonomy, setListingTaxonomy] = useState(taxonomy || null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [products, setProducts] = useState(initialSnapshot?.products || []);
@@ -82,8 +87,17 @@ export default function CategoryListingScreen({
   const selectedCategoryName = selectedCategorySlug === 'all'
     ? 'All products'
     : liveCategories.find(item => (item.slug || item.id) === selectedCategorySlug)?.name || categoryName;
-  const pageTitle = selectedSubCategoryName || selectedCategoryName;
-  const collectionTitle = selectedCategorySlug === 'all' ? 'All products' : `All ${selectedCategoryName}`;
+  const discoveryTitle = ({
+    'based-on-search': 'Based on your search',
+    'recently-viewed': 'Recently viewed',
+    'top-sellers': 'Top sellers',
+    'holiday-deals': 'Holiday sales deals',
+    'customer-saves': 'Customer saves',
+    'new-arrivals': 'New arrivals',
+    'top-selling': 'Top selling items',
+  })[discoveryMode];
+  const pageTitle = selectedSubCategoryName || discoveryTitle || selectedCategoryName;
+  const collectionTitle = discoveryTitle || (selectedCategorySlug === 'all' ? 'All products' : `All ${selectedCategoryName}`);
   const effectiveSort = discoveryMode === 'new-arrivals' ? 'newest'
     : discoveryMode === 'top-sellers' ? 'top-sellers'
       : discoveryMode === 'top-selling' ? 'best-selling'
@@ -93,7 +107,7 @@ export default function CategoryListingScreen({
   const maxPriceMinor = filters.maxPriceNaira ? Math.round(Number(filters.maxPriceNaira) * 100) : undefined;
   const localMode = discoveryMode === 'recently-viewed' || discoveryMode === 'customer-saves';
   const queryKey = JSON.stringify([
-    selectedCategorySlug, selectedSubCategory, appliedSearch, effectiveSort,
+    selectedCategorySlug, selectedSubCategory, appliedSearch, discoveryMode, effectiveSort,
     filters.brand, filters.color, minPriceMinor, maxPriceMinor, effectiveDiscount, filters.stock,
   ]);
   const after = request.key === queryKey ? request.after : null;
@@ -103,11 +117,16 @@ export default function CategoryListingScreen({
     + Number(Boolean(filters.minPriceNaira || filters.maxPriceNaira))
     + Number(Boolean(effectiveDiscount)) + Number(filters.stock !== 'all')
     + Number(selectedCategorySlug !== (categorySlug || 'all')) + Number(selectedSubCategory !== 'all');
+  const salesDiscoveryMode = discoveryMode === 'top-sellers' || discoveryMode === 'top-selling';
 
   useEffect(() => {
     const timer = setTimeout(() => setAppliedSearch(searchText.trim()), 280);
     return () => clearTimeout(timer);
   }, [searchText]);
+
+  useEffect(() => {
+    if (appliedSearch) recordSearchQuery(appliedSearch);
+  }, [appliedSearch, recordSearchQuery]);
 
   useEffect(() => {
     if (!selectedCategorySlug || selectedCategorySlug === 'all' || selectedCategorySlug === categorySlug) return undefined;
@@ -122,14 +141,21 @@ export default function CategoryListingScreen({
 
   useEffect(() => {
     let active = true;
+    setFilterOptionsLoaded(false);
     fetchCatalogFilterOptions({
       categorySlug: selectedCategorySlug,
       subCategorySlug: selectedSubCategory === 'all' ? undefined : selectedSubCategory,
       q: appliedSearch || undefined,
     }).then(options => {
-      if (active) setFilterOptions(options);
+      if (active) {
+        setFilterOptions(options);
+        setFilterOptionsLoaded(true);
+      }
     }).catch(() => {
-      if (active) setFilterOptions({ brands: [], colors: [], hasDiscount: false });
+      if (active) {
+        setFilterOptions({ brands: [], colors: [], hasDiscount: false, hasSales: false });
+        setFilterOptionsLoaded(true);
+      }
     });
     return () => { active = false; };
   }, [selectedCategorySlug, selectedSubCategory, appliedSearch]);
@@ -137,9 +163,15 @@ export default function CategoryListingScreen({
   useEffect(() => {
     let active = true;
     fetchStorefrontContent().then(items => {
-      if (active) setActiveCampaigns(Array.isArray(items) ? items : []);
+      if (active) {
+        setActiveCampaigns(Array.isArray(items) ? items : []);
+        setCampaignsLoaded(true);
+      }
     }).catch(() => {
-      if (active) setActiveCampaigns([]);
+      if (active) {
+        setActiveCampaigns([]);
+        setCampaignsLoaded(true);
+      }
     });
     return () => { active = false; };
   }, []);
@@ -167,6 +199,16 @@ export default function CategoryListingScreen({
     }
     restoreSnapshot.current = null;
     if (localMode) {
+      setProducts([]);
+      setNextCursor(null);
+      setStatus('ready');
+      return () => { active = false; };
+    }
+    if (salesDiscoveryMode && !filterOptionsLoaded) {
+      setStatus('loading');
+      return () => { active = false; };
+    }
+    if (salesDiscoveryMode && !filterOptions.hasSales) {
       setProducts([]);
       setNextCursor(null);
       setStatus('ready');
@@ -201,7 +243,7 @@ export default function CategoryListingScreen({
     });
 
     return () => { active = false; };
-  }, [queryKey, request]);
+  }, [queryKey, request, filterOptionsLoaded, filterOptions.hasSales, salesDiscoveryMode]);
 
   const handleSubCategorySelect = slug => {
     Keyboard.dismiss();
@@ -226,6 +268,7 @@ export default function CategoryListingScreen({
       products: orderedProducts.slice(0, 64),
       nextCursor,
       filterOptions,
+      filterOptionsLoaded,
       queryKey,
       scrollY: scrollOffset.current,
     },
@@ -254,35 +297,24 @@ export default function CategoryListingScreen({
         && matchesPrice && matchesDiscount && matchesStock;
     });
   }, [discoveryMode, recentlyViewed, savedProducts, appliedSearch, selectedCategorySlug, selectedSubCategory, filters, minPriceMinor, maxPriceMinor, effectiveDiscount]);
-  const orderedProducts = localMode ? localItems : products;
+  const isHolidayDealProduct = product => Number(product.comparePriceMinor || 0) > Number(product.priceMinor || 0)
+    && activeCampaigns.some(campaign => {
+      const label = `${campaign.title || ''} ${campaign.placement || ''}`;
+      if (!/holiday|sale|deal/i.test(label)) return false;
+      if (campaign.targetType === 'category') return product.category === campaign.targetSlug;
+      if (campaign.targetType === 'product') return product.id === campaign.targetId;
+      if (campaign.targetType === 'merchant') return product.merchantId === campaign.targetId;
+      return false;
+    });
+  const orderedProducts = localMode ? localItems
+    : discoveryMode === 'holiday-deals' ? products.filter(isHolidayDealProduct)
+      : products;
   const featuredProducts = orderedProducts.slice(0, 5);
   const sortModeLabel = ({
     recommended: 'Recommended', newest: 'New arrivals', 'best-selling': 'Top selling items',
     'top-sellers': 'Top sellers', 'price-low': 'Price: low to high', 'price-high': 'Price: high to low',
   })[sortMode] || 'Recommended';
-  const hasHolidayCampaign = activeCampaigns.some(item => {
-    const label = `${item.title || ''} ${item.placement || ''}`;
-    const isDiscounted = product => Number(product.comparePriceMinor || 0) > Number(product.priceMinor || 0);
-    const targetMatches = item.targetType === 'category'
-      ? (selectedCategorySlug === 'all' ? products.some(product => product.category === item.targetSlug && isDiscounted(product))
-        : item.targetSlug === selectedCategorySlug && filterOptions.hasDiscount)
-      : item.targetType === 'product'
-        ? products.some(product => product.id === item.targetId && isDiscounted(product))
-        : item.targetType === 'merchant'
-          ? products.some(product => product.merchantId === item.targetId
-            && (selectedCategorySlug === 'all' || product.category === selectedCategorySlug)
-            && isDiscounted(product))
-          : false;
-    return /holiday|sale|deal/i.test(label) && targetMatches;
-  });
-  const recommendationPills = [
-    ...(appliedSearch ? [{ id: 'based-on-search', label: 'Based on your search' }] : []),
-    ...RECOMMENDATION_PILLS.filter(item => {
-      if (item.id === 'holiday-deals') return hasHolidayCampaign;
-      if (item.id === 'top-sellers' || item.id === 'top-selling') return filterOptions.hasSales;
-      return true;
-    }),
-  ];
+  const recommendationPills = RECOMMENDATION_PILLS;
   const categoryFilterOptions = selectedCategorySlug === 'all'
     ? [{ value: 'all', label: 'All categories' }, ...liveCategories.filter(item => (item.slug || item.id) !== 'all').map(item => ({ value: `category:${item.slug || item.id}`, label: item.name }))]
     : [
@@ -334,6 +366,11 @@ export default function CategoryListingScreen({
 
   const selectRecommendation = id => {
     if (id === 'based-on-search') {
+      if (!appliedSearch) {
+        saveListingSnapshot();
+        navigate('search', { query: lastSearchQuery || '', discoveryMode: id });
+        return;
+      }
       setDiscoveryMode(current => current === id ? null : id);
       setSortMode('recommended');
       return;
@@ -345,6 +382,19 @@ export default function CategoryListingScreen({
     else if (next === 'top-selling') setSortMode('best-selling');
     else setSortMode('recommended');
   };
+  const waitingForDiscoveryData = (discoveryMode === 'holiday-deals' && !campaignsLoaded)
+    || (salesDiscoveryMode && !filterOptionsLoaded);
+  const emptyDescription = discoveryMode === 'recently-viewed'
+    ? 'Products you open will appear here for quick access.'
+    : discoveryMode === 'customer-saves'
+      ? 'Save a product to your list and it will appear here.'
+      : discoveryMode === 'based-on-search'
+        ? 'Search for a product to see matching items here.'
+        : discoveryMode === 'top-sellers' || discoveryMode === 'top-selling'
+          ? 'Sales based on paid marketplace orders will appear here as products sell.'
+          : discoveryMode === 'holiday-deals'
+            ? 'There are no matching active holiday deal products yet.'
+            : 'Try a different search or adjust your filters.';
 
   return (
     <View style={styles.container}>
@@ -439,7 +489,7 @@ export default function CategoryListingScreen({
           </ScrollView>
         </View>}
 
-        {featuredProducts.length > 0 && (
+        {!discoveryMode && featuredProducts.length > 0 && (
           <View style={styles.featuredSection}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>From this collection</Text>
@@ -527,7 +577,7 @@ export default function CategoryListingScreen({
           </Text>}
         </View>
 
-        {status === 'loading' && orderedProducts.length === 0 && (
+        {(status === 'loading' || waitingForDiscoveryData) && orderedProducts.length === 0 && (
           <View style={styles.stateBox}>
             <ActivityIndicator color={COLORS.emeraldPrimary} />
             <Text style={styles.stateText}>Finding products…</Text>
@@ -544,19 +594,15 @@ export default function CategoryListingScreen({
           </View>
         )}
 
-        {status === 'ready' && orderedProducts.length === 0 && (
+        {status === 'ready' && orderedProducts.length === 0 && !waitingForDiscoveryData && (
           <View style={styles.stateBox}>
-            <Text style={styles.stateTitle}>No matching products</Text>
-            <Text style={styles.stateText}>
-              {discoveryMode === 'recently-viewed' ? 'Products you open will appear here for quick access.'
-                : discoveryMode === 'customer-saves' ? 'Save a product to your list and it will appear here.'
-                  : 'Try a different search or adjust your filters.'}
-            </Text>
+            <Text style={styles.stateTitle}>No products yet</Text>
+            <Text style={styles.stateText}>{emptyDescription}</Text>
           </View>
         )}
 
         <View style={styles.productGrid}>
-          {orderedProducts.slice(featuredProducts.length).map(product => (
+          {(discoveryMode ? orderedProducts : orderedProducts.slice(featuredProducts.length)).map(product => (
             <ProductCard
               key={product.id}
               product={product}
