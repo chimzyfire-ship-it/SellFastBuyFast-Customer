@@ -205,8 +205,9 @@ function AppContent() {
   const showBottomNav = ['home', 'search', 'category', 'account'].includes(currentRoute.name)
     || (currentRoute.name === 'saved' && routeHistory.length === 1);
 
+  const browsingCategories = currentRoute.name === 'category' && currentRoute.params?.view !== 'listing';
   const mainContent = (
-    <SafeAreaView style={styles.safeContainer}>
+    <SafeAreaView style={[styles.safeContainer, browsingCategories && styles.categorySurface]}>
       <StatusBar style="dark" backgroundColor="transparent" translucent />
 
       {/* Offline Banner */}
@@ -313,6 +314,9 @@ const styles = StyleSheet.create({
   safeContainer: {
     flex: 1,
     backgroundColor: 'transparent',
+  },
+  categorySurface: {
+    backgroundColor: COLORS.background,
   },
   screenWrapper: {
     flex: 1,

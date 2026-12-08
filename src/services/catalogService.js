@@ -39,14 +39,14 @@ function groupedTaxonomy(data) {
     for (const tile of section.subcategories) {
       const child = children.get(tile.slug);
       if (child) {
-        subcategories.push({ ...tile, ...child });
+        subcategories.push(child);
         children.delete(tile.slug);
       }
     }
     if (subcategories.length) sections.push({ ...section, subcategories });
   }
   if (children.size) {
-    sections.push({ id: 'other-' + data.slug, title: 'Subcategories', subcategories: [...children.values()] });
+    sections.push({ id: 'other-' + data.slug, title: 'Browse by type', isUngrouped: true, subcategories: [...children.values()] });
   }
   return { ...data, sections };
 }
@@ -106,13 +106,13 @@ function formatProduct(product) {
 export async function fetchLiveProducts(filterInput) {
   const options = typeof filterInput === 'string' ? { categorySlug: filterInput } : (filterInput || {});
   const {
-    categorySlug, subCategorySlug, search, merchantId, q, pageSize, after,
+    categorySlug, subCategorySlug, sectionSlugs, search, merchantId, q, pageSize, after,
     sortBy, minPriceMinor, maxPriceMinor, brand, color, discounted, inStock,
   } = options;
   const params = new URLSearchParams();
   if (categorySlug && categorySlug !== 'all') params.set('categorySlug', categorySlug);
   for (const [key, value] of Object.entries({
-    subCategorySlug, search, merchantId, q, pageSize, after, sortBy,
+    subCategorySlug, sectionSlugs, search, merchantId, q, pageSize, after, sortBy,
     minPriceMinor, maxPriceMinor, brand, color,
     discounted: discounted ? 'true' : undefined,
     inStock: inStock === undefined ? undefined : String(inStock),
@@ -128,9 +128,11 @@ export async function fetchLiveProducts(filterInput) {
     if (!mocksEnabled || after) throw error;
     if (merchantId) throw error;
     const query = (q || search)?.trim().toLowerCase();
+    const section = sectionSlugs?.split(',');
     let items = MOCK_PRODUCTS.filter(product =>
       (!categorySlug || categorySlug === 'all' || product.category === categorySlug) &&
       (!subCategorySlug || product.subCategory === subCategorySlug) &&
+      (!section || section.includes(product.subCategory)) &&
       (!query || [product.name, product.merchant, product.category, product.brand].some(value => value?.toLowerCase().includes(query))) &&
       (!brand || product.brand?.toLowerCase() === brand.toLowerCase()) &&
       (!color || product.colors?.some(value => value.toLowerCase() === color.toLowerCase())) &&
