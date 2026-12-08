@@ -62,9 +62,12 @@ export function AppProvider({ children }) {
 
 function ShoppingSession({ children, authUser, handoff }) {
   const owner = authUser?.id;
-  const [initial, setInitial] = useState(owner ? undefined : {});
+  const [initial, setInitial] = useState(() => owner ? undefined : (handoff.current || {}));
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!owner && initial && handoff.current === initial) handoff.current = null;
+  }, [owner, initial, handoff]);
   useEffect(() => {
     if (!owner) return;
     let current = true;
@@ -334,12 +337,17 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     }
   };
 
-  const signOut = async () => {
+  const signOut = async ({ redirectToSignIn = false } = {}) => {
+    const signOutHandoff = redirectToSignIn ? { route: { name: 'auth-signin' } } : null;
+    handoff.current = signOutHandoff;
     try {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
+      return true;
     } catch (error) {
+      if (handoff.current === signOutHandoff) handoff.current = null;
       showToast(error.message || 'Could not sign out. Please try again.');
+      return false;
     }
   };
 

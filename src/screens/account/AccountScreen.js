@@ -8,6 +8,7 @@ import {
   Image,
   SafeAreaView,
   Alert,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
@@ -36,11 +37,15 @@ export default function AccountScreen() {
     );
   };
 
+  const handleSignOut = () => signOut({ redirectToSignIn: true });
+
   return (
     <SafeAreaView style={styles.container}>
       {/* Header Bar */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Account & Settings</Text>
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          Account & Settings
+        </Text>
       </View>
 
       <ScrollView
@@ -258,7 +263,9 @@ export default function AccountScreen() {
         {isAuthenticated && <TouchableOpacity
           style={styles.signOutBtn}
           activeOpacity={0.8}
-          onPress={signOut}
+          onPress={handleSignOut}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out of SellFastBuyFast"
         >
           <Ionicons name="log-out-outline" size={18} color={COLORS.badgeRed} />
           <Text style={styles.signOutText}>Sign Out of SellFastBuyFast</Text>
@@ -278,18 +285,20 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   header: {
-    height: 52,
+    minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#ECE8E1',
     paddingHorizontal: 20,
+    paddingVertical: 8,
   },
   headerTitle: {
-    fontSize: 18,
-    fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
+    fontSize: 20,
+    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' }),
+    fontWeight: '600',
+    letterSpacing: -0.35,
     color: '#0F382C',
   },
   scrollContent: {
