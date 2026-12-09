@@ -93,6 +93,7 @@ export default function SearchScreen() {
         </View>
       ) : (
         <CatalogueResults key={term} query={term || undefined}
+          bottomInset={112}
           heading={basedOnSearch && term ? 'Based on your search' : term ? 'Search results' : 'Browse products'}
           emptyText={term ? 'Try another search or browse categories.' : 'Products will appear here when they are available.'} />
       )}

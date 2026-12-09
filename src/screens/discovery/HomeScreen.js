@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   retry: { minHeight: 48, justifyContent: 'center' },
   retryLabel: { fontWeight: '700', color: COLORS.emeraldPrimary },
   scrollContent: {
-    paddingBottom: 24,
+    paddingBottom: 112,
   },
   searchTouchable: {
     width: "100%",

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import Animated, {
   ReduceMotion,
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -19,7 +20,6 @@ import Animated, {
 import { COLORS } from '../theme/colors';
 
 const RAIL_INSET = 3;
-const MAX_DOCK_LOWERING = 6;
 const DIRECTION = I18nManager.isRTL ? -1 : 1;
 const HAS_NATIVE_GLASS = isLiquidGlassAvailable();
 
@@ -32,7 +32,7 @@ const TABS = [
 
 export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 }) {
   const { bottom } = useSafeAreaInsets();
-  const dockOffset = Math.min(MAX_DOCK_LOWERING, bottom / 4);
+  const dockBottom = Math.max(8, Math.min(14, bottom / 3));
   const index = TABS.findIndex((tab) => tab.id === activeTab);
   const group = TABS.map((tab) => tab.id).join('/');
   const leading = useSharedValue(index);
@@ -55,7 +55,7 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 })
 
     // The slower second spring gives the active highlight its soft, elastic edge.
     const distance = Math.abs(next - previous.index);
-    const duration = 395 + 65 * (distance - 1);
+    const duration = 260 + 25 * (distance - 1);
     leading.set(withSpring(next, {
       duration,
       dampingRatio: 1,
@@ -63,7 +63,7 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 })
       reduceMotion: ReduceMotion.System,
     }));
     trailing.set(withSpring(next, {
-      duration: duration + 105,
+      duration: duration + 70,
       dampingRatio: 1,
       overshootClamping: true,
       reduceMotion: ReduceMotion.System,
@@ -90,86 +90,99 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 })
       transform: [
         { translateX: DIRECTION * slotWidth.get() * center },
         { scaleX: 1 + stretch * 0.72 + 0.035 * swell + 0.075 * squash },
+        { scaleY: 1 - 0.035 * swell + 0.045 * squash },
       ],
     };
   });
 
-  return (
-    <View style={[styles.dock, { marginBottom: -dockOffset }]}>
-      <View style={styles.railShadow}>
-        <View style={styles.rail} accessibilityRole="tablist">
-          <View
-            style={styles.row}
-            onLayout={(event) => {
-              slotWidth.set(event.nativeEvent.layout.width / TABS.length);
+  const tabRow = (
+    <View
+      style={styles.row}
+      onLayout={(event) => {
+        slotWidth.set(event.nativeEvent.layout.width / TABS.length);
+      }}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.bubbleSlot,
+          { width: `${100 / TABS.length}%` },
+          bubbleStyle,
+        ]}
+      >
+        <LinearGradient
+          colors={[
+            'rgba(255, 255, 255, 0.96)',
+            'rgba(232, 202, 151, 0.54)',
+            'rgba(198, 155, 86, 0.22)',
+          ]}
+          locations={[0, 0.52, 1]}
+          style={styles.bubble}
+        >
+          <View pointerEvents="none" style={styles.bubbleShine} />
+        </LinearGradient>
+      </Animated.View>
+
+      {TABS.map((tab, target) => {
+        const selected = tab.id === activeTab;
+        const badge = tab.id === 'wishlist' ? wishlistCount : 0;
+        return (
+          <Pressable
+            key={tab.id}
+            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+            accessibilityRole="tab"
+            accessibilityLabel={badge > 0 ? `${tab.label}, ${badge} items` : tab.label}
+            accessibilityState={{ selected }}
+            onPress={() => {
+              move(target);
+              onSelectTab?.(tab.id);
             }}
           >
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.bubbleSlot,
-                { width: `${100 / TABS.length}%` },
-                bubbleStyle,
-              ]}
-            >
-              {HAS_NATIVE_GLASS ? (
-                <GlassView
-                  glassEffectStyle="clear"
-                  colorScheme="light"
-                  tintColor="rgba(232, 202, 151, 0.2)"
-                  style={styles.bubble}
-                />
-              ) : (
-                <View style={[styles.bubble, styles.fallbackBubble]}>
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={[
-                      'rgba(255, 255, 255, 0.94)',
-                      'rgba(232, 202, 151, 0.38)',
-                      'rgba(198, 155, 86, 0.14)',
-                    ]}
-                    locations={[0, 0.48, 1]}
-                    style={StyleSheet.absoluteFillObject}
-                  />
-                </View>
-              )}
-            </Animated.View>
+            <TabContent
+              tab={tab}
+              target={target}
+              selected={selected}
+              badge={badge}
+              leading={leading}
+              trailing={trailing}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 
-            {TABS.map((tab, target) => {
-              const selected = tab.id === activeTab;
-              const badge = tab.id === 'wishlist' ? wishlistCount : 0;
-              return (
-                <Pressable
-                  key={tab.id}
-                  style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
-                  accessibilityRole="tab"
-                  accessibilityLabel={badge > 0 ? `${tab.label}, ${badge} items` : tab.label}
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    move(target);
-                    onSelectTab?.(tab.id);
-                  }}
-                >
-                  <TabContent
-                    tab={tab}
-                    target={target}
-                    selected={selected}
-                    badge={badge}
-                    leading={leading}
-                    trailing={trailing}
-                  />
-                </Pressable>
-              );
-            })}
+  return (
+    <View pointerEvents="box-none" style={[styles.dock, { bottom: dockBottom }]}>
+      <View style={styles.railShadow}>
+        {HAS_NATIVE_GLASS ? (
+          <GlassView
+            accessibilityRole="tablist"
+            glassEffectStyle="regular"
+            colorScheme="light"
+            tintColor="rgba(249, 248, 243, 0.3)"
+            isInteractive
+            style={styles.rail}
+          >
+            {tabRow}
+          </GlassView>
+        ) : (
+          <View style={[styles.rail, styles.fallbackRail]} accessibilityRole="tablist">
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255, 255, 255, 0.96)', 'rgba(249, 248, 243, 0.9)']}
+              locations={[0, 1]}
+              style={StyleSheet.absoluteFillObject}
+            />
+            {tabRow}
           </View>
-        </View>
+        )}
       </View>
     </View>
   );
 }
 
 function TabContent({ tab, target, selected, badge, leading, trailing }) {
-  const color = selected ? COLORS.emeraldPrimary : COLORS.textSecondary;
   const outlineStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.abs(trailing.get() - target)),
   }));
@@ -181,17 +194,23 @@ function TabContent({ tab, target, selected, badge, leading, trailing }) {
     const back = trailing.get();
     const proximity = Math.max(0, 1 - Math.abs(front - target));
     const lift = proximity * Math.min(1, Math.abs(front - back) * 4);
-    return { transform: [{ translateY: -1.5 * lift }, { scale: 1 + 0.12 * lift }] };
+    return { transform: [{ translateY: -1.25 * lift }, { scale: 1 + 0.08 * lift }] };
+  });
+  const labelStyle = useAnimatedStyle(() => {
+    const progress = Math.max(0, 1 - Math.abs(trailing.get() - target));
+    return {
+      color: interpolateColor(progress, [0, 1], [COLORS.textSecondary, COLORS.emeraldPrimary]),
+    };
   });
 
   return (
     <Animated.View pointerEvents="none" style={[styles.content, motionStyle]}>
       <View style={styles.icon}>
         <Animated.View style={[styles.glyphLayer, outlineStyle]}>
-          <Ionicons accessible={false} name={tab.iconOutline} size={23} color={color} />
+          <Ionicons accessible={false} name={tab.iconOutline} size={23} color={COLORS.textSecondary} />
         </Animated.View>
         <Animated.View style={[styles.glyphLayer, filledStyle]}>
-          <Ionicons accessible={false} name={tab.iconFilled} size={23} color={color} />
+          <Ionicons accessible={false} name={tab.iconFilled} size={23} color={COLORS.emeraldPrimary} />
         </Animated.View>
         {badge > 0 && (
           <View style={styles.badge}>
@@ -199,37 +218,45 @@ function TabContent({ tab, target, selected, badge, leading, trailing }) {
           </View>
         )}
       </View>
-      <Text style={[styles.label, { color }, selected && styles.selected]}>{tab.label}</Text>
+      <Animated.Text style={[styles.label, labelStyle, selected && styles.selected]}>{tab.label}</Animated.Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   dock: {
-    paddingTop: 2,
-    paddingHorizontal: 12,
-    paddingBottom: 0,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
     backgroundColor: 'transparent',
+    alignItems: 'center',
+    zIndex: 20,
   },
   railShadow: {
     width: '100%',
-    maxWidth: 600,
+    maxWidth: 580,
     alignSelf: 'center',
     borderRadius: 34,
-    backgroundColor: COLORS.background,
+    backgroundColor: HAS_NATIVE_GLASS ? 'transparent' : 'rgba(249, 248, 243, 0.88)',
     shadowColor: COLORS.emeraldDark,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 7 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 12,
   },
   rail: {
+    position: 'relative',
     borderRadius: 34,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(227, 223, 213, 0.96)',
+    borderColor: 'rgba(255, 255, 255, 0.72)',
     padding: RAIL_INSET,
     overflow: 'hidden',
-    backgroundColor: 'rgba(249, 248, 243, 0.96)',
+    backgroundColor: 'rgba(249, 248, 243, 0.22)',
+  },
+  fallbackRail: {
+    borderColor: 'rgba(227, 223, 213, 0.96)',
+    backgroundColor: COLORS.background,
   },
   row: { flexDirection: 'row' },
   bubbleSlot: {
@@ -239,12 +266,20 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: 2,
   },
-  bubble: { flex: 1, borderRadius: 30, overflow: 'hidden' },
-  fallbackBubble: {
+  bubble: {
+    flex: 1,
+    borderRadius: 30,
+    overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(158, 122, 61, 0.28)',
-    borderTopWidth: 0,
-    backgroundColor: 'rgba(232, 202, 151, 0.32)',
+    borderColor: 'rgba(255, 255, 255, 0.86)',
+  },
+  bubbleShine: {
+    position: 'absolute',
+    top: 0,
+    left: 8,
+    right: 8,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
   },
   tab: {
     flex: 1,

@@ -761,7 +761,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 14,
     paddingTop: 18,
-    paddingBottom: 92,
+    paddingBottom: 168,
   },
   pageTitle: {
     fontSize: 25,
@@ -963,7 +963,7 @@ const styles = StyleSheet.create({
   },
   bottomControls: {
     position: 'absolute',
-    bottom: 2,
+    bottom: 80,
     alignSelf: 'center',
     width: 214,
     minHeight: 44,

@@ -13,6 +13,7 @@ export default function CatalogueResults({
   emptyText,
   heading,
   cardWidth: providedCardWidth,
+  bottomInset = 24,
   debounceMs = 300,
 }) {
   const { wishlist, toggleWishlist } = useApp();
@@ -80,7 +81,7 @@ export default function CatalogueResults({
     onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
     scrollEventThrottle={16}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-    contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+    contentContainerStyle={{ padding: 16, paddingBottom: bottomInset }}
     columnWrapperStyle={{ gap: 12, marginBottom: 12 }}
     ListHeaderComponent={heading ? <Text style={{ marginBottom: 12, fontSize: 18, fontWeight: '600' }}>{heading}</Text> : null}
     renderItem={({ item }) => <ProductCard product={item} cardWidth={cardWidth}
