@@ -11,11 +11,13 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  Easing,
   ReduceMotion,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withSequence,
+  withTiming,
 } from 'react-native-reanimated';
 import { COLORS } from '../theme/colors';
 
@@ -30,9 +32,38 @@ const TABS = [
   { id: 'account', label: 'Account', iconOutline: 'person-outline', iconFilled: 'person' },
 ];
 
+function stopsBetween(position, target) {
+  const direction = Math.sign(target - position);
+  if (!direction) return [];
+
+  const stops = [];
+  let nextStop = direction > 0 ? Math.floor(position) + 1 : Math.ceil(position) - 1;
+  while (direction > 0 ? nextStop < target : nextStop > target) {
+    stops.push(nextStop);
+    nextStop += direction;
+  }
+  stops.push(target);
+  return stops;
+}
+
+function travelToTab(position, target, millisecondsPerSlot) {
+  const stops = stopsBetween(position, target);
+  let previous = position;
+  const segments = stops.map(stop => {
+    const distance = Math.abs(stop - previous);
+    previous = stop;
+    return withTiming(stop, {
+      duration: Math.max(52, Math.round(distance * millisecondsPerSlot)),
+      easing: Easing.linear,
+      reduceMotion: ReduceMotion.System,
+    });
+  });
+  return segments.length ? withSequence(...segments) : target;
+}
+
 export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 }) {
   const { bottom } = useSafeAreaInsets();
-  const dockBottom = Math.max(8, Math.min(14, bottom / 3));
+  const dockBottom = Math.max(16, Math.min(22, bottom / 3 + 7));
   const index = TABS.findIndex((tab) => tab.id === activeTab);
   const group = TABS.map((tab) => tab.id).join('/');
   const leading = useSharedValue(index);
@@ -53,21 +84,9 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 })
       return;
     }
 
-    // The slower second spring gives the active highlight its soft, elastic edge.
-    const distance = Math.abs(next - previous.index);
-    const duration = 260 + 25 * (distance - 1);
-    leading.set(withSpring(next, {
-      duration,
-      dampingRatio: 1,
-      overshootClamping: true,
-      reduceMotion: ReduceMotion.System,
-    }));
-    trailing.set(withSpring(next, {
-      duration: duration + 70,
-      dampingRatio: 1,
-      overshootClamping: true,
-      reduceMotion: ReduceMotion.System,
-    }));
+    // The slower trailing edge keeps the highlight stretched as it zips across each tab.
+    leading.set(travelToTab(leading.get(), next, 82));
+    trailing.set(travelToTab(trailing.get(), next, 118));
   }, [destination, group, leading, trailing]);
 
   useLayoutEffect(() => {
@@ -78,7 +97,7 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 })
     const front = leading.get();
     const back = trailing.get();
     const center = (front + back) / 2;
-    const stretch = Math.min(Math.abs(front - back), 0.42);
+    const stretch = Math.min(Math.abs(front - back), 0.62);
     const remaining = Math.abs(destination.get() - center);
     const approach = Math.max(0, 1 - remaining / 0.44);
     const contact = Math.max(0, 1 - remaining / 0.12);
@@ -89,8 +108,8 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount = 0 })
       opacity: slotWidth.get() > 0 && index >= 0 ? 1 : 0,
       transform: [
         { translateX: DIRECTION * slotWidth.get() * center },
-        { scaleX: 1 + stretch * 0.72 + 0.035 * swell + 0.075 * squash },
-        { scaleY: 1 - 0.035 * swell + 0.045 * squash },
+        { scaleX: 1 + stretch * 1.15 + 0.045 * swell + 0.11 * squash },
+        { scaleY: 1 - 0.055 * swell + 0.055 * squash },
       ],
     };
   });
@@ -192,9 +211,10 @@ function TabContent({ tab, target, selected, badge, leading, trailing }) {
   const motionStyle = useAnimatedStyle(() => {
     const front = leading.get();
     const back = trailing.get();
-    const proximity = Math.max(0, 1 - Math.abs(front - target));
-    const lift = proximity * Math.min(1, Math.abs(front - back) * 4);
-    return { transform: [{ translateY: -1.25 * lift }, { scale: 1 + 0.08 * lift }] };
+    const proximity = Math.max(0, 1 - Math.abs(front - target) / 0.55);
+    const travelWave = Math.min(1, Math.abs(front - back) * 4.5);
+    const lift = proximity * travelWave;
+    return { transform: [{ translateY: -3 * lift }, { scale: 1 + 0.12 * lift }] };
   });
   const labelStyle = useAnimatedStyle(() => {
     const progress = Math.max(0, 1 - Math.abs(trailing.get() - target));
@@ -228,14 +248,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 22,
     backgroundColor: 'transparent',
     alignItems: 'center',
     zIndex: 20,
   },
   railShadow: {
     width: '100%',
-    maxWidth: 580,
+    maxWidth: 560,
     alignSelf: 'center',
     borderRadius: 34,
     backgroundColor: HAS_NATIVE_GLASS ? 'transparent' : 'rgba(249, 248, 243, 0.88)',
