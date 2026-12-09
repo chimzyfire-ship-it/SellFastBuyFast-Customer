@@ -263,6 +263,7 @@ export default function CategoryScreen() {
                   heading={`Results for “${productSearch}”`}
                   emptyText="No matching products. Try another search."
                   cardWidth={searchCardWidth}
+                  bottomInset={112}
                   debounceMs={0}
                 />
               )
@@ -447,7 +448,7 @@ const styles = StyleSheet.create({
     borderRightColor: '#EBE7DF',
   },
   sidebarContent: {
-    paddingBottom: 24,
+    paddingBottom: 112,
   },
   sidebarItem: {
     position: 'relative',
@@ -506,7 +507,7 @@ const styles = StyleSheet.create({
   contentScroll: {
     paddingHorizontal: 14,
     paddingTop: 12,
-    paddingBottom: 28,
+    paddingBottom: 112,
   },
   departmentHeader: {
     flexDirection: 'row',

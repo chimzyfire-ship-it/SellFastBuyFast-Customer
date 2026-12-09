@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 18,
-    paddingBottom: 24,
+    paddingBottom: 112,
   },
   productGrid: {
     flexDirection: 'row',
