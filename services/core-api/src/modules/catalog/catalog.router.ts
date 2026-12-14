@@ -10,6 +10,11 @@ import { categorySlugsForFilter, LEGACY_CATEGORY_ALIASES } from './catalog.categ
 
 export const catalogRouter = Router();
 
+const ratingFields = {
+  ratingAverage: sql<number | null>`(select avg(r.stars)::float8 from product_ratings r where r.product_id = ${products.id})`,
+  reviewCount: sql<number>`(select count(*)::int from product_ratings r where r.product_id = ${products.id})`,
+};
+
 catalogRouter.get('/content', async (_req, res) => {try {res.json({success:true,data:await storefrontContent()});}catch(error){sendError(res,error);}});
 
 // GET /v1/catalog/categories/taxonomy
@@ -370,6 +375,7 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
         returnPolicy: products.returnPolicy,
         warranty: products.warranty,
         tags: products.tags,
+        ...ratingFields,
         highlights: products.highlights,
         specifications: products.specifications,
         currency: products.currency,
@@ -577,6 +583,7 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
         returnPolicy: products.returnPolicy,
         warranty: products.warranty,
         tags: products.tags,
+        ...ratingFields,
         highlights: products.highlights,
         specifications: products.specifications,
         productUnitsSold,

@@ -40,6 +40,10 @@ export function formatOrder(order) {
     shipmentEvents: order.shipmentEvents || [],
     items: lines.map((line) => ({
       id: line.variantId,
+      lineId: line.id,
+      productId: line.productId,
+      canRate: line.canRate,
+      myRating: line.myRating,
       name: line.productTitle,
       variant: line.variantTitle,
       lineTotalMinor: line.totalMinor,
@@ -71,5 +75,11 @@ export function cancelOrder(orderId, reason) {
     method: 'POST',
     idempotencyKey: 'cancel-' + orderId,
     body: { reason },
+  });
+}
+
+export function ratePurchase(orderId, lineId, stars) {
+  return apiRequest(`/v1/orders/${orderId}/lines/${lineId}/rating`, {
+    method: 'PUT', body: { stars },
   });
 }

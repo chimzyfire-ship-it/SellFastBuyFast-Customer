@@ -380,6 +380,9 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       },
     );
     let deliveredOrder: string;
+    const ratedLine = id();
+    const rateItem = (stars: number, actor = buyer) =>
+      request('/v1/orders/' + deliveredOrder + '/lines/' + ratedLine + '/rating', actor, 'PUT', { stars });
     await t.test(
       "Only the owning vendor fulfils; retries do not duplicate milestones",
       async () => {
@@ -448,6 +451,9 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
           (await request("/v1/orders/" + deliveredOrder, outsider)).status,
           404,
         );
+        await db.execute(sql`insert into order_lines(id,order_id,variant_id,product_title,variant_title,unit_price_minor,quantity,total_minor)
+          values(${ratedLine},${deliveredOrder},${variant},'Lifecycle product','Standard',10000,1,10000)`);
+        assert.equal((await rateItem(5)).status, 404);
         const details = await request("/v1/orders/" + deliveredOrder);
         assert.equal(details.status, 200);
         assert.equal(details.body.data.status, "in_transit");
@@ -505,6 +511,17 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
           headers,
         );
         assert.equal(delivered.status, 200, JSON.stringify(delivered.body));
+        assert.equal((await rateItem(5, outsider)).status, 404);
+        assert.equal((await rateItem(6)).status, 400);
+        assert.equal((await rateItem(5)).status, 200);
+        assert.equal((await rateItem(4)).status, 200);
+        const rated = (await request('/v1/catalog/products/' + product, null)).body.data;
+        assert.equal(rated.reviewCount, 1);
+        assert.equal(rated.ratingAverage, 4);
+        assert.equal(rated.buyerId, undefined);
+        const own = (await request('/v1/orders/' + deliveredOrder)).body.data.lines[0];
+        assert.equal(own.canRate, true);
+        assert.equal(own.myRating, 4);
         assert.equal(
           (
             await request(

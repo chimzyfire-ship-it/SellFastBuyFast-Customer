@@ -326,13 +326,13 @@ function imageFitsProfile(width, height, profile) {
   return ratio >= 0.45 && ratio <= 2.2;
 }
 
-function imageDimensions(file) {
+function readProductPhoto(file) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     const objectUrl = URL.createObjectURL(file);
     image.onload = () => {
       URL.revokeObjectURL(objectUrl);
-      resolve({ width: image.naturalWidth, height: image.naturalHeight });
+      resolve(image);
     };
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl);
@@ -340,6 +340,23 @@ function imageDimensions(file) {
     };
     image.src = objectUrl;
   });
+}
+
+async function resizeProductPhoto(image, file) {
+  // Keep the aspect ratio. The shopper view fits the entire image inside its frame.
+  const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Cannot prepare this photo. Try a smaller image.');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const format = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, format, 0.88));
+  if (!blob || blob.size > 5 * 1024 * 1024) throw new Error('Could not reduce this photo to 5 MB. Try a smaller JPG.');
+  const ext = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' }[blob.type];
+  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.' + ext, { type: blob.type });
 }
 
 function updateProductImageRequirements() {
@@ -2094,7 +2111,6 @@ function renderAddProductView() {
   const dimensionsCm = draft.dimensionsCm || '';
   const returnPolicy = draft.returnPolicy || '7_day_escrow';
   const warranty = draft.warranty || '30_days';
-  const submitForReview = isRejected ? true : (draft.submitForReview !== false);
   const previewMode = state.previewMode || 'card'; // 'card' | 'detail'
 
   // Live preview computations
@@ -2102,7 +2118,6 @@ function renderAddProductView() {
   const hasImage = Boolean(previewImg);
   const previewTitle = title || 'Your product name';
   const previewBrand = brand || 'Your brand';
-  const selectedCat = state.categories.find((c) => c.id === categoryId)?.name || 'Category';
   const previewPriceNum = Number(priceNaira) || 0;
   const previewPrice = previewPriceNum ? formatNaira(previewPriceNum * 100) : 'Add a price';
   const previewCompareNum = Number(comparePriceNaira) || 0;
@@ -2115,7 +2130,6 @@ function renderAddProductView() {
 
   const qtyNum = Number(availableQuantity) || 0;
   const storeName = state.merchant?.businessName || 'SellFast Official Store';
-  const storeLga = state.merchant?.lga || 'Lagos';
 
   // Quality score & readiness checklist
   const checkTitle = title.trim().length >= 10;
@@ -2124,7 +2138,7 @@ function renderAddProductView() {
   const checkPrice = previewPriceNum > 0;
   const checkStock = qtyNum > 0;
   const checkDesc = description.trim().length >= 20;
-  const checkHighlights = Boolean(bullet1.trim() && bullet2.trim());
+  const checkHighlights = new Set([bullet1, bullet2, bullet3].map(value => value.trim()).filter(Boolean)).size >= 2;
   const checkSpecifications = Object.keys(parseProductSpecifications(specificationText)).length >= 2;
   const checkShipping = Boolean(weightKg && dimensionsCm);
   const checksPassed = [checkTitle, checkCategory, checkImage, checkPrice, checkStock, checkDesc, checkHighlights, checkSpecifications, checkShipping].filter(Boolean).length;
@@ -2137,11 +2151,11 @@ function renderAddProductView() {
     <div class="view-header">
       <div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-          <span class="status-pill status-pill-success" style="font-size:11px;">${icon('layers')} Pro Marketplace Studio</span>
+          <span class="status-pill status-pill-success" style="font-size:11px;">${icon('layers')} Seller tools</span>
           ${isRejected ? `<span class="status-pill status-pill-danger" style="font-size:11px;">${icon('alert-triangle')} Needs Changes</span>` : (isEditing ? `<span class="status-pill status-pill-warning" style="font-size:11px;">${icon('edit-3')} Edit Mode</span>` : '')}
         </div>
         <h1 class="view-title">${isRejected ? 'Fix & Resubmit Product' : (isEditing ? 'Edit Product Listing' : 'Product Studio')}</h1>
-        <p class="view-subtitle">${isRejected ? 'Address Operations moderation feedback below and resubmit your listing for marketplace approval.' : (isEditing ? 'Update specifications, pricing, media, or variant stock for this catalog listing.' : 'Create, refine, and publish enterprise-grade listings to the live SellFastBuyFast marketplace.')}</p>
+        <p class="view-subtitle">${isRejected ? 'Address Operations moderation feedback below and resubmit your listing for marketplace approval.' : (isEditing ? 'Update specifications, pricing, media, or variant stock for this catalog listing.' : 'Add photos, price and stock. Use two item details to draft your listing, then check it before review.')}</p>
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         ${isEditing ? `
@@ -2200,8 +2214,8 @@ function renderAddProductView() {
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label" for="prod-brand">Brand</label>
-                <input class="input" id="prod-brand" name="brand" placeholder="e.g. SellFast Signature, Nike, Zara" value="${escapeAttribute(brand)}" required />
+                <label class="form-label" for="prod-brand">Brand (blank means unbranded)</label>
+                <input class="input" id="prod-brand" name="brand" placeholder="e.g. SellFast Signature, Nike, Zara" value="${escapeAttribute(brand)}" maxlength="100" />
               </div>
             </div>
 
@@ -2228,13 +2242,8 @@ function renderAddProductView() {
         <!-- Section 2: Visual Media & Gallery Studio -->
         <div class="studio-section">
           <div class="studio-section-header">
-            <div class="studio-section-title">${icon('image')} Visual Media & Photography</div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" class="btn btn-quiet btn-xs" data-action="open-photo-standards" style="font-weight:600;color:var(--forest-800);display:inline-flex;align-items:center;gap:5px;">
-                ${icon('info')} View Full Image Standards
-              </button>
-              <span class="studio-section-badge" id="product-photo-rule">${escapeHtml(productCategoryProfile(state.categories.find((c) => c.id === categoryId)?.name || '').label)}</span>
-            </div>
+            <div class="studio-section-title">${icon('image')} Product photos</div>
+            <button type="button" class="btn btn-quiet btn-sm" data-action="open-photo-standards">Photo guide</button>
           </div>
           <div class="studio-section-body">
             <div class="product-upload-container">
@@ -2243,64 +2252,22 @@ function renderAddProductView() {
 
               <!-- Drag and drop / click upload area -->
               <div class="product-upload-dropzone" id="prod-image-dropzone" data-action="trigger-product-image-upload">
-                <div class="product-upload-icon-circle">
-                  ${icon('upload')}
-                </div>
-                <div class="product-upload-title">Add Product Photos</div>
-                <div class="product-upload-subtitle">
-                  Upload at least 2 clear photos of the actual item from different angles. Choose them from your phone gallery or computer. Images must comply with <a href="javascript:void(0)" data-action="open-photo-standards" style="color:var(--forest-700);text-decoration:underline;font-weight:600;">Marketplace Photography Standards</a>.
-                </div>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="trigger-product-image-upload">
-                  ${icon('upload')} Choose Photos from Device or Gallery
+                <div class="product-upload-title">Show the whole item and one detail</div>
+                <div class="product-upload-subtitle" id="product-photo-guidance">${escapeHtml(categoryProfile.detail)}</div>
+                <button type="button" class="btn btn-secondary" data-action="trigger-product-image-upload">
+                  ${icon('upload')} Choose photos
                 </button>
-                <div class="product-upload-badges">
-                  <span class="product-upload-badge highlight">Allowed Formats: JPG, PNG, WebP</span>
-                  <span class="product-upload-badge">Max: 5 MB</span>
-                  <span class="product-upload-badge" id="product-photo-rule-short">Category-aware image rules</span>
-                </div>
+                <div class="product-upload-subtitle">Select 2–30 photos. JPG, PNG or WebP up to 20 MB each. Large photos resize automatically.</div>
               </div>
+              <label class="checkbox-row"><input type="checkbox" id="photo-help" name="photoHelp" ${draft.photoHelp !== false ? 'checked' : ''} />
+                <span>Check photos and suggest a centred cover before upload. Works best on plain backgrounds.</span>
+              </label>
               <div id="product-gallery-summary" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <strong style="font-size:12px;color:var(--ink-primary);">Listing photo gallery</strong>
-                <span id="product-photo-count" class="status-pill ${galleryMedia.length >= 2 ? 'status-pill-success' : 'status-pill-warning'}">${galleryMedia.length} / 2 photos</span>
+                <strong>Shopper view</strong>
+                <span id="product-photo-count" class="status-pill ${galleryMedia.length >= 2 ? 'status-pill-success' : 'status-pill-warning'}">${photoCountLabel(galleryMedia.length)}</span>
               </div>
-              <div id="product-gallery-preview" style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px;">
-                ${galleryMedia.map((item, index) => {
-                  const url = safeMediaUrl(item.mediaUrl);
-                  return url ? `<div style="width:68px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--border-light);background:var(--page-subtle);position:relative;"><img src="${escapeAttribute(url)}" alt="Product view ${index + 1}" style="width:100%;height:100%;object-fit:cover;" /><span style="position:absolute;left:3px;bottom:3px;border-radius:5px;padding:2px 4px;background:rgba(10,61,44,.82);color:#fff;font-size:8px;">${index === 0 ? 'Cover' : `View ${index + 1}`}</span></div>` : '';
-                }).join('')}
-              </div>
-
-              <!-- Upload Status / Progress -->
-              <div class="product-upload-status" id="prod-image-upload-status"></div>
-
-              <!-- Image Active Preview & Specs -->
-              <div class="photo-standards-banner">
-                <div class="photo-standards-thumb-wrap">
-                  <img src="${escapeAttribute(previewImg)}" alt="Uploaded product thumbnail" id="cover-thumb-preview" class="photo-standards-thumb" ${hasImage ? '' : 'hidden'} />
-                  <span class="photo-standards-thumb-empty" id="cover-thumb-empty" ${hasImage ? 'hidden' : ''}>${icon('image')}</span>
-                </div>
-                <div class="photo-standards-info">
-                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-                    <strong style="color:var(--ink-primary);display:flex;align-items:center;gap:6px;font-size:13px;">
-                      ${icon('shield-check')} Marketplace Photography Standard
-                    </strong>
-                    <button type="button" class="btn btn-secondary btn-xs" data-action="open-photo-standards" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;">
-                      ${icon('maximize')} Open Fullscreen Guide
-                    </button>
-                  </div>
-                  <p style="margin:4px 0 8px;font-size:12px;color:var(--ink-muted);line-height:1.45;" id="product-photo-guidance">
-                    Choose a category first. We will check the file dimensions and shape before upload.
-                  </p>
-                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-quiet btn-xs" data-action="trigger-product-image-upload">
-                      ${icon('camera')} Add More Photos
-                    </button>
-                    <button type="button" class="btn btn-quiet btn-xs" data-action="open-photo-standards">
-                      ${icon('book-open')} Read Guidelines & Examples
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <div id="product-gallery-preview" class="studio-photos">${productPhotoTiles(galleryMedia)}</div>
+              <div class="product-upload-status" id="prod-image-upload-status" role="status"></div>
               <input id="prod-image" name="imageUrl" type="hidden" value="${escapeAttribute(imageUrl)}" />
             </div>
           </div>
@@ -2376,8 +2343,8 @@ function renderAddProductView() {
             <div id="single-inventory-box" style="display:${variantMode === 'single' ? 'block' : 'none'};">
               <div class="grid-2col">
                 <div class="form-group">
-                  <label class="form-label" for="prod-sku">Your item code</label>
-                  <input class="input" id="prod-sku" name="sku" placeholder="e.g. BLUE-SNEAKER-01" value="${escapeAttribute(sku)}" required />
+                  <label class="form-label" for="prod-sku">Your item code (optional)</label>
+                  <input class="input" id="prod-sku" name="sku" placeholder="e.g. BLUE-SNEAKER-01" value="${escapeAttribute(sku)}" maxlength="80" />
                   <span class="field-help">A unique code you use to find this item in your own stock records.</span>
                 </div>
                 <div class="form-group">
@@ -2460,19 +2427,25 @@ function renderAddProductView() {
         <!-- Section 5: Highlights, Specifications & Shipping Logistics -->
         <div class="studio-section">
           <div class="studio-section-header">
-            <div class="studio-section-title">${icon('check-circle')} Highlights, Specifications & Logistics</div>
-            <span class="studio-section-badge">Shopper Conversion</span>
+            <div class="studio-section-title">${icon('check-circle')} Describe your item</div>
           </div>
           <div class="studio-section-body">
             <div class="form-group">
-              <label class="form-label">
-                <span>Key Feature Highlights (Bullet Points)</span>
+              <label class="form-label" for="prod-specifications">Item specifications</label>
+              <span class="field-help">Type or paste at least two facts, one per line. Use a different label for each.</span>
+              <textarea class="textarea" id="prod-specifications" name="specificationsText" rows="4" placeholder="${escapeAttribute(({ fashion: 'Material: Cotton\nFit: Relaxed', electronics: 'Storage: 128 GB\nColour: Black', consumables: 'Volume: 250 ml\nScent: Vanilla' })[categoryProfile.key] || 'Material: Wood\nColour: Brown')}">${escapeHtml(specificationText)}</textarea>
+              <button type="button" class="btn btn-secondary" data-action="draft-details">Draft highlights and description</button>
+              <span class="field-help" role="status" id="draft-details-status">Only empty fields will change. Check each detail before submitting.</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="prod-bullet1">
+                <span>Highlights</span>
                 <span class="field-help">Add at least 2 accurate benefits or features. Do not include claims you cannot verify.</span>
               </label>
               <div style="display:flex;flex-direction:column;gap:8px;">
-                <input class="input" id="prod-bullet1" name="bullet1" placeholder="e.g. Adjustable shoulder strap" value="${escapeAttribute(bullet1)}" />
-                <input class="input" id="prod-bullet2" name="bullet2" placeholder="e.g. Interior zip pocket" value="${escapeAttribute(bullet2)}" />
-                <input class="input" id="prod-bullet3" name="bullet3" placeholder="e.g. Includes a storage pouch" value="${escapeAttribute(bullet3)}" />
+                <input class="input" id="prod-bullet1" aria-label="Highlight 1" maxlength="240" name="bullet1" placeholder="e.g. Adjustable shoulder strap" value="${escapeAttribute(bullet1)}" />
+                <input class="input" id="prod-bullet2" aria-label="Highlight 2" maxlength="240" name="bullet2" placeholder="e.g. Interior zip pocket" value="${escapeAttribute(bullet2)}" />
+                <input class="input" id="prod-bullet3" aria-label="Highlight 3" maxlength="240" name="bullet3" placeholder="e.g. Includes a storage pouch" value="${escapeAttribute(bullet3)}" />
               </div>
             </div>
 
@@ -2481,11 +2454,8 @@ function renderAddProductView() {
               <textarea class="textarea" id="prod-desc" name="description" placeholder="Example: Lightweight blue canvas sneakers with a cushioned insole. Best for everyday wear. Includes original box." style="min-height:110px;">${escapeHtml(description)}</textarea>
               <span class="field-help">Write at least 20 characters. This appears in About This Item.</span>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="prod-specifications">Item specifications</label>
-              <textarea class="textarea" id="prod-specifications" name="specificationsText" placeholder="One accurate item detail per line, for example:\nMaterial: Cotton\nFit: Relaxed\nCare: Machine wash cold" style="min-height:105px;">${escapeHtml(specificationText)}</textarea>
-              <span class="field-help">Add at least 2 item-specific details. Only include facts you can confirm; suitable details depend on the category.</span>
-            </div>
+            <details class="studio-advanced-fields" ${weightKg || dimensionsCm || careInstructions ? 'open' : ''}>
+              <summary>Care and packed size (optional)</summary>
             <div class="form-group">
               <label class="form-label" for="prod-care">Care instructions (optional)</label>
               <textarea class="textarea" id="prod-care" name="careInstructions" placeholder="Example: Wipe with a damp cloth. Air dry away from direct heat." style="min-height:78px;">${escapeHtml(careInstructions)}</textarea>
@@ -2505,6 +2475,7 @@ function renderAddProductView() {
               </div>
             </div>
 
+            </details>
             <div class="grid-2col">
               <div class="form-group">
                 <label class="form-label" for="prod-return-policy">Return Policy</label>
@@ -2529,7 +2500,7 @@ function renderAddProductView() {
         <!-- Section 6: Quality Score, Moderation SLA & Actions -->
         <div class="studio-section">
           <div class="studio-section-header">
-            <div class="studio-section-title">${icon('shield-check')} Quality Checklist & Publishing</div>
+            <div class="studio-section-title">${icon('shield-check')} Review your listing</div>
             <span class="status-pill ${qualityScore >= 80 ? 'status-pill-success' : 'status-pill-warning'}" id="quality-score-pill">
               Score: ${qualityScore}%
             </span>
@@ -2537,7 +2508,7 @@ function renderAddProductView() {
           <div class="studio-section-body">
             <div class="quality-checklist-card">
               <div class="quality-header">
-                <div class="quality-title">${icon('check-square')} Marketplace Moderation Readiness</div>
+                <div class="quality-title">${icon('check-square')} Listing checklist</div>
                 <span style="font-size:11px;font-weight:700;color:var(--ink-muted);" id="quality-count-text">${checksPassed}/9 Checks complete</span>
               </div>
               <div class="quality-items-list">
@@ -2566,36 +2537,19 @@ function renderAddProductView() {
                   ${icon(checkSpecifications ? 'check' : 'circle')} Two item specifications added
                 </div>
                 <div class="quality-item ${weightKg && dimensionsCm ? 'passed' : 'missing'}" id="chk-shipping">
-                  ${icon(weightKg && dimensionsCm ? 'check' : 'circle')} Packed weight and size added
+                  ${icon(weightKg && dimensionsCm ? 'check' : 'circle')} Packed weight and size (optional)
                 </div>
               </div>
             </div>
 
             <div style="background:var(--page-subtle);padding:14px 16px;border-radius:var(--radius-sm);border:1px solid var(--border-light);margin-top:16px;">
-              <label class="checkbox-row" style="margin:0;">
-                <input type="checkbox" name="submitForReview" id="prod-submit-review" ${submitForReview ? 'checked' : ''} />
-                <span>
-                  <strong>Submit for Operations Moderation Immediately</strong><br />
-                  <small style="color:var(--ink-muted);">Platform moderators review listings in 2–4 business hours. Uncheck to save as a private draft.</small>
-                </span>
-              </label>
+              <span class="field-help">${existingProduct?.status === 'published' ? 'Changes may require a new review before the item appears again.' : 'Shoppers see your listing only after approval.'}</span>
             </div>
-
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:12px;flex-wrap:wrap;">
-              <div style="display:flex;gap:8px;">
-                <button class="btn btn-secondary" type="button" data-action="navigate" data-view="catalogue">Cancel</button>
-                <button class="btn btn-secondary" type="button" data-action="discard-product-draft" title="Reset all changes and return to catalogue">
-                  ${icon('rotate-ccw')} Discard Draft
-                </button>
-              </div>
-              <div style="display:flex;gap:10px;">
-                <button class="btn btn-secondary" type="button" data-action="save-as-draft" ${state.busy || state.isUploadingProductImage ? 'disabled' : ''}>
-                  ${icon('file-text')} Save as Draft
-                </button>
-                <button class="btn btn-primary" type="submit" ${state.busy || state.isUploadingProductImage ? 'disabled' : ''}>
-                  ${state.busy === 'create-product' || state.busy === 'update-product' ? 'Saving…' : `${icon('send')} ${isRejected ? 'Resubmit for Moderation' : (isEditing ? 'Save Changes' : (submitForReview ? 'Submit for Review' : 'Save Product'))}`}
-                </button>
-              </div>
+            <div class="studio-actions">
+              ${existingProduct?.status === 'published' ? '' : `<button class="btn btn-secondary" type="submit" value="draft" ${state.busy || state.isUploadingProductImage ? 'disabled' : ''}>Save draft</button>`}
+              <button class="btn btn-primary" type="submit" value="review" ${state.busy || state.isUploadingProductImage ? 'disabled' : ''}>
+                ${state.busy ? 'Saving…' : isRejected ? 'Resubmit for review' : existingProduct?.status === 'published' ? 'Save changes' : 'Submit for review'}
+              </button>
             </div>
           </div>
         </div>
@@ -2629,29 +2583,19 @@ function renderAddProductView() {
             <div class="shopper-card-img-wrap">
               <img src="${escapeAttribute(previewImg)}" alt="${escapeAttribute(previewTitle)}" class="shopper-card-img" id="preview-card-img" ${hasImage ? '' : 'hidden'} />
               <div class="shopper-preview-empty" id="preview-card-empty" ${hasImage ? 'hidden' : ''}>${icon('image')}<strong>Your product photo appears here</strong><span>Upload a category-approved image to begin.</span></div>
-              <div class="shopper-badge-discount" id="preview-discount-badge" style="display:${discountPercent > 0 ? 'inline-block' : 'none'};">
-                <span id="preview-discount-val">${discountPercent}</span>% OFF
-              </div>
-              <div class="shopper-badge-verified">
-                ${icon('shield-check')} Verified
-              </div>
             </div>
 
             <div class="shopper-card-body">
-              <div class="shopper-card-category" id="preview-cat-text">${escapeHtml(selectedCat)}</div>
+              <div class="shopper-card-category">${escapeHtml(storeName)}</div>
               <h3 class="shopper-card-title" id="preview-title-text">${escapeHtml(previewTitle)}</h3>
               <div class="shopper-card-pricing">
                 <span class="shopper-card-price" id="preview-price-text">${escapeHtml(previewPrice)}</span>
-                <span class="shopper-card-compare" id="preview-compare-text" style="display:${previewCompare ? 'inline' : 'none'};">${escapeHtml(previewCompare)}</span>
               </div>
               <div class="shopper-card-stock">
                 <span class="shopper-stock-dot ${qtyNum === 0 ? 'danger' : (qtyNum <= 3 ? 'warn' : '')}" id="preview-stock-dot"></span>
                 <span id="preview-stock-text" style="color:${qtyNum === 0 ? 'var(--rose-600)' : (qtyNum <= 3 ? 'var(--gold-600)' : 'var(--ink-secondary)')};">
                   ${qtyNum === 0 ? 'Out of Stock' : (qtyNum <= 3 ? `Only ${qtyNum} left` : 'In Stock')}
                 </span>
-              </div>
-              <div style="font-size:11px;color:var(--ink-muted);display:flex;align-items:center;gap:4px;">
-                ${icon('store')} ${escapeHtml(storeName)} · ${escapeHtml(storeLga)}
               </div>
               <button type="button" class="shopper-card-btn sim-interactive-btn" id="feed-add-bag-btn" data-action="sim-add-to-bag" ${state.merchant?.vacationMode ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
                 ${icon('shopping-bag')} ${state.merchant?.vacationMode ? 'Store Away' : 'Add to Bag'}
@@ -2685,7 +2629,7 @@ function renderAddProductView() {
 
             <!-- Hero Image -->
             <div class="shopper-detail-hero">
-              <img src="${escapeAttribute(previewImg)}" alt="${escapeAttribute(previewTitle)}" id="detail-hero-img" style="width:100%;height:100%;object-fit:cover;" ${hasImage ? '' : 'hidden'} />
+              <img src="${escapeAttribute(previewImg)}" alt="${escapeAttribute(previewTitle)}" id="detail-hero-img" style="width:100%;height:100%;object-fit:contain;" ${hasImage ? '' : 'hidden'} />
               <div class="shopper-preview-empty" id="detail-hero-empty" ${hasImage ? 'hidden' : ''}>${icon('image')}<strong>Your product photo</strong><span>will appear here</span></div>
               <div style="position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:4px;">
                 <span style="width:6px;height:6px;border-radius:50%;background:#ffffff;"></span>
@@ -4436,7 +4380,7 @@ function loadProductIntoStudio(prod, isFix = false) {
   state.productDraft = {
     title: prod.title || '',
     categoryId: prod.categoryId || '',
-    brand: prod.brand || 'SellFast Signature',
+    brand: prod.brand || '',
     condition: prod.condition || 'brand_new',
     tags: Array.isArray(prod.tags) ? prod.tags.join(', ') : '',
     sku: variant?.sku || '',
@@ -4462,7 +4406,6 @@ function loadProductIntoStudio(prod, isFix = false) {
     dimensionsCm: prod.dimensionsCm || '',
     returnPolicy: prod.returnPolicy || '7_day_escrow',
     warranty: prod.warranty || '30_days',
-    submitForReview: true,
     rejectionReason: prod.rejectionReason || prod.rejection_reason || '',
   };
   state.activeView = 'add-product';
@@ -4686,6 +4629,7 @@ document.addEventListener('mousedown', (event) => {
 
 document.addEventListener('keydown', event => {
   const panel = root.querySelector?.('.modal-backdrop [aria-modal="true"], .lightbox-backdrop [aria-modal="true"]');
+  if (event.target.closest?.('.photo-review')) return;
   if (event.key === 'Escape') {
     if (panel) {
       event.preventDefault();
@@ -4927,7 +4871,7 @@ document.addEventListener('click', async (event) => {
       state.productDraft = {
         title: prod.title,
         categoryId: prod.categoryId,
-        brand: prod.brand || 'SellFast Signature',
+        brand: prod.brand || '',
         condition: prod.condition || 'brand_new',
         tags: prod.tags || '',
         sku: variant?.sku || '',
@@ -5179,6 +5123,60 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  if (action === 'draft-details') {
+    const fields = document.getElementById('product-form').elements;
+    const status = document.getElementById('draft-details-status');
+    const facts = Object.entries(parseProductSpecifications(fields.specificationsText.value))
+      .filter(([label, value]) => label.length <= 80 && value.length <= 500)
+      .map(([label, value]) => `${label}: ${value}`);
+    if (facts.length < 2) {
+      status.textContent = 'Add two different details like “Material: Cotton” and “Fit: Relaxed” on separate lines.';
+      fields.specificationsText.focus();
+      return;
+    }
+    const highlights = [fields.bullet1, fields.bullet2, fields.bullet3];
+    const used = new Set(highlights.map(field => field.value.trim()).filter(Boolean));
+    let changed = false;
+    function fill(field, value) {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      changed = true;
+    }
+    for (const field of highlights) {
+      if (used.size >= 2) break;
+      const next = facts.find(fact => fact.length <= 240 && !used.has(fact));
+      if (next && !field.value.trim()) {
+        fill(field, next);
+        used.add(next);
+      }
+    }
+    if (!fields.description.value.trim()) {
+      const title = fields.title.value.trim() || 'Item details';
+      fill(fields.description, [title, ...facts.slice(0, 4)].join('. ') + '.');
+    }
+    status.textContent = changed ? 'Draft ready below. Check the wording and add anything shoppers should know.' : 'Your text is unchanged. Clear a field to draft it again.';
+    return;
+  }
+
+  if (action === 'photo-cover' || action === 'photo-remove') {
+    const draft = state.productDraft;
+    const index = Number(button.dataset.index);
+    const item = draft?.media?.[index];
+    if (!item || item.id || state.busy || state.isUploadingProductImage) return;
+    if (action === 'photo-cover' && draft.media.some(photo => photo.id)) return;
+    draft.media.splice(index, 1);
+    if (action === 'photo-cover') draft.media.unshift(item);
+    draft.imageUrl = draft.media[0]?.mediaUrl || '';
+    const input = document.getElementById('prod-image');
+    input.value = draft.imageUrl;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    refreshProductGalleryPreview();
+    const status = document.getElementById('prod-image-upload-status');
+    status.style.display = 'flex';
+    status.textContent = action === 'photo-cover' ? 'Cover updated.' : 'Photo removed from this listing.';
+    return;
+  }
+
   if (action === 'trigger-product-image-upload') {
     const fileInput = document.getElementById('prod-image-file');
     if (fileInput && !state.isUploadingProductImage && !state.busy) fileInput.click();
@@ -5197,7 +5195,6 @@ document.addEventListener('click', async (event) => {
       description: '',
       imageUrl: '',
       imageValidation: null,
-      submitForReview: true,
     };
     state.activeView = 'add-product';
     render();
@@ -5335,26 +5332,6 @@ document.addEventListener('click', async (event) => {
       state.busy = null;
       render();
     }
-    return;
-  }
-
-  if (action === 'discard-product-draft') {
-    state.editingProductId = null;
-    state.productDraft = null;
-    state.formError = '';
-    state.activeView = 'catalogue';
-    render();
-    showNotice('Product draft discarded. Restored catalogue.');
-    return;
-  }
-
-  if (action === 'save-as-draft') {
-    if (state.isUploadingProductImage || state.busy) return;
-    const form = document.getElementById('product-form');
-    if (!form) return;
-    form.elements.submitForReview.checked = false;
-    state.productDraft = { ...state.productDraft, submitForReview: false };
-    form.requestSubmit();
     return;
   }
 
@@ -5677,27 +5654,19 @@ document.addEventListener('input', (event) => {
     const detailPriceEl = document.getElementById('detail-price-text');
     if (detailPriceEl) detailPriceEl.textContent = formattedPrice;
 
-    const compareEl = document.getElementById('preview-compare-text');
     const detailCompareEl = document.getElementById('detail-compare-text');
     if (compareVal > priceVal) {
       const formattedCompare = formatNaira(compareVal * 100);
-      if (compareEl) { compareEl.style.display = 'inline'; compareEl.textContent = formattedCompare; }
       if (detailCompareEl) { detailCompareEl.style.display = 'inline'; detailCompareEl.textContent = formattedCompare; }
     } else {
-      if (compareEl) compareEl.style.display = 'none';
       if (detailCompareEl) detailCompareEl.style.display = 'none';
     }
 
-    const discountBadge = document.getElementById('preview-discount-badge');
-    const discountVal = document.getElementById('preview-discount-val');
     const detailDiscountBadge = document.getElementById('detail-discount-badge');
     if (compareVal > priceVal && priceVal > 0) {
       const pct = Math.round(((compareVal - priceVal) / compareVal) * 100);
-      if (discountVal) discountVal.textContent = pct;
-      if (discountBadge) discountBadge.style.display = 'inline-block';
       if (detailDiscountBadge) detailDiscountBadge.textContent = `${pct}% OFF`;
     } else {
-      if (discountBadge) discountBadge.style.display = 'none';
       if (detailDiscountBadge) detailDiscountBadge.textContent = 'Best Price';
     }
 
@@ -5714,14 +5683,15 @@ document.addEventListener('input', (event) => {
     if (safeUrl(imgVal) || imgVal?.startsWith('assets/')) {
       const previewImgEl = document.getElementById('preview-card-img');
       const detailHeroEl = document.getElementById('detail-hero-img');
-      const coverThumbEl = document.getElementById('cover-thumb-preview');
       if (previewImgEl) previewImgEl.src = imgVal;
       if (detailHeroEl) detailHeroEl.src = imgVal;
-      if (coverThumbEl) coverThumbEl.src = imgVal;
       previewImgEl?.removeAttribute('hidden');
       detailHeroEl?.removeAttribute('hidden');
       document.getElementById('preview-card-empty')?.setAttribute('hidden', '');
       document.getElementById('detail-hero-empty')?.setAttribute('hidden', '');
+    } else if (!imgVal) {
+      for (const id of ['preview-card-img', 'detail-hero-img']) document.getElementById(id)?.setAttribute('hidden', '');
+      for (const id of ['preview-card-empty', 'detail-hero-empty']) document.getElementById(id)?.removeAttribute('hidden');
     }
 
     // Bullet points
@@ -5744,7 +5714,7 @@ document.addEventListener('input', (event) => {
     const isPriceOk = priceVal > 0;
     const isStockOk = stockVal > 0;
     const isDescOk = descVal.length >= 20;
-    const isHighlightsOk = Boolean(b1 && b2);
+    const isHighlightsOk = new Set([b1, b2, b3].filter(Boolean)).size >= 2;
     const isSpecificationsOk = Object.keys(parseProductSpecifications(specificationsVal)).length >= 2;
 
     const updateChk = (id, ok, label) => {
@@ -5761,9 +5731,10 @@ document.addEventListener('input', (event) => {
     updateChk('chk-desc', isDescOk, 'Product description added');
     updateChk('chk-highlights', isHighlightsOk, 'Two product highlights added');
     updateChk('chk-specifications', isSpecificationsOk, 'Two item specifications added');
-    updateChk('chk-shipping', Boolean(weightVal && dimensionsVal), 'Packed weight and size added');
+    updateChk('chk-shipping', Boolean(weightVal && dimensionsVal), 'Packed weight and size (optional)');
 
     const catSelected = Boolean(document.getElementById('prod-category')?.value);
+    updateChk('chk-cat', catSelected, 'Category chosen');
     const passedCount = [isTitleOk, catSelected, isImgOk, isPriceOk, isStockOk, isDescOk, isHighlightsOk, isSpecificationsOk, Boolean(weightVal && dimensionsVal)].filter(Boolean).length;
     const scorePct = Math.round((passedCount / 9) * 100);
 
@@ -5862,17 +5833,7 @@ document.addEventListener('change', (event) => {
   }
 
   if (event.target.id === 'prod-image-file') {
-    const files = Array.from(event.target.files || []);
-    if (files.length) {
-      const currentCount = state.productDraft?.media?.filter((item) => item?.mediaType !== 'video').length || 0;
-      if (currentCount + files.length > 30) {
-        showNotice('A listing can include up to 30 photos. Select fewer images.', 'error');
-      } else {
-        void (async () => {
-          for (const file of files) await uploadProductMediaImage(file);
-        })();
-      }
-    }
+    void uploadProductPhotos(Array.from(event.target.files || []));
     return;
   }
 
@@ -5882,10 +5843,6 @@ document.addEventListener('change', (event) => {
     return;
   }
   if (event.target.id === 'prod-category') {
-    const catSelect = event.target;
-    const catText = catSelect.options[catSelect.selectedIndex]?.text;
-    const catEl = document.getElementById('preview-cat-text');
-    if (catEl && catText && catText !== 'Select Category') catEl.textContent = catText;
     document.getElementById('prod-category')?.dispatchEvent(new Event('input', { bubbles: true }));
     state.productDraft ||= {};
     state.productDraft.selectedSizes = [];
@@ -5896,83 +5853,118 @@ document.addEventListener('change', (event) => {
   }
 });
 
+function photoCountLabel(count) {
+  return count < 2 ? `${count} of 2 required` : `${count} photos`;
+}
+
+function productPhotoTiles(media) {
+  const canReorder = !media.some(item => item.id);
+  return media.map((item, index) => {
+    const url = safeMediaUrl(item.mediaUrl);
+    if (!url) return '';
+    return `<div class="studio-photo">
+      <img src="${escapeAttribute(url)}" alt="Product view ${index + 1}" />
+      ${!index ? '<strong>Cover</strong>' : canReorder
+        ? `<button type="button" data-action="photo-cover" data-index="${index}" aria-label="Make photo ${index + 1} the cover">Make cover</button>`
+        : `<strong>View ${index + 1}</strong>`}
+      ${item.meetsGridRecommendation === false ? '<small>Try a closer, clearer shot with the whole item in view.</small>' : ''}
+      ${item.id ? '' : `<button type="button" data-action="photo-remove" data-index="${index}" aria-label="Remove photo ${index + 1}">Remove</button>`}
+    </div>`;
+  }).join('');
+}
+
 function refreshProductGalleryPreview() {
   const gallery = document.getElementById('product-gallery-preview');
   const count = document.getElementById('product-photo-count');
-  const media = (state.productDraft?.media || []).filter((item) => item?.mediaType !== 'video' && item?.mediaUrl);
-  if (gallery) {
-    gallery.innerHTML = media.map((item, index) => {
-      const url = safeMediaUrl(item.mediaUrl);
-      if (!url) return '';
-      return `<div style="width:68px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--border-light);background:var(--page-subtle);position:relative;"><img src="${escapeAttribute(url)}" alt="Product view ${index + 1}" style="width:100%;height:100%;object-fit:cover;" /><span style="position:absolute;left:3px;bottom:3px;border-radius:5px;padding:2px 4px;background:rgba(10,61,44,.82);color:#fff;font-size:8px;">${index === 0 ? 'Cover' : `View ${index + 1}`}</span></div>`;
-    }).join('');
-  }
+  const media = (state.productDraft?.media || []).filter(item => item?.mediaType !== 'video' && item?.mediaUrl);
+  if (gallery) gallery.innerHTML = productPhotoTiles(media);
   if (count) {
-    count.textContent = `${media.length} / 2 photos`;
+    count.textContent = photoCountLabel(media.length);
     count.className = `status-pill ${media.length >= 2 ? 'status-pill-success' : 'status-pill-warning'}`;
   }
 }
 
-async function uploadProductMediaImage(file) {
-  if (!file || state.isUploadingProductImage || state.busy) return;
-  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  const maxBytes = 5 * 1024 * 1024;
-  if (!allowedTypes.includes(file.type)) {
-    showNotice('Invalid image format. Only JPEG, PNG, and WebP images are accepted for marketplace listings.', 'error');
-    const statusEl = document.getElementById('prod-image-upload-status');
-    if (statusEl) {
-      statusEl.style.display = 'flex';
-      statusEl.innerHTML = `${icon('alert-circle')} <span style="color:var(--rose-600);font-weight:600;">Invalid image format. Only JPEG, PNG, and WebP files are supported.</span>`;
-    }
+async function uploadProductPhotos(files) {
+  if (!files.length || state.isUploadingProductImage || state.busy) return;
+  const draft = state.productDraft ||= {};
+  if ((draft.media?.length || 0) + files.length > 30) {
+    showNotice('Choose up to 30 photos per listing.', 'error');
+    document.getElementById('prod-image-file').value = '';
     return;
   }
-  if (file.size > maxBytes) {
-    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-    showNotice(`Image exceeds 5MB limit (${sizeMb} MB). Please select an optimized image.`, 'error');
-    const statusEl = document.getElementById('prod-image-upload-status');
-    if (statusEl) {
-      statusEl.style.display = 'flex';
-      statusEl.innerHTML = `${icon('alert-circle')} <span style="color:var(--rose-600);font-weight:600;">Image exceeds 5MB (${sizeMb} MB). Please choose a smaller image.</span>`;
-    }
-    return;
+  const failed = [];
+  let position = 0;
+  for (const file of files) {
+    if (state.productDraft !== draft || !document.getElementById('product-form')) return;
+    const before = draft.media?.length || 0;
+    const outcome = await uploadProductMediaImage(file, `Photo ${++position} of ${files.length}`);
+    if (outcome === 'skipped') continue;
+    if (state.productDraft !== draft) return;
+    if ((draft.media?.length || 0) === before) failed.push(file.name);
   }
+  const status = document.getElementById('prod-image-upload-status');
+  if (status && failed.length && files.length > 1) {
+    status.style.display = 'flex';
+    status.textContent = 'Could not add ' + failed.join(', ') + '. Check the files and select them again. Your other photos are still here.';
+  }
+}
 
-  const profile = currentProductCategoryProfile();
-  let dimensions;
-  try {
-    dimensions = await imageDimensions(file);
-  } catch (error) {
-    showNotice(error.message, 'error');
-    return;
-  }
+async function uploadProductMediaImage(file, position) {
+  if (!file || state.isUploadingProductImage || state.busy) return;
   const merchantId = state.merchant.id;
   const draft = state.productDraft ||= {};
-  const meetsGridRecommendation = imageFitsProfile(dimensions.width, dimensions.height, profile);
-  // Grid dimensions are guidance for the shopper experience, not a gate on
-  // moderation. Operations needs to see the vendor's original image before
-  // deciding whether it is suitable for the marketplace.
-  draft.imageValidation = {
-    valid: true,
-    meetsGridRecommendation,
-    ...dimensions,
-    profile: profile.key,
-  };
   const uploadBtn = document.querySelector('#product-form button[data-action="trigger-product-image-upload"]');
   const uploadStatus = document.getElementById('prod-image-upload-status');
 
   try {
     state.isUploadingProductImage = true;
-    document.querySelectorAll('#product-form button[type="submit"], #product-form [data-action="save-as-draft"]').forEach((button) => { button.disabled = true; });
+    document.querySelectorAll('#product-form button[type="submit"]').forEach((button) => { button.disabled = true; });
     if (uploadBtn) {
       uploadBtn.disabled = true;
-      uploadBtn.innerHTML = `Uploading image...`;
+      uploadBtn.innerHTML = `Preparing photo…`;
     }
     if (uploadStatus) {
       uploadStatus.style.display = 'flex';
-      uploadStatus.innerHTML = `${icon('clock')} <span style="color:var(--forest-800);font-weight:600;">Uploading ${escapeHtml(file.name)} to secure storage...</span>`;
+      uploadStatus.innerHTML = `${icon('clock')} <span style="color:var(--forest-800);font-weight:600;">Preparing ${escapeHtml(file.name)}…</span>`;
     }
 
-    // Step 1: Request signed upload URL from Core API
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Choose a JPG, PNG or WebP photo.');
+    if (file.size > 20 * 1024 * 1024) throw new Error('Choose a photo under 20 MB.');
+    // Detect repeat selections within this draft without uploading the bytes again.
+    let fingerprint;
+    if (globalThis.crypto?.subtle && file.arrayBuffer) {
+      const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      fingerprint = Array.from(new Uint8Array(hash)).join('.');
+      if (draft.media?.some(item => item.fingerprint === fingerprint)) {
+        throw new Error('This photo is already in the gallery. Choose another angle.');
+      }
+    }
+    const image = await readProductPhoto(file);
+    if (state.merchant?.id !== merchantId || state.productDraft !== draft) return;
+    let review;
+    if (document.getElementById('photo-help')?.checked) {
+      try {
+        review = await reviewProductPhoto(image, position);
+      } catch {
+        throw new Error('Could not prepare the preview. Turn off photo checks to upload the original.');
+      }
+      if (review.skip) {
+        if (uploadStatus) uploadStatus.textContent = 'Photo skipped. Choose a different angle when ready.';
+        return 'skipped';
+      }
+    }
+    if (review?.file) file = review.file;
+    else if (Math.max(image.naturalWidth, image.naturalHeight) > 1600 || file.size > 5 * 1024 * 1024) {
+      file = await resizeProductPhoto(image, file);
+    }
+    if (state.merchant?.id !== merchantId || state.productDraft !== draft) return;
+    const profile = currentProductCategoryProfile();
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const dimensions = { width: review?.width || Math.round(image.naturalWidth * scale), height: review?.height || Math.round(image.naturalHeight * scale) };
+    if (uploadStatus) uploadStatus.textContent = 'Uploading ' + position + '…';
+    const meetsGridRecommendation = imageFitsProfile(dimensions.width, dimensions.height, profile);
+
+    // Sign the exact bytes and format that storage will receive.
     const uploadRes = await api(`/v1/catalog-management/merchant/${merchantId}/media/upload-url`, {
       method: 'POST',
       idempotencyScope: 'catalog-media-upload',
@@ -5998,26 +5990,15 @@ async function uploadProductMediaImage(file) {
     if (state.merchant?.id !== merchantId || state.productDraft !== draft) return;
     draft.media ||= draft.imageUrl ? [{ mediaUrl: draft.imageUrl, mediaType: 'image', sortOrder: 0 }] : [];
     const isCover = !draft.media.some((item) => item.mediaType === 'image');
-    draft.media.push({ mediaUrl: publicUrl, mediaType: 'image', sortOrder: draft.media.length, altText: draft.title || '' });
+    draft.imageValidation = { valid: true, meetsGridRecommendation, ...dimensions, profile: profile.key };
+    draft.media.push({ fingerprint, meetsGridRecommendation, mediaUrl: publicUrl, mediaType: 'image', sortOrder: draft.media.length, altText: draft.title || '' });
     if (isCover) draft.imageUrl = publicUrl;
     const imgInput = document.getElementById('prod-image');
-    const thumbPreview = document.getElementById('cover-thumb-preview');
-    const cardMockImg = document.getElementById('preview-card-img') || document.getElementById('mockup-cover-img');
-    const detailMockImg = document.getElementById('detail-hero-img') || document.getElementById('mockup-detail-img');
     if (imgInput) {
       imgInput.value = draft.imageUrl;
       imgInput.dispatchEvent(new Event('input', { bubbles: true }));
     }
-    if (thumbPreview && draft.imageUrl) thumbPreview.src = draft.imageUrl;
-    thumbPreview?.removeAttribute('hidden');
-    document.getElementById('cover-thumb-empty')?.setAttribute('hidden', '');
-    if (isCover && cardMockImg) cardMockImg.src = draft.imageUrl;
-    if (isCover && detailMockImg) detailMockImg.src = draft.imageUrl;
     refreshProductGalleryPreview();
-
-    if (state.productDraft) {
-      state.productDraft.imageUrl = draft.imageUrl;
-    }
 
     if (uploadStatus) {
       uploadStatus.style.display = 'flex';
@@ -6039,10 +6020,10 @@ async function uploadProductMediaImage(file) {
     state.isUploadingProductImage = false;
     const fileInput = document.getElementById('prod-image-file');
     if (fileInput) fileInput.value = '';
-    document.querySelectorAll('#product-form button[type="submit"], #product-form [data-action="save-as-draft"]').forEach((button) => { button.disabled = Boolean(state.busy); });
+    document.querySelectorAll('#product-form button[type="submit"]').forEach((button) => { button.disabled = Boolean(state.busy); });
     if (uploadBtn) {
       uploadBtn.disabled = false;
-      uploadBtn.innerHTML = `${icon('upload')} Choose Photos from Device or Gallery`;
+      uploadBtn.innerHTML = `${icon('upload')} Choose photos`;
     }
   }
 }
@@ -6067,15 +6048,7 @@ document.addEventListener('drop', (event) => {
   if (dropzone) {
     event.preventDefault();
     dropzone.classList.remove('drag-over');
-    const files = Array.from(event.dataTransfer?.files || []);
-    const currentCount = state.productDraft?.media?.filter((item) => item?.mediaType !== 'video').length || 0;
-    if (currentCount + files.length > 30) {
-      showNotice('A listing can include up to 30 photos. Select fewer images.', 'error');
-      return;
-    }
-    void (async () => {
-      for (const file of files) await uploadProductMediaImage(file);
-    })();
+    void uploadProductPhotos(Array.from(event.dataTransfer?.files || []));
   }
 });
 
@@ -6494,10 +6467,10 @@ document.addEventListener('submit', async (event) => {
       showNotice('Please wait for the current upload or save to finish.', 'error');
       return;
     }
-    state.productDraft = { ...state.productDraft, ...Object.fromEntries(new FormData(form)), submitForReview: form.elements.submitForReview.checked };
+    state.productDraft = { ...state.productDraft, ...Object.fromEntries(new FormData(form)) };
     const title = form.elements.title.value.trim();
     const categoryId = form.elements.categoryId.value;
-    const brand = form.elements.brand?.value.trim() || 'SellFast Signature';
+    const brand = form.elements.brand?.value.trim() || 'Unbranded';
     const condition = form.elements.condition?.value || 'brand_new';
     const tags = form.elements.tags?.value.trim() || '';
     const sku = form.elements.sku.value.trim();
@@ -6519,7 +6492,7 @@ document.addEventListener('submit', async (event) => {
     const returnPolicy = form.elements.returnPolicy?.value || '7_day_escrow';
     const warranty = form.elements.warranty?.value || '30_days';
     const specificationsText = form.elements.specificationsText?.value || '';
-    const submitForReview = form.elements.submitForReview.checked;
+    const submitForReview = event.submitter?.value === 'review';
     const variantMode = state.productDraft?.variantMode || 'single';
     const categoryName = state.categories.find((category) => category.id === categoryId)?.name || '';
 
@@ -6652,7 +6625,7 @@ document.addEventListener('submit', async (event) => {
           }
           const unregisteredMedia = galleryMedia.filter((item) => !item.id);
           for (const [index, item] of unregisteredMedia.entries()) {
-            await api(`/v1/catalog-management/products/${prodId}/media`, {
+            const registered = await api(`/v1/catalog-management/products/${prodId}/media`, {
               method: 'POST',
               idempotencyScope: `catalog-media-create-${index}`,
               body: {
@@ -6662,6 +6635,7 @@ document.addEventListener('submit', async (event) => {
                 sortOrder: galleryMedia.indexOf(item),
               },
             });
+            if (registered?.media?.id) item.id = registered.media.id;
           }
           if (submitForReview && (productUpdate?.status === 'draft' || isRejected || existingProduct?.status === 'draft')) {
             await api(`/v1/catalog-management/products/${prodId}/submit`, {
@@ -6676,7 +6650,7 @@ document.addEventListener('submit', async (event) => {
         state.editingProductId = null;
         state.productDraft = null;
         state.activeView = 'catalogue';
-      }, submitForReview ? 'Product updated and submitted for Operations moderation.' : 'Product specifications saved as a private draft.');
+      }, submitForReview ? 'Product changes saved. Check the listing status in your catalogue.' : 'Product specifications saved as a private draft.');
       return;
     }
 
@@ -6709,6 +6683,8 @@ document.addEventListener('submit', async (event) => {
             })),
           },
         });
+        // A failed review request must not register the same photos again on retry.
+        if (Array.isArray(created.media)) state.productDraft.media = created.media;
         state.editingProductId = created.id;
         state.products = [...state.products.filter((product) => product.id !== created.id), created];
         if (submitForReview && created?.id) {
