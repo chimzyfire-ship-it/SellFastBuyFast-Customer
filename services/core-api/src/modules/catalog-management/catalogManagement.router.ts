@@ -312,7 +312,8 @@ catalogManagementRouter.post(
           note: 'Initial stock set when product draft was created',
         })));
         const media = parsed.data.media.length > 0
-          ? await tx.insert(productMedia).values(parsed.data.media.map((item) => ({ ...item, productId: product.id }))).returning()
+          ? await tx.insert(productMedia).values(parsed.data.media.slice().sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((item, sortOrder) => ({ ...item, sortOrder, productId: product.id }))).returning()
           : [];
         await tx.insert(auditEvents).values({
           actorId: req.user!.id,

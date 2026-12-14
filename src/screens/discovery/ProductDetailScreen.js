@@ -13,6 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { fetchLiveProducts, fetchProduct } from '../../services/catalogService';
+import { demoDelivery, getDeliveryQuote } from '../../services/checkoutService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -80,13 +81,60 @@ function ProductLoader({ id, fallback }) {
   );
 }
 
+function DeliveryEstimate({ product, quantity, address, unavailable }) {
+  const { navigate } = useNavigation();
+  const { isAuthenticated } = useApp();
+  const [result, setResult] = useState(null);
+  const pending = useRef(false);
+  const quote = result?.address === address ? result?.quote : null;
+  useEffect(() => {
+    if (!quote?.expiresAt) return;
+    const timer = setTimeout(() => setResult(null), Math.max(0, Date.parse(quote.expiresAt) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [quote]);
+
+  async function check() {
+    if (!address || !isAuthenticated) return navigate('account-addresses');
+    if (pending.current) return;
+    pending.current = true;
+    setResult({ loading: true });
+    try {
+      const estimate = await getDeliveryQuote([{ product, quantity }], address);
+      if (!Number.isSafeInteger(estimate.feeMinor) || estimate.feeMinor < 0 ||
+          !(Date.parse(estimate.expiresAt) > Date.now())) throw new Error('Invalid quote');
+      setResult({ quote: estimate, address });
+    } catch {
+      setResult({ error: true });
+    } finally {
+      pending.current = false;
+    }
+  }
+
+  if (unavailable || demoDelivery || !product.defaultVariantId || !product.merchantId) {
+    return <Text style={styles.helperText}>{unavailable ? 'Delivery unavailable for this option.' : 'Delivery details are confirmed at checkout.'}</Text>;
+  }
+  return (
+    <View>
+      <Text accessibilityLiveRegion="polite" style={styles.helperText}>
+        {quote ? `${formatNaira(quote.feeMinor)} for ${quantity} × this item${quote.deliveryEta ? ' · ' + quote.deliveryEta : ''}. Final bag quote at checkout.`
+          : result?.error ? 'Could not get a quote. Check your address or try again.'
+          : result?.loading ? 'Checking with the courier…' : 'Check the fee for this selection before adding it to your bag.'}
+      </Text>
+      <TouchableOpacity accessibilityRole="button" style={styles.deliveryAction} disabled={!!result?.loading}
+        onPress={quote ? () => navigate('account-addresses') : check}>
+        <Text style={styles.textButtonLabel}>{quote ? 'Change address' : !isAuthenticated ? 'Sign in to check delivery' : !address ? 'Choose address' : result?.error ? 'Try again' : 'Check delivery'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 function ProductDetails({ listing }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const galleryWidth = Math.min(Math.max(width - 40, 280), 560);
   const galleryHeight = Math.min(Math.max(width * 0.92, 300), 430);
   const galleryRef = useRef(null);
-  const { wishlist, toggleWishlist, addToCart, addresses, selectedAddressId, recordRecentlyViewed } = useApp();
+  const { wishlist, toggleWishlist, addToCart, user, addresses, selectedAddressId, recordRecentlyViewed } = useApp();
   const { goBack, navigate, openModal } = useNavigation();
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
   const [variantId, setVariantId] = useState(listing.defaultVariantId || variants[0]?.id || null);
@@ -118,7 +166,7 @@ function ProductDetails({ listing }) {
   const isWishlisted = wishlist.includes(product.id);
   const photos = (listing.images?.length ? listing.images : [listing.image]).filter(Boolean);
   const address = (addresses || []).find((item) => item.id === selectedAddressId);
-  const locationLabel = address ? [address.lga, address.state].filter(Boolean).join(', ') : 'your delivery address';
+  const locationLabel = address ? [address.lga || address.city, address.state].filter(Boolean).join(', ') : 'your delivery address';
   const description = listing.description || 'The seller has not added a product description yet.';
   const highlights = Array.isArray(listing.highlights) ? listing.highlights.filter(Boolean) : [];
   const specifications = { ...(listing.specifications || {}) };
@@ -149,14 +197,15 @@ function ProductDetails({ listing }) {
 
   useEffect(() => {
     let active = true;
-    if (!listing.category || listing.category === 'general') return undefined;
-    fetchLiveProducts({ categorySlug: listing.category, pageSize: 10, sortBy: 'recommended' })
+    if (!listing.merchantId && (!listing.category || listing.category === 'general')) return undefined;
+    const scope = listing.merchantId ? { merchantId: listing.merchantId } : { categorySlug: listing.category };
+    fetchLiveProducts({ ...scope, pageSize: 10, sortBy: 'recommended', inStock: true })
       .then(({ items = [] } = {}) => {
-        if (active) setRelatedProducts(items.filter((item) => item.id !== listing.id).slice(0, 8));
+        if (active) setRelatedProducts(items.filter((item) => item.id !== listing.id && item.inStock && !item.merchantVacationMode && (!listing.merchantId || item.merchantId === listing.merchantId)).slice(0, 8));
       })
       .catch(() => { if (active) setRelatedProducts([]); });
     return () => { active = false; };
-  }, [listing.id, listing.category]);
+  }, [listing.id, listing.category, listing.merchantId]);
 
   const handleOpenStore = () => {
     navigate('merchant-store', {
@@ -188,7 +237,7 @@ function ProductDetails({ listing }) {
 
   const storeLabel = listing.merchantVerified ? 'Verified store' : 'Marketplace seller';
   const salePrice = Number(listing.comparePriceMinor || 0) > variantPriceMinor;
-  const ratingText = hasReviews ? `${ratingAverage.toFixed(1)} · ${reviewCount.toLocaleString()} ${reviewCount === 1 ? 'review' : 'reviews'}` : 'No ratings yet';
+  const ratingText = hasReviews ? `${ratingAverage.toFixed(1)} · ${reviewCount.toLocaleString()} ${reviewCount === 1 ? 'rating' : 'ratings'}` : 'No ratings yet';
 
   return (
     <LinearGradient colors={[COLORS.sand1, COLORS.sand2, '#DDC7A6']} style={styles.screen}>
@@ -286,7 +335,7 @@ function ProductDetails({ listing }) {
                     onPress={() => setActiveSlide(index)}
                     style={[styles.thumbnail, activeSlide === index && styles.thumbnailActive]}
                   >
-                    <Image source={imageSource(photo)} style={styles.thumbnailImage} resizeMode="cover" />
+                    <Image source={imageSource(photo)} style={styles.thumbnailImage} resizeMode="contain" />
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -404,7 +453,8 @@ function ProductDetails({ listing }) {
                 <View style={styles.deliveryIcon}><Ionicons name="location-outline" size={20} color={COLORS.green} /></View>
                 <View style={styles.deliveryCopy}>
                   <Text style={styles.deliveryTitle}>Delivery to {locationLabel}</Text>
-                  <Text style={styles.helperText}>Available delivery methods, fee, and ETA are confirmed at checkout for your address.</Text>
+                  <DeliveryEstimate key={[user?.id, address?.id, product.defaultVariantId, effectiveQuantity, variantPriceMinor].join('/')}
+                    product={product} quantity={effectiveQuantity} address={address} unavailable={isUnavailable} />
                 </View>
               </View>
             </View>
@@ -469,7 +519,7 @@ function ProductDetails({ listing }) {
             </View>
 
             <View style={styles.card}>
-              <SectionTitle title="Ratings & Reviews" />
+              <SectionTitle title="Verified purchase ratings" />
               {hasReviews ? (
                 <View style={styles.reviewSummary}>
                   <Text style={styles.reviewAverage}>{ratingAverage.toFixed(1)}</Text>
@@ -477,7 +527,7 @@ function ProductDetails({ listing }) {
                     <View style={styles.stars}>
                       {[1, 2, 3, 4, 5].map((star) => <Ionicons key={star} name={star <= Math.round(ratingAverage) ? 'star' : 'star-outline'} size={16} color={COLORS.gold} />)}
                     </View>
-                    <Text style={styles.helperText}>Based on {reviewCount} buyer {reviewCount === 1 ? 'review' : 'reviews'}</Text>
+                    <Text style={styles.helperText}>Based on {reviewCount} verified purchase {reviewCount === 1 ? 'rating' : 'ratings'}</Text>
                   </View>
                 </View>
               ) : (
@@ -485,7 +535,7 @@ function ProductDetails({ listing }) {
                   <Ionicons name="star-outline" size={23} color={COLORS.gold} />
                   <View style={styles.deliveryCopy}>
                     <Text style={styles.storeName}>No customer ratings yet</Text>
-                    <Text style={styles.helperText}>Ratings will appear here when verified buyer reviews are available.</Text>
+                    <Text style={styles.helperText}>Only customers who received this item can rate it.</Text>
                   </View>
                 </View>
               )}
@@ -493,7 +543,7 @@ function ProductDetails({ listing }) {
 
             {!!relatedProducts.length && (
               <View style={styles.relatedSection}>
-                <SectionTitle title="You May Also Like" />
+                <SectionTitle title={listing.merchantId ? `More from ${listing.merchant || 'this store'}` : 'You may also like'} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.relatedRow}>
                   {relatedProducts.map((item) => (
                     <TouchableOpacity
@@ -504,7 +554,7 @@ function ProductDetails({ listing }) {
                       style={styles.relatedCard}
                     >
                       {item.image ? (
-                        <Image source={imageSource(item.image)} style={styles.relatedImage} resizeMode="cover" />
+                        <Image source={imageSource(item.image)} style={styles.relatedImage} resizeMode="contain" />
                       ) : (
                         <View style={styles.relatedImageFallback}><Ionicons name="image-outline" size={24} color={COLORS.muted} /></View>
                       )}
@@ -639,6 +689,7 @@ const styles = StyleSheet.create({
   quantityValue: { minWidth: 20, color: COLORS.ink, textAlign: 'center', fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
   subtotalRow: { borderTopWidth: 1, borderTopColor: COLORS.line, marginTop: 15, paddingTop: 13, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   subtotalValue: { color: COLORS.green, fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
+  deliveryAction: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   deliveryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 2 },
   deliveryIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.greenSoft },
   deliveryCopy: { flex: 1, gap: 3 },

@@ -34,6 +34,15 @@ export default function ProductCard({
   const itemWidth = cardWidth || Math.floor((width - 54) / 2);
   const isCategoryCard = variant === 'category';
   const isUnavailable = product.inStock === false || Boolean(product.merchantVacationMode);
+  const chooseOptions = product.variants?.length > 1;
+  const priceVaries = chooseOptions && product.variants.some(item =>
+    Number(item.availableQuantity) > 0 && Number(item.priceMinor) !== product.priceMinor);
+  const price = priceVaries ? `From ${product.formattedPrice}` : product.formattedPrice;
+  const rating = product.reviewCount > 0 && product.ratingAverage > 0
+    ? `${Number(product.ratingAverage).toFixed(1)} (${product.reviewCount})` : '';
+  const seller = product.merchant || product.brand || product.category || '';
+  const label = isUnavailable ? (product.merchantVacationMode ? 'Store away' : 'Sold out') : seller;
+  const action = isUnavailable ? 'Unavailable' : chooseOptions ? 'Choose options' : 'Add to bag';
   const imageSource = PRODUCT_ARCH_IMAGES[product.id] || (product.image ? { uri: product.image } : null);
 
   const handleLongPress = product.variants || !openModal
@@ -48,29 +57,30 @@ export default function ProductCard({
         onPress={() => onPress && onPress(product)}
         onLongPress={handleLongPress}
         accessibilityRole="button"
-        accessibilityLabel={`${product.name}, ${product.formattedPrice}`}
+        accessibilityLabel={`${product.name}, ${price}, ${label}${rating ? ', verified rating ' + rating : ''}`}
         delayLongPress={380}
       >
         {/* Product Image on Clean Soft Neutral Surface */}
-        <View style={[styles.imageContainer, isCategoryCard && styles.categoryImageContainer, { height: itemWidth - (isCategoryCard ? 16 : 20) }]}>
+        <View style={[styles.imageContainer, isCategoryCard && styles.categoryImageContainer, { height: itemWidth - (isCategoryCard ? 18 : 22) }]}>
           {!imageSource ? <Ionicons name="image-outline" size={28} color="#7E827A" /> : <Image
             source={imageSource}
             style={styles.productImage}
-            resizeMode="cover"
+            resizeMode="contain"
           />}
         </View>
 
         {/* Product Details */}
         <View style={styles.detailsContainer}>
           <Text style={[styles.kickerText, isCategoryCard && styles.categoryKickerText]} numberOfLines={1}>
-            {(isCategoryCard ? product.badge || product.merchant || 'Featured' : product.category || product.badge || 'EXCLUSIVE').toUpperCase()}
+            {label}
           </Text>
           <Text style={[styles.productName, isCategoryCard && styles.categoryProductName]} numberOfLines={2}>
             {product.name}
           </Text>
           <Text style={[styles.productPrice, isCategoryCard && styles.categoryProductPrice]}>
-            {product.formattedPrice}
+            {price}
           </Text>
+          {!!rating && <Text style={styles.rating}><Ionicons name="star" size={12} color={COLORS.emeraldPrimary} /> {rating}</Text>}
         </View>
       </TouchableOpacity>
       <TouchableOpacity
@@ -87,16 +97,16 @@ export default function ProductCard({
       {onAddToBag && (
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel={isUnavailable ? `${product.name} is unavailable` : `Add ${product.name} to bag`}
+          accessibilityLabel={`${action}, ${product.name}`}
           accessibilityState={{ disabled: isUnavailable }}
           disabled={isUnavailable}
           style={[styles.addToBagButton, isUnavailable && styles.addToBagButtonDisabled]}
           activeOpacity={0.82}
-          onPress={() => onAddToBag(product)}
+          onPress={() => chooseOptions ? onPress(product) : onAddToBag(product)}
         >
-          <Ionicons name={isUnavailable ? 'close-circle-outline' : 'bag-add-outline'} size={17} color={isUnavailable ? COLORS.textSecondary : COLORS.white} />
+          <Ionicons name={isUnavailable ? 'close-circle-outline' : chooseOptions ? 'options-outline' : 'bag-add-outline'} size={17} color={isUnavailable ? COLORS.textSecondary : COLORS.white} />
           <Text style={[styles.addToBagText, isUnavailable && styles.addToBagTextDisabled]}>
-            {isUnavailable ? 'Unavailable' : 'Add to bag'}
+            {action}
           </Text>
         </TouchableOpacity>
       )}
@@ -149,9 +159,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 16,
     right: 16,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -166,16 +176,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   kickerText: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.emeraldPrimary,
     letterSpacing: 1.1,
     marginBottom: 3,
     textTransform: 'uppercase',
   },
   categoryKickerText: {
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 0.5,
     marginBottom: 4,
     color: COLORS.emeraldPrimary,
@@ -195,6 +205,7 @@ const styles = StyleSheet.create({
     minHeight: 34,
     marginBottom: 6,
   },
+  rating: { color: COLORS.emeraldPrimary, fontSize: 12, marginTop: 4 },
   productPrice: {
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-ExtraBold',
@@ -212,7 +223,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   addToBagButton: {
-    minHeight: 44,
+    minHeight: 48,
+    paddingHorizontal: 6,
     marginTop: 8,
     borderRadius: 8,
     backgroundColor: COLORS.emeraldPrimary,
@@ -222,6 +234,8 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   addToBagText: {
+    flexShrink: 1,
+    textAlign: 'center',
     color: COLORS.white,
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',

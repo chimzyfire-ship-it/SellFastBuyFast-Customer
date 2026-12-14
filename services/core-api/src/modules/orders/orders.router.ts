@@ -44,6 +44,35 @@ function newOrderNumber(): string {
   return `ORD-${stamp}-${rand}`;
 }
 
+ordersRouter.put('/:id/lines/:lineId/rating', requireAuth,
+  rateLimit({ windowMs: 60_000, max: 30, keyBy: req => req.user!.id }),
+  async (req, res) => {
+    try {
+      const input = z.object({ id: z.string().uuid(), lineId: z.string().uuid(), stars: z.number().int().min(1).max(5) })
+        .safeParse({ ...req.params, stars: req.body?.stars });
+      if (!input.success) throw errors.validation('Select a delivered item and a rating from 1 to 5.');
+      const { id, lineId, stars } = input.data;
+      const [saved] = await db.execute(sql`
+        insert into product_ratings (buyer_id, product_id, order_line_id, stars)
+        select o.buyer_id, v.product_id, l.id, ${stars}
+        from orders o
+        join order_lines l on l.order_id = o.id
+        join product_variants v on v.id = l.variant_id
+        join shipments s on s.order_id = o.id
+        where o.id = ${id} and o.buyer_id = ${req.user!.id} and l.id = ${lineId}
+          and o.status in ('delivered', 'completed') and s.delivered_at is not null
+          and not exists (select 1 from merchant_members mm where mm.merchant_id = o.merchant_id and mm.user_id = o.buyer_id)
+        on conflict (product_id, buyer_id) do update
+          set stars = excluded.stars, order_line_id = excluded.order_line_id, updated_at = now()
+        returning stars`);
+      if (!saved) throw errors.notFound('No eligible delivered item found.');
+      res.json({ success: true, data: { stars: saved.stars } });
+    } catch (err) {
+      sendError(res, err);
+    }
+  },
+);
+
 ordersRouter.post('/delivery-quote', requireAuth,
   rateLimit({ windowMs: 60_000, max: 10, keyBy: req => req.user!.id }),
   async (req, res) => {
@@ -313,6 +342,12 @@ const buyerOrderFields = {
 };
 
 const buyerLineFields = {
+  productId: productVariants.productId,
+  myRating: sql<number | null>`(select r.stars from product_ratings r
+    where r.product_id = ${productVariants.productId} and r.buyer_id = ${orders.buyerId})`,
+  canRate: sql<boolean>`(${orders.status} in ('delivered','completed')
+    and exists (select 1 from shipments s where s.order_id = ${orders.id} and s.delivered_at is not null)
+    and not exists (select 1 from merchant_members mm where mm.merchant_id = ${orders.merchantId} and mm.user_id = ${orders.buyerId}))`,
   id: orderLines.id, orderId: orderLines.orderId, variantId: orderLines.variantId, productTitle: orderLines.productTitle,
   variantTitle: orderLines.variantTitle, unitPriceMinor: orderLines.unitPriceMinor, quantity: orderLines.quantity,
   totalMinor: orderLines.totalMinor, includedVatMinor: orderLines.includedVatMinor, vatRateBps: orderLines.vatRateBps,
@@ -331,7 +366,10 @@ ordersRouter.get('/', requireAuth, async (req: Request, res: Response) => {
 
     const ids = list.map((item) => item.order.id);
     const lines = ids.length > 0
-      ? await db.select(buyerLineFields).from(orderLines).where(inArray(orderLines.orderId, ids))
+      ? await db.select(buyerLineFields).from(orderLines)
+      .innerJoin(orders, eq(orders.id, orderLines.orderId))
+      .innerJoin(productVariants, eq(productVariants.id, orderLines.variantId))
+      .where(inArray(orderLines.orderId, ids))
       : [];
     res.json({
       success: true,
@@ -358,7 +396,10 @@ ordersRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
     if (!record) throw errors.notFound('Order not found.');
     const { order, merchantName, paymentReference } = record;
 
-    const lines = await db.select(buyerLineFields).from(orderLines).where(eq(orderLines.orderId, order.id));
+    const lines = await db.select(buyerLineFields).from(orderLines)
+      .innerJoin(orders, eq(orders.id, orderLines.orderId))
+      .innerJoin(productVariants, eq(productVariants.id, orderLines.variantId))
+      .where(eq(orderLines.orderId, order.id));
     const events = await db
       .select()
       .from(orderStatusEvents)

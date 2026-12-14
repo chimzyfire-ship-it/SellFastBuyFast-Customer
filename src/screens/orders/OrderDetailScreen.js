@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getOrder } from '../../services/orderService';
+import { getOrder, ratePurchase } from '../../services/orderService';
 import {
   StyleSheet,
   Text,
@@ -14,6 +14,44 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
+
+function PurchaseRating({ orderId, item }) {
+  const { refreshOrders } = useApp();
+  const [saved, setSaved] = useState(item.myRating);
+  const [selected, setSelected] = useState(item.myRating);
+  const [status, setStatus] = useState('');
+  const busy = status === 'Saving…';
+  async function submit() {
+    if (!selected || busy) return;
+    setStatus('Saving…');
+    try {
+      const result = await ratePurchase(orderId, item.lineId, selected);
+      setSaved(result.stars);
+      setStatus('Rating saved');
+      void refreshOrders().catch(() => {});
+    } catch {
+      setStatus('Could not save. Try again.');
+    }
+  }
+  return (
+    <View>
+      <Text style={styles.itemName}>{saved ? 'Your rating' : 'Rate this product'}</Text>
+      <View style={styles.starRow}>
+        {[1, 2, 3, 4, 5].map(n => (
+          <TouchableOpacity key={n} accessibilityRole="button" accessibilityLabel={`${item.name}, ${n} out of 5`}
+            accessibilityState={{ selected: n === selected, disabled: busy }} style={styles.ratingTarget}
+            disabled={busy} onPress={() => { setSelected(n); setStatus(''); }}>
+            <Ionicons name={n <= selected ? 'star' : 'star-outline'} size={22} color={COLORS.emeraldPrimary} />
+          </TouchableOpacity>
+        ))}
+      </View>
+      {!!status && <Text accessibilityLiveRegion="polite" style={styles.itemVariant}>{status}</Text>}
+      {!!selected && selected !== saved && <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={submit} style={styles.ratingTarget}>
+        <Text style={styles.invoiceActionText}>Save {selected}/5 rating</Text>
+      </TouchableOpacity>}
+    </View>
+  );
+}
 
 export default function OrderDetailScreen() {
   const { orders, returnRequests } = useApp();
@@ -174,7 +212,8 @@ export default function OrderDetailScreen() {
                 const variantText = item.variant || item.size;
 
                 return (
-                  <View key={idx} style={styles.itemRow}>
+                  <View key={item.lineId || idx}>
+                  <View style={styles.itemRow}>
                     <View style={styles.itemThumbWrap}>
                       {productImage && <Image source={{ uri: productImage }} style={styles.itemThumb} resizeMode="cover" />}
                     </View>
@@ -191,6 +230,9 @@ export default function OrderDetailScreen() {
                         </View>
                       </View>
                     </View>
+                  </View>
+                  {item.canRate && item.lineId && items.findIndex(row => row.productId === item.productId) === idx &&
+                    <PurchaseRating orderId={order.id} item={item} />}
                   </View>
                 );
             })}
@@ -277,6 +319,8 @@ export default function OrderDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  starRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  ratingTarget: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
   container: {
     flex: 1,
     backgroundColor: 'transparent',
