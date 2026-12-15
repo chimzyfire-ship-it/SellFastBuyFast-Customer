@@ -19,7 +19,15 @@ export class AdminApi {
       ? await this.auth.refreshSession?.()
       : await this.auth.getSession();
     const session = result?.data?.session;
-    if (result?.error || !session?.access_token)
+    const error = result?.error;
+    if (error && (error.name === "AuthRetryableFetchError" || error.status === 0 ||
+        error.status === 408 || error.status === 429 || error.status >= 500))
+      throw new ApiError(
+        "Session verification is temporarily unavailable. Retry the access check.",
+        "AUTH_UNAVAILABLE",
+        503,
+      );
+    if (error || !session?.access_token)
       throw new ApiError(
         "Your session has expired. Sign in again.",
         "UNAUTHORIZED",

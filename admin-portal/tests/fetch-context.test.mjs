@@ -22,3 +22,13 @@ test('native browser fetch receives the global receiver, not the AdminApi instan
     globalThis.fetch = originalFetch;
   }
 });
+
+test('a refresh outage preserves staff sign-in while a revoked session requires sign-in', async () => {
+  for (const [status, expected] of [[0, 503], [503, 503], [400, 401]]) {
+    const api = new AdminApi({ apiUrl: 'https://core.example' }, {
+      getSession: async () => ({ data: { session: { access_token: 'old' } } }),
+      refreshSession: async () => ({ error: { status } }),
+    }, async () => new Response(null, { status: 401 }));
+    await assert.rejects(api.request('/v1/admin/me'), { status: expected });
+  }
+});
