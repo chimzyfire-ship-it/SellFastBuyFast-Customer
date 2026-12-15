@@ -178,7 +178,7 @@ async function resolveRuntimeConfig() {
   // those defaults.
   if (isLocalDevelopmentHost && hasRuntimeConfig()) return;
   try {
-    const response = await fetch('/api/runtime-config', { cache: 'no-store' });
+    const response = await fetch('/api/runtime-config', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
     const payload = await response.json();
     if (!response.ok || !payload?.success || !hasRuntimeConfig(payload.data)) {
       throw new Error('The vendor portal is missing its public runtime configuration.');
@@ -4511,6 +4511,21 @@ async function loadMerchantData() {
 }
 
 let workspaceGeneration = 0;
+// Retry only the read that establishes workspace access. Never replay submissions.
+async function readWorkspace(generation) {
+  for (let attempt = 0; ; attempt++) {
+    if (generation !== workspaceGeneration) throw new DOMException('Session changed', 'AbortError');
+    try {
+      return await api('/v1/vendor/me', { signal: AbortSignal.timeout(10000) });
+    } catch (error) {
+      const temporary = error.code === 'NETWORK_ERROR' || error.name === 'AuthRetryableFetchError' ||
+        [408, 502, 503, 504].includes(error.status);
+      if (!temporary || attempt >= 2 || generation !== workspaceGeneration) throw error;
+      await new Promise(resolve => setTimeout(resolve, 400 * 2 ** attempt));
+    }
+  }
+}
+
 let workspaceLoadingPromise = null;
 async function loadWorkspace() {
   if (workspaceLoadingPromise) {
@@ -4523,7 +4538,7 @@ async function loadWorkspace() {
     state.workspaceError = '';
     render();
     try {
-      const data = await api('/v1/vendor/me');
+      const data = await readWorkspace(generation);
       if (generation !== workspaceGeneration || !state.session || (state.session?.user?.id || null) !== userId) return;
       state.merchants = Array.isArray(data?.merchants) ? data.merchants : [];
       const savedId = readStoredValue('localStorage', 'sfbf-vendor-merchant-id');

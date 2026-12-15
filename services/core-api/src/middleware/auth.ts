@@ -48,6 +48,11 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       error,
     } = await supabaseAdmin.auth.getUser(token);
 
+    // A failed provider lookup says nothing about the validity of the token.
+    if (error && (error.name === 'AuthRetryableFetchError' || !error.status ||
+        error.status === 408 || error.status === 429 || error.status >= 500)) {
+      throw errors.unavailable('AUTH_UNAVAILABLE', 'Session verification is temporarily unavailable.');
+    }
     if (error || !user) {
       throw errors.unauthorized('Token is invalid or expired.');
     }

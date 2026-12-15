@@ -169,6 +169,7 @@ test('a late rejection from an old session cannot sign out a new login', async (
 test('a confirmed merchant without a membership enters onboarding instead of a workspace error', async () => {
   let rendered = 0;
   const context = vm.createContext({
+    AbortSignal,
     state: {
       session: { user: { id: 'new-merchant' } },
       merchants: [],
@@ -198,4 +199,23 @@ test('a confirmed merchant without a membership enters onboarding instead of a w
   assert.equal(context.state.loading, false);
   assert.equal(context.state.merchant, null);
   assert.ok(rendered >= 2);
+});
+
+test('workspace retries an outage but stops on denial or account switch', async () => {
+  for (const scenario of ['recover', 'denied', 'switch', 'offline']) {
+    let calls = 0;
+    const ctx = vm.createContext({
+      workspaceGeneration: 1, AbortSignal, DOMException,
+      setTimeout(fn) { if (scenario === 'switch') ctx.workspaceGeneration++; fn(); },
+      async api() {
+        calls++;
+        if (scenario === 'recover' && calls === 2) return 'ok';
+        throw Object.assign(new Error(), { status: scenario === 'denied' ? 403 : 503 });
+      },
+    });
+    vm.runInContext(source.slice(source.indexOf('async function readWorkspace'), source.indexOf('let workspaceLoadingPromise = null;')), ctx);
+    if (scenario === 'recover') assert.equal(await ctx.readWorkspace(1), 'ok');
+    else await assert.rejects(ctx.readWorkspace(1));
+    assert.equal(calls, ({ recover: 2, denied: 1, switch: 1, offline: 3 })[scenario]);
+  }
 });
