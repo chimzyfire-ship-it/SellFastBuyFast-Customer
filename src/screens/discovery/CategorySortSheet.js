@@ -1,6 +1,7 @@
+import Modal from '../../components/AppModal';
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS } from '../../theme/colors';
 
 const SORT_OPTIONS = [
@@ -62,7 +63,7 @@ const styles = StyleSheet.create({
   optionCopy: { flex: 1, paddingVertical: 9 },
   optionLabel: { fontSize: 14, fontFamily: 'PlusJakartaSans-SemiBold', color: COLORS.textPrimary },
   activeLabel: { color: COLORS.emeraldPrimary },
-  optionDetail: { marginTop: 2, fontSize: 11, fontFamily: 'PlusJakartaSans-Regular', color: COLORS.textSecondary },
+  optionDetail: { marginTop: 2, fontSize: 12, fontFamily: 'PlusJakartaSans-Regular', color: COLORS.textSecondary },
   radio: { width: 21, height: 21, borderRadius: 11, borderWidth: 1.5, borderColor: '#A9ADA6', alignItems: 'center', justifyContent: 'center', marginLeft: 14 },
   radioActive: { borderColor: COLORS.emeraldPrimary },
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: COLORS.emeraldPrimary },

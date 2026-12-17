@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ScrollView,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
@@ -52,7 +51,7 @@ export default function CheckoutFailedScreen() {
               <Ionicons name="refresh" size={17} color="#FFFFFF" />
               <Text style={styles.retryBtnText}>{pending ? 'View my orders' : 'Review delivery and retry'}</Text>
               <View style={styles.btnIconBadge}>
-                <Ionicons name="arrow-forward" size={13} color="#0F382C" />
+                <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
               </View>
             </TouchableOpacity>
 
@@ -93,7 +92,7 @@ const styles = StyleSheet.create({
     borderColor: '#E53E3E',
     shadowColor: '#E53E3E',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.1,
     shadowRadius: 10,
     elevation: 4,
   },
@@ -112,8 +111,7 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 24,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -146,9 +144,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   reasonLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
     color: COLORS.badgeRed,
     letterSpacing: 1,
   },
@@ -163,16 +160,16 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   retryBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -180,13 +177,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   btnIconBadge: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 4,
@@ -198,12 +194,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   bagBtnText: {
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
 });

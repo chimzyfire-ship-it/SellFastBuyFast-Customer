@@ -12,7 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -53,7 +53,7 @@ export default function SupportTicketScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>{ticket ? `Ticket #${ticket.id}` : 'Support Ticket'}</Text>
+          <Text accessibilityRole="header" style={styles.headerTitle}>{ticket ? `Ticket #${ticket.id}` : 'Support Ticket'}</Text>
           <Text style={styles.headerSub}>{ticket?.orderId ? `Order #${ticket.orderId}` : 'Customer Support'}</Text>
         </View>
 
@@ -74,7 +74,7 @@ export default function SupportTicketScreen() {
           {ticket ? <View style={styles.topicCard}>
             <View style={styles.topicHeader}>
               <View style={styles.topicIconWrap}>
-                <Ionicons name="chatbubbles-outline" size={16} color="#0F382C" />
+                <Ionicons name="chatbubbles-outline" size={16} color={COLORS.emeraldPrimary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.topicCategoryKicker}>{ticket.category?.toUpperCase() || 'SUPPORT'}</Text>
@@ -115,10 +115,10 @@ export default function SupportTicketScreen() {
                   {!isUser && (
                     <View style={styles.agentHeaderRow}>
                       <View style={styles.agentAvatarCircle}>
-                        <Ionicons name="sparkles" size={10} color="#C69B56" />
+                        <Ionicons name="sparkles" size={10} color={COLORS.goldAccent} />
                       </View>
                       <Text style={styles.agentName}>
-                        {m.agentName || 'SellFast VIP Concierge'}
+                        {m.agentName || 'SellFastBuyFast support'}
                       </Text>
                     </View>
                   )}
@@ -150,7 +150,7 @@ export default function SupportTicketScreen() {
         <View style={styles.inputBar}>
           <TextInput accessibilityLabel="Your reply"
             style={styles.textInput}
-            placeholder="Type your reply to concierge..."
+            placeholder="Write a reply…"
             placeholderTextColor="#8F948B"
             value={input}
             onChangeText={setInput}
@@ -180,37 +180,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
   headerCenter: {
+    flexShrink: 1,
     alignItems: 'center',
   },
-  headerTitle: {
-    fontSize: 15,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  headerTitle: UI.topTitle,
   headerSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   statusPill: {
     backgroundColor: '#FAF7F0',
@@ -218,12 +198,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   statusPillText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
     color: '#157347',
   },
   scrollContent: {
@@ -236,7 +215,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -259,29 +238,26 @@ const styles = StyleSheet.create({
   },
   ticketRefreshText: {
     color: COLORS.white,
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
   },
   topicIconWrap: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   topicCategoryKicker: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 0.8,
   },
   topicSubject: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 2,
   },
   threadList: {
@@ -294,9 +270,9 @@ const styles = StyleSheet.create({
   },
   userBubble: {
     alignSelf: 'flex-end',
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     borderBottomRightRadius: 4,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 6,
@@ -307,7 +283,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderBottomLeftRadius: 4,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -329,10 +305,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   agentName: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#C69B56',
+    color: COLORS.goldDark,
   },
   msgText: {
     fontSize: 13.5,
@@ -343,10 +318,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   agentMsgText: {
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   timeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
     marginTop: 6,
     alignSelf: 'flex-end',
@@ -355,7 +330,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.7)',
   },
   agentTimeText: {
-    color: '#8F948B',
+    color: COLORS.textMuted,
   },
   inputBar: {
     flexDirection: 'row',
@@ -364,33 +339,33 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#ECE8E1',
+    borderTopColor: COLORS.borderLight,
     gap: 10,
   },
   textInput: {
     flex: 1,
     minHeight: 44,
     maxHeight: 90,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   sendBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
   },

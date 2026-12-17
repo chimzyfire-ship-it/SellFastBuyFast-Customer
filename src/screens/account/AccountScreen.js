@@ -1,545 +1,243 @@
-import React from 'react';
-import {
-  StyleSheet,
-  Text,
-  View,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  SafeAreaView,
-  Alert,
-  Platform,
-} from 'react-native';
+import React, { useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, FONT, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
+import ProductShelf from '../../components/ProductShelf';
 
-export default function AccountScreen() {
-  const { user, isAuthenticated, signOut, orders, wishlist, notifications, showToast } = useApp();
-  const { navigate } = useNavigation();
-
-  const unreadNotifsCount = notifications.filter((n) => !n.read).length;
-
-  const handleSellerInfo = () => {
-    Alert.alert(
-      'Sell on SellFastBuyFast',
-      'Join Nigeria’s premier verified luxury and tech merchants. Our merchant vetting team will review your CAC and RC credentials within 48 hours.',
-      [{ text: 'Learn More', onPress: () => showToast && showToast('Merchant inquiry submitted') }, { text: 'Cancel', style: 'cancel' }]
-    );
-  };
-
-  const handleBuyerProtection = () => {
-    Alert.alert(
-      'SellFast Buyer Protection',
-      '• Merchant review and catalogue moderation\n• Server-controlled order and inventory operations\n• Delivery and return handling under the marketplace policy\n\nLive payment protection will be documented when the dedicated payment module is enabled.',
-      [{ text: 'Understood' }]
-    );
-  };
-
-  const handleSignOut = () => signOut({ redirectToSignIn: true });
-
+function ProfileRow({ icon, title, onPress, detail }) {
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header Bar */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          Account & Settings
-        </Text>
+    <TouchableOpacity accessibilityRole="button" onPress={onPress} style={s.row}>
+      <View style={s.symbol}>
+        <Ionicons name={icon} size={20} color={COLORS.emeraldPrimary} />
       </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Profile & VIP Membership Card */}
-        <View style={styles.profileCard}>
-          <View style={styles.profileTopRow}>
-            <View style={styles.avatarWrapper}>
-              <Image source={{ uri: user.avatar }} style={styles.avatar} />
-              {user.verified && <View style={styles.verifiedBadgeCircle}>
-                <Ionicons name="checkmark" size={10} color="#FFFFFF" />
-              </View>}
-            </View>
-
-            <View style={styles.profileTextCol}>
-              <View style={styles.nameRow}>
-                <Text style={styles.nameText}>{user.name}</Text>
-                {user.verified && <View style={styles.buyerTierPill}>
-                  <Ionicons name="sparkles" size={10} color="#C69B56" />
-                  <Text style={styles.buyerTierText}>Verified</Text>
-                </View>}
-              </View>
-
-              <Text style={styles.emailText}>{user.email}</Text>
-              <Text style={styles.phoneText}>{user.phone}</Text>
-            </View>
-          </View>
-
-          {!isAuthenticated && <TouchableOpacity accessibilityRole="button" onPress={() => navigate('auth-signin')} style={styles.membershipBanner}>
-            <Text style={styles.memberTierText}>Sign in to save your shopping</Text>
-          </TouchableOpacity>}
-        </View>
-
-        {/* BENTO GROUP 1: COMMERCE & ORDERS */}
-        <View style={styles.bentoSection}>
-          <Text style={styles.sectionKicker}>COMMERCE & ORDERS</Text>
-          <View style={styles.menuContainer}>
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => navigate('orders-list')}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="receipt-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>My Orders & Deliveries</Text>
-                <Text style={styles.menuSub}>{orders.length} orders placed</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => navigate('account-saved')}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="heart-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Saved Items & Wishlist</Text>
-                <Text style={styles.menuSub}>{wishlist.length} saved luxury pieces</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => navigate('return-status')}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="return-up-back-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Returns & Refunds</Text>
-                <Text style={styles.menuSub}>Track return requests and refund updates</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* BENTO GROUP 2: ACCOUNT & SETTINGS */}
-        <View style={styles.bentoSection}>
-          <Text style={styles.sectionKicker}>ACCOUNT & PREFERENCES</Text>
-          <View style={styles.menuContainer}>
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => navigate('account-addresses')}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="location-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Saved Delivery Addresses</Text>
-                <Text style={styles.menuSub}>Manage home & office delivery points</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => showToast && showToast('Payment methods will be available when the payment module is enabled')}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="card-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Payment Methods</Text>
-                <Text style={styles.menuSub}>Setup deferred to the payment module</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.75}
-              onPress={() => navigate('account-notifications')}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="notifications-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Notification Center</Text>
-                <Text style={styles.menuSub}>Order tracking & curated promotions</Text>
-              </View>
-              {unreadNotifsCount > 0 && (
-                <View style={[styles.badgePill, { backgroundColor: '#FAF4E8' }]}>
-                  <Text style={[styles.badgeText, { color: '#8C682A' }]}>
-                    {unreadNotifsCount} New
-                  </Text>
-                </View>
-              )}
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.menuItem, { borderBottomWidth: 0 }]}
-              activeOpacity={0.75}
-              onPress={() => navigate('account-privacy')}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="shield-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Privacy & Security Settings</Text>
-                <Text style={styles.menuSub}>2FA, data consent & account management</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* BENTO GROUP 3: SUPPORT & MARKETPLACE TRUST */}
-        <View style={styles.bentoSection}>
-          <Text style={styles.sectionKicker}>SUPPORT & MARKETPLACE TRUST</Text>
-
-          {/* VIP Concierge Banner */}
-          <TouchableOpacity
-            style={styles.conciergeBanner}
-            activeOpacity={0.88}
-            onPress={() => navigate('create-ticket')}
-          >
-            <View style={styles.conciergeIconWrapper}>
-              <Ionicons name="headset" size={22} color="#C69B56" />
-            </View>
-            <View style={styles.conciergeTextCol}>
-              <Text style={styles.conciergeTitle}>24/7 Priority VIP Concierge</Text>
-              <Text style={styles.conciergeSub}>
-                Dedicated assistance for payment, delivery, and merchant-order questions.
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-
-          <View style={styles.menuContainer}>
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.75}
-              onPress={handleBuyerProtection}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="shield-checkmark-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>SellFast Buyer Protection Policy</Text>
-                <Text style={styles.menuSub}>See how payments, delivery, and returns are handled</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.menuItem, { borderBottomWidth: 0 }]}
-              activeOpacity={0.75}
-              onPress={handleSellerInfo}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="storefront-outline" size={19} color="#0F382C" />
-              </View>
-              <View style={styles.menuTextWrap}>
-                <Text style={styles.menuTitle}>Sell on SellFastBuyFast</Text>
-                <Text style={styles.menuSub}>Apply as a verified brand or merchant partner</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#7E827A" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {isAuthenticated && <TouchableOpacity
-          style={styles.signOutBtn}
-          activeOpacity={0.8}
-          onPress={handleSignOut}
-          accessibilityRole="button"
-          accessibilityLabel="Sign out of SellFastBuyFast"
-        >
-          <Ionicons name="log-out-outline" size={18} color={COLORS.badgeRed} />
-          <Text style={styles.signOutText}>Sign Out of SellFastBuyFast</Text>
-        </TouchableOpacity>}
-
-        <Text style={styles.versionText}>
-          SellFastBuyFast Shopper App • v1.0.0 (Build 2026)
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
+      <Text style={s.rowTitle}>{title}</Text>
+      {!!detail && <Text style={s.detail}>{detail}</Text>}
+      <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+    </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  header: {
-    minHeight: 56,
+export default function AccountScreen() {
+  const { user, isAuthenticated, signOut, orders, wishlist, unreadNotifsCount, recentlyViewed } = useApp();
+  const { navigate } = useNavigation();
+  const [failed, setFailed] = useState(false);
+  const [info, setInfo] = useState(false);
+  const initials = user.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+  const shortcuts = [
+    ['orders', 'cube-outline', 'Orders', orders.length],
+    ['saved', 'heart-outline', 'Saved', wishlist.length],
+    ['return-status', 'return-up-back-outline', 'Returns', 0],
+  ];
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+      <View style={s.head}>
+        <Text accessibilityRole="header" style={UI.title}>
+          Profile
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Notifications"
+          style={UI.iconButton}
+          onPress={() => navigate('account-notifications')}
+        >
+          <Ionicons name="notifications-outline" size={22} color={COLORS.emeraldPrimary} />
+          {unreadNotifsCount > 0 && <View style={s.dot} />}
+        </TouchableOpacity>
+      </View>
+      <View style={s.hero}>
+        <View style={s.identity}>
+          <View style={s.avatar}>
+            {isAuthenticated ? (
+              user.avatar && !failed ? (
+                <Image
+                  source={{ uri: user.avatar }}
+                  onError={() => setFailed(true)}
+                  style={StyleSheet.absoluteFill}
+                />
+              ) : (
+                <Text style={UI.heading}>{initials}</Text>
+              )
+            ) : (
+              <Ionicons name="person-outline" size={28} color={COLORS.emeraldPrimary} />
+            )}
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={s.name}>
+              {isAuthenticated ? user.name : 'Shopping as a guest'}{' '}
+              {user.verified && <Ionicons name="checkmark-circle" size={18} color={COLORS.goldLight} />}
+            </Text>
+            {isAuthenticated ? (
+              [user.email, user.phone, user.memberSince && 'Member since ' + user.memberSince]
+                .filter(Boolean)
+                .map((line) => (
+                  <Text key={line} style={s.meta}>
+                    {line}
+                  </Text>
+                ))
+            ) : (
+              <Text style={s.meta}>Sign in to keep your bag and saved items across visits.</Text>
+            )}
+          </View>
+        </View>
+        {!isAuthenticated && (
+          <View style={s.actions}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={s.signIn}
+              onPress={() => navigate('auth-signin')}
+            >
+              <Text style={[UI.actionText, { color: COLORS.emeraldDark }]}>Sign in</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={s.register}
+              onPress={() => navigate('auth-signup')}
+            >
+              <Text style={UI.actionText}>Create account</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+      <View style={s.shortcuts}>
+        {shortcuts.map(([route, icon, label, count]) => (
+          <TouchableOpacity
+            key={route}
+            style={s.shortcut}
+            accessibilityRole="button"
+            onPress={() => navigate(route)}
+          >
+            <Ionicons name={icon} size={24} color={COLORS.emeraldPrimary} />
+            <Text style={UI.label}>
+              {label}
+              {count > 0 ? ' · ' + count : ''}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <ProductShelf
+        title="Recently viewed"
+        products={recentlyViewed}
+        onSeeAll={() =>
+          navigate('category', { categorySlug: 'all', view: 'listing', discoveryMode: 'recently-viewed' })
+        }
+      />
+      <Text style={s.group}>Your account</Text>
+      <View style={s.list}>
+        <ProfileRow
+          icon="location-outline"
+          title="Delivery addresses"
+          onPress={() => navigate('account-addresses')}
+        />
+        <ProfileRow
+          icon="notifications-outline"
+          title="Notifications"
+          detail={unreadNotifsCount ? unreadNotifsCount + ' new' : ''}
+          onPress={() => navigate('account-notifications')}
+        />
+        <ProfileRow
+          icon="shield-checkmark-outline"
+          title="Privacy & security"
+          onPress={() => navigate('account-privacy')}
+        />
+      </View>
+      <Text style={s.group}>Help & support</Text>
+      <View style={s.list}>
+        <ProfileRow
+          icon="chatbubbles-outline"
+          title="Contact support"
+          onPress={() => navigate('create-ticket')}
+        />
+        <ProfileRow
+          icon="storefront-outline"
+          title="Sell on SellFastBuyFast"
+          onPress={() => navigate('create-ticket', { topic: 'selling' })}
+        />
+        <ProfileRow
+          icon="information-circle-outline"
+          title="Shopping & returns"
+          onPress={() => setInfo(!info)}
+        />
+        {info && (
+          <Text style={[UI.body, { padding: 16 }]}>
+            Check out with one store at a time. Open an order to follow delivery, request a return or ask for
+            help with an item.
+          </Text>
+        )}
+      </View>
+      {isAuthenticated && (
+        <TouchableOpacity
+          style={s.logout}
+          accessibilityRole="button"
+          onPress={() => signOut({ redirectToSignIn: true })}
+        >
+          <Ionicons name="log-out-outline" size={19} color={COLORS.badgeRed} />
+          <Text style={[UI.label, { color: COLORS.badgeRed }]}>Sign out</Text>
+        </TouchableOpacity>
+      )}
+    </ScrollView>
+  );
+}
+const s = StyleSheet.create({
+  head: {
+    paddingHorizontal: 16,
+    minHeight: 64,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
+    justifyContent: 'space-between',
   },
-  headerTitle: {
-    fontSize: 20,
-    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: 'sans-serif' }),
-    fontWeight: '600',
-    letterSpacing: -0.35,
-    color: '#0F382C',
+  dot: {
+    position: 'absolute',
+    top: 8,
+    right: 10,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: COLORS.badgeRed,
   },
-  scrollContent: {
-    padding: 18,
-    paddingBottom: 112,
-    gap: 16,
-  },
-  profileCard: {
-    backgroundColor: '#FFFFFF',
+  hero: {
+    backgroundColor: COLORS.emeraldPrimary,
+    marginHorizontal: 16,
     borderRadius: 22,
     padding: 18,
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    gap: 14,
+    gap: 18,
   },
-  profileTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  avatarWrapper: {
-    position: 'relative',
-  },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    borderWidth: 2,
-    borderColor: '#C69B56',
-  },
-  verifiedBadgeCircle: {
-    position: 'absolute',
-    bottom: -1,
-    right: -1,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#157347',
-    alignItems: 'center',
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: COLORS.goldLight,
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  profileTextCol: {
-    flex: 1,
-  },
-  nameRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  nameText: {
-    fontSize: 17,
-    fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  buyerTierPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#FAF7F0',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-  },
-  buyerTierText: {
-    fontSize: 9.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#C69B56',
-  },
-  emailText: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
-    marginTop: 2,
-  },
-  phoneText: {
-    fontSize: 12.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-    marginTop: 3,
-  },
-  membershipBanner: {
-    backgroundColor: '#0F382C',
-    borderRadius: 14,
-    padding: 12,
-    gap: 4,
-  },
-  memberBadgeWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  memberTierText: {
-    fontSize: 10,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
-    letterSpacing: 0.8,
-  },
-  memberPerksText: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#FFFFFF',
-  },
-  bentoSection: {
-    gap: 6,
-  },
-  sectionKicker: {
-    fontSize: 10,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
-    letterSpacing: 1,
-    paddingLeft: 4,
-  },
-  menuContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
   },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE4',
-  },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuTextWrap: {
-    flex: 1,
-  },
-  menuTitle: {
-    fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
-  },
-  menuSub: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
-    marginTop: 1,
-  },
-  badgePill: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    marginRight: 4,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-  },
-  conciergeBanner: {
-    backgroundColor: '#0F382C',
-    borderRadius: 18,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 10,
-    shadowColor: '#0F382C',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  conciergeIconWrapper: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  conciergeTextCol: {
-    flex: 1,
-  },
-  conciergeTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-  },
-  conciergeSub: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Regular',
-    marginTop: 2,
-    lineHeight: 15,
-  },
-  signOutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#FFF5F5',
-    height: 48,
-    borderRadius: 24,
+  name: { fontFamily: FONT.heavy, color: COLORS.white, fontSize: 19, letterSpacing: -0.5 },
+  meta: { ...UI.body, fontSize: 13, lineHeight: 19, color: '#DFEEE6' },
+  actions: { flexDirection: 'row', gap: 10 },
+  signIn: { ...UI.action, flex: 1, minHeight: 46, paddingHorizontal: 4, backgroundColor: COLORS.highlight },
+  register: {
+    ...UI.action,
+    flex: 1.35,
+    minHeight: 46,
+    paddingHorizontal: 4,
     borderWidth: 1,
-    borderColor: '#FED7D7',
-    marginTop: 6,
+    borderColor: '#72998C',
   },
-  signOutText: {
-    color: COLORS.badgeRed,
-    fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-  },
-  versionText: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#8F948B',
-    textAlign: 'center',
-    marginTop: 14,
-  },
+  shortcuts: { flexDirection: 'row', gap: 9, margin: 16 },
+  shortcut: { ...UI.surface, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 86 },
+  group: { ...UI.heading, marginHorizontal: 16, marginTop: 9, marginBottom: 12, fontSize: 17 },
+  list: { ...UI.surface, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 14 },
+  row: { minHeight: 64, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  symbol: { ...UI.iconButton, width: 38, height: 38, backgroundColor: COLORS.emeraldSubtle },
+  rowTitle: { ...UI.label, color: COLORS.textPrimary, fontSize: 14, flex: 1 },
+  detail: { ...UI.label, color: COLORS.goldDark },
+  logout: { ...UI.action, backgroundColor: 'transparent' },
 });

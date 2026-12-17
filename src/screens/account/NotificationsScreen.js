@@ -7,10 +7,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -35,19 +34,19 @@ export default function NotificationsScreen() {
           activeOpacity={0.75}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="arrow-back" size={22} color="#0F382C" />
+          <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Notification Center</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Notifications</Text>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.subTitle}>Order updates, courier tracking & VIP announcements</Text>
+        <Text style={styles.subTitle}>Order, delivery and support updates</Text>
 
         {isLoadingCustomerCare && notifications.length === 0 && (
           <View style={styles.emptyState}>
@@ -77,7 +76,7 @@ export default function NotificationsScreen() {
                 <Ionicons
                   name={isUnread ? 'notifications' : 'notifications-outline'}
                   size={18}
-                  color={isUnread ? '#0F382C' : '#7E827A'}
+                  color={isUnread ? COLORS.emeraldPrimary : COLORS.textSecondary}
                 />
               </View>
 
@@ -99,7 +98,7 @@ export default function NotificationsScreen() {
         {!isLoadingCustomerCare && notifications.length === 0 && (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconCircle}>
-              <Ionicons name="notifications-off-outline" size={32} color="#C69B56" />
+              <Ionicons name="notifications-off-outline" size={32} color={COLORS.goldAccent} />
             </View>
             <Text style={styles.emptyTitle}>You're All Caught Up</Text>
             <Text style={styles.emptySub}>
@@ -124,30 +123,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 18,
     paddingBottom: 110,
@@ -156,7 +134,7 @@ const styles = StyleSheet.create({
   subTitle: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginBottom: 4,
   },
   notifCard: {
@@ -166,7 +144,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -174,16 +152,16 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   notifCardUnread: {
-    borderColor: '#C69B56',
+    borderColor: COLORS.goldAccent,
     backgroundColor: '#FFFFFF',
     borderLeftWidth: 4,
-    borderLeftColor: '#0F382C',
+    borderLeftColor: COLORS.emeraldPrimary,
   },
   iconCircle: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -201,19 +179,18 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontWeight: '600',
     color: '#5C6057',
   },
   titleUnread: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
   },
   body: {
     fontSize: 12.5,
@@ -223,9 +200,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   time: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#8F948B',
+    color: COLORS.textMuted,
     marginTop: 6,
   },
   emptyState: {
@@ -235,7 +212,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     marginTop: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -254,8 +231,7 @@ const styles = StyleSheet.create({
   },
   retryText: {
     color: COLORS.white,
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
   },
   emptyIconCircle: {
     width: 64,
@@ -269,13 +245,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 17,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   emptySub: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
     marginTop: 6,

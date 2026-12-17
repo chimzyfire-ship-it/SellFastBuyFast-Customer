@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 import { fetchLiveProducts } from '../services/catalogService';
+import {COLORS,UI} from '../theme/colors';
 import ProductCard from './ProductCard';
 
 // Callers key the list by the search or store so a late page cannot replace a new query.
@@ -83,7 +84,7 @@ export default function CatalogueResults({
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     contentContainerStyle={{ padding: 16, paddingBottom: bottomInset }}
     columnWrapperStyle={{ gap: 12, marginBottom: 12 }}
-    ListHeaderComponent={heading ? <Text style={{ marginBottom: 12, fontSize: 18, fontWeight: '600' }}>{heading}</Text> : null}
+    ListHeaderComponent={heading ? <Text style={{ ...UI.heading, marginBottom: 12 }}>{heading}</Text> : null}
     renderItem={({ item }) => <ProductCard product={item} cardWidth={cardWidth}
       isWishlisted={wishlist.includes(item.id)} onToggleWishlist={toggleWishlist}
       onPress={() => openProduct(item)} />}
@@ -96,9 +97,9 @@ export default function CatalogueResults({
       {status === 'loading' && <ActivityIndicator accessibilityLabel="Loading products" />}
       {status === 'error' && <Text>Products could not be loaded.</Text>}
       {(status === 'error' || (status === 'ready' && cursor)) &&
-        <TouchableOpacity accessibilityRole="button" style={{ padding: 14, alignItems: 'center' }}
+        <TouchableOpacity accessibilityRole="button" style={{ ...UI.action, backgroundColor: COLORS.emeraldSubtle }}
           onPress={() => load(status === 'error' ? request.after : cursor)}>
-          <Text>{status === 'error' ? 'Retry' : 'Load more products'}</Text>
+          <Text style={UI.label}>{status === 'error' ? 'Retry' : 'Load more products'}</Text>
         </TouchableOpacity>}
     </View>} />;
 }

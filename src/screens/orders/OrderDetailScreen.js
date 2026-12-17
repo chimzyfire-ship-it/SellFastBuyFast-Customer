@@ -8,10 +8,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Image,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -92,7 +91,7 @@ export default function OrderDetailScreen() {
         return { bg: '#EAF6EC', color: '#157347', icon: 'checkmark-circle' };
       case 'Shipped':
       case 'Out for Delivery':
-        return { bg: '#EBF4F6', color: '#0F382C', icon: 'car-outline' };
+        return { bg: '#EBF4F6', color: COLORS.emeraldPrimary, icon: 'car-outline' };
       case 'Cancelled':
       case 'Returned':
         return { bg: '#FDF2F2', color: COLORS.badgeRed, icon: 'close-circle' };
@@ -120,7 +119,7 @@ export default function OrderDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Order Details</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Order Details</Text>
 
         <TouchableOpacity accessibilityLabel="View receipt" accessibilityRole="button"
           style={styles.headerIconBtn}
@@ -136,7 +135,7 @@ export default function OrderDetailScreen() {
         {/* Order Status Hero Card */}
         <View style={styles.statusCard}>
           <View style={styles.statusTopRow}>
-            <View>
+            <View style={{flex:1,marginRight:6}}>
               <Text style={styles.orderRefKicker}>ORDER REFERENCE</Text>
               <Text style={styles.orderIdText}>{order.orderNumber || order.id}</Text>
             </View>
@@ -150,7 +149,7 @@ export default function OrderDetailScreen() {
           </View>
 
           <View style={styles.deliveryEtaRow}>
-            <Ionicons name="calendar-outline" size={15} color="#7E827A" />
+            <Ionicons name="calendar-outline" size={15} color={COLORS.textSecondary} />
             <Text style={styles.deliveryEtaText}>
               Estimated Delivery:{' '}
               <Text style={styles.deliveryEtaBold}>{order.estimatedDelivery || 'Awaiting courier update'}</Text>
@@ -164,9 +163,9 @@ export default function OrderDetailScreen() {
             onPress={() => navigate('order-tracking', { orderId: order.id })}
           >
             <Ionicons name="compass-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.trackBtnText}>Live Logistics Tracking</Text>
+            <Text style={styles.trackBtnText}>Track order</Text>
             <View style={styles.btnIconBadge}>
-              <Ionicons name="arrow-forward" size={13} color="#0F382C" />
+              <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
             </View>
           </TouchableOpacity>
         </View>
@@ -178,13 +177,13 @@ export default function OrderDetailScreen() {
               <Ionicons name="storefront-outline" size={16} color={COLORS.emeraldPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.merchantKicker}>FULFILLING MERCHANT</Text>
+              <Text style={styles.merchantKicker}>SOLD BY</Text>
               <Text style={styles.merchantName}>{order.merchantName}</Text>
             </View>
-            <View style={styles.verifiedTag}>
-              <Ionicons name="shield-checkmark" size={11} color="#0F382C" />
+            {order?.merchantVerified && <View style={styles.verifiedTag}>
+              <Ionicons name="shield-checkmark" size={11} color={COLORS.emeraldPrimary} />
               <Text style={styles.verifiedTagText}>Verified</Text>
-            </View>
+            </View>}
           </View>
 
           <TouchableOpacity
@@ -192,9 +191,9 @@ export default function OrderDetailScreen() {
             activeOpacity={0.75}
             onPress={() => openModal('invoice-viewer', { order })}
           >
-            <Ionicons name="receipt-outline" size={17} color="#C69B56" />
+            <Ionicons name="receipt-outline" size={17} color={COLORS.goldAccent} />
             <Text style={styles.invoiceActionText}>{order.paymentReference ? 'View payment receipt' : 'View order summary'}</Text>
-            <Ionicons name="chevron-forward" size={15} color="#7E827A" />
+            <Ionicons name="chevron-forward" size={15} color={COLORS.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -222,7 +221,7 @@ export default function OrderDetailScreen() {
                       <Text style={styles.itemName} numberOfLines={2}>
                         {productName}
                       </Text>
-                      {variantText && <Text style={styles.itemVariant}>{variantText}</Text>}
+                      {variantText && !/^(default|standard)$/i.test(variantText) && <Text style={styles.itemVariant}>{variantText}</Text>}
                       <View style={styles.priceQtyRow}>
                         <Text style={styles.itemPrice}>{priceFormatted}</Text>
                         <View style={styles.qtyBadge}>
@@ -249,7 +248,7 @@ export default function OrderDetailScreen() {
           </View>
 
           <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Logistics Delivery Fee</Text>
+            <Text style={styles.priceLabel}>Delivery</Text>
             <Text style={styles.priceVal}>₦ {deliveryFee.toLocaleString()}</Text>
           </View>
 
@@ -274,7 +273,7 @@ export default function OrderDetailScreen() {
             onPress={() => existingReturn ? navigate('return-status', { orderId, returnId: existingReturn.id }) : navigate('return-request', { orderId })}
           >
             <View style={styles.actionIconCircle}>
-              <Ionicons name="return-up-back-outline" size={20} color="#0F382C" />
+              <Ionicons name="return-up-back-outline" size={20} color={COLORS.emeraldPrimary} />
             </View>
             <Text style={styles.actionCardTitle}>{existingReturn ? 'View return' : 'Request return'}</Text>
             <Text style={styles.actionCardSub}>{order.returnWindowEndsAt ? `Return window closes ${new Date(order.returnWindowEndsAt).toLocaleDateString()} ` : 'View request details'}</Text>
@@ -289,7 +288,7 @@ export default function OrderDetailScreen() {
             onPress={() => navigate('create-ticket', { orderId: order.id })}
           >
             <View style={styles.actionIconCircle}>
-              <Ionicons name="chatbubbles-outline" size={20} color="#0F382C" />
+              <Ionicons name="chatbubbles-outline" size={20} color={COLORS.emeraldPrimary} />
             </View>
             <Text style={styles.actionCardTitle}>Support Ticket</Text>
             <Text style={styles.actionCardSub}>Contact support about this order</Text>
@@ -304,13 +303,13 @@ export default function OrderDetailScreen() {
             accessibilityRole="button"
           >
             <View style={styles.actionIconCircle}>
-              <Ionicons name="alert-circle-outline" size={20} color="#0F382C" />
+              <Ionicons name="alert-circle-outline" size={20} color={COLORS.emeraldPrimary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.actionCardTitle}>Open a Marketplace Dispute</Text>
               <Text style={[styles.actionCardSub, { textAlign: 'left' }]}>Use this for an unresolved fulfilment or item issue.</Text>
             </View>
-            <Ionicons name="chevron-forward" size={17} color="#7E827A" />
+            <Ionicons name="chevron-forward" size={17} color={COLORS.textSecondary} />
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -325,30 +324,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 18,
     paddingBottom: 110,
@@ -359,7 +337,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -373,17 +351,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   orderRefKicker: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 1,
   },
   orderIdText: {
     fontSize: 16,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 2,
   },
   statusBadge: {
@@ -395,9 +371,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   deliveryEtaRow: {
     flexDirection: 'row',
@@ -413,19 +388,19 @@ const styles = StyleSheet.create({
   deliveryEtaBold: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   trackBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 48,
     borderRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 3,
   },
@@ -433,13 +408,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   btnIconBadge: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 4,
@@ -449,7 +423,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -473,17 +447,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   merchantKicker: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 0.8,
   },
   merchantName: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 1,
   },
   verifiedTag: {
@@ -495,13 +467,12 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   verifiedTagText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   invoiceActionRow: {
     flexDirection: 'row',
@@ -512,8 +483,7 @@ const styles = StyleSheet.create({
   invoiceActionText: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     flex: 1,
   },
   card: {
@@ -521,7 +491,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -531,8 +501,7 @@ const styles = StyleSheet.create({
   cardSectionTitle: {
     fontSize: 14.5,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginBottom: 12,
   },
   itemsList: {
@@ -547,7 +516,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 14,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -563,14 +532,13 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     lineHeight: 18,
   },
   itemVariant: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
   priceQtyRow: {
@@ -582,19 +550,17 @@ const styles = StyleSheet.create({
   itemPrice: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   qtyBadge: {
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
   },
   qtyBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
     color: '#5C6057',
   },
   priceRow: {
@@ -611,12 +577,11 @@ const styles = StyleSheet.create({
   priceVal: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   divider: {
     height: 1,
-    backgroundColor: '#ECE8E1',
+    backgroundColor: COLORS.borderLight,
     marginVertical: 10,
   },
   totalRow: {
@@ -628,14 +593,12 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   totalVal: {
     fontSize: 16.5,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   escrowNoticeRow: {
     flexDirection: 'row',
@@ -646,10 +609,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   escrowNoticeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
     color: '#5C6057',
     flex: 1,
@@ -666,7 +629,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -682,13 +645,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   actionIconCircle: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -696,13 +659,12 @@ const styles = StyleSheet.create({
   actionCardTitle: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   actionCardSub: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 2,
     textAlign: 'center',
   },

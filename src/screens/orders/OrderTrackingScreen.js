@@ -7,10 +7,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Share,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { getOrder } from '../../services/orderService';
@@ -81,7 +80,7 @@ export default function OrderTrackingScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Live Logistics Tracking</Text>
+          <Text accessibilityRole="header" style={styles.headerTitle}>Track order</Text>
           <Text style={styles.headerSub}>{order?.trackingNumber ? `Waybill #${order.trackingNumber}` : 'Waybill pending'}</Text>
         </View>
 
@@ -103,7 +102,7 @@ export default function OrderTrackingScreen() {
         <View style={styles.carrierCard}>
           <View style={styles.carrierTopRow}>
             <View style={styles.carrierIconWrapper}>
-              <Ionicons name="car-sport" size={20} color="#C69B56" />
+              <Ionicons name="car-sport" size={20} color={COLORS.goldAccent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.carrierKicker}>OFFICIAL LOGISTICS PARTNER</Text>
@@ -125,7 +124,7 @@ export default function OrderTrackingScreen() {
         {/* Live ETA Banner */}
         <View style={styles.etaBanner}>
           <View style={styles.etaIconCircle}>
-            <Ionicons name="time" size={18} color="#0F382C" />
+            <Ionicons name="time" size={18} color={COLORS.emeraldPrimary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.etaTitle}>{order?.apiStatus === 'in_transit' ? 'Shipment in transit' : 'Shipment status'}</Text>
@@ -160,7 +159,7 @@ export default function OrderTrackingScreen() {
                         <Ionicons
                           name={step.done ? 'checkmark' : 'ellipse-outline'}
                           size={11}
-                          color={step.done ? '#FFFFFF' : '#8F948B'}
+                          color={step.done ? '#FFFFFF' : COLORS.textMuted}
                         />
                       </View>
                     )}
@@ -211,13 +210,13 @@ export default function OrderTrackingScreen() {
           onPress={() => navigate('create-ticket', { orderId: order?.id })}
         >
           <View style={styles.helpIconCircle}>
-            <Ionicons name="chatbubble-ellipses-outline" size={20} color="#0F382C" />
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color={COLORS.emeraldPrimary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.helpTitle}>Have a question about your shipment?</Text>
-            <Text style={styles.helpSub}>Contact VIP concierge support or request updates.</Text>
+            <Text style={styles.helpSub}>Ask about your delivery.</Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color="#7E827A" />
+          <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -229,37 +228,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
   headerCenter: {
+    flex: 1,
     alignItems: 'center',
   },
-  headerTitle: {
-    fontSize: 15,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  headerTitle: UI.topTitle,
   headerSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   scrollContent: {
     padding: 18,
@@ -267,14 +246,14 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   carrierCard: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
     borderColor: '#185040',
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 3,
   },
@@ -292,22 +271,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   carrierKicker: {
-    fontSize: 9,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldLight,
     letterSpacing: 0.8,
   },
   carrierName: {
     color: '#FFFFFF',
     fontSize: 15,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
+
     marginTop: 2,
   },
   waybillText: {
     color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
     marginTop: 2,
   },
@@ -326,7 +304,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   etaBanner: {
     backgroundColor: '#FAF7F0',
@@ -336,26 +313,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   etaIconCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   etaTitle: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   etaSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 1,
   },
   livePulsePill: {
@@ -374,9 +350,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#157347',
   },
   livePillText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
     color: '#157347',
   },
   timelineCard: {
@@ -384,7 +359,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -394,8 +369,7 @@ const styles = StyleSheet.create({
   timelineTitle: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 18,
@@ -416,15 +390,15 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   dotDone: {
-    backgroundColor: '#0F382C',
-    borderColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
+    borderColor: COLORS.emeraldPrimary,
   },
   activeNodeContainer: {
     width: 24,
@@ -445,11 +419,11 @@ const styles = StyleSheet.create({
   line: {
     width: 2,
     flex: 1,
-    backgroundColor: '#ECE8E1',
+    backgroundColor: COLORS.borderLight,
     marginVertical: 3,
   },
   lineDone: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
   },
   stepContent: {
     flex: 1,
@@ -463,23 +437,22 @@ const styles = StyleSheet.create({
   stepTitle: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontWeight: '600',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   stepTitleDone: {
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
   },
   stepTitleActive: {
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
   },
   stepTime: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#8F948B',
+    color: COLORS.textMuted,
   },
   stepTimeActive: {
     color: '#157347',
@@ -487,7 +460,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stepSub: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#5C6057',
     marginTop: 2,
@@ -500,7 +473,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -511,20 +484,19 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   helpTitle: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   helpSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
 });

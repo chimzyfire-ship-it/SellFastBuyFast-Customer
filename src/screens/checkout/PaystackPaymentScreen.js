@@ -1,7 +1,9 @@
+import { COLORS, FONT } from '../../theme/colors';
 import AppModal from '../../components/AppModal';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  ScrollView,
   SafeAreaView,
   StyleSheet,
   Text,
@@ -57,7 +59,7 @@ export default function PaystackPaymentScreen() {
     if (PAYMENTS_DEFERRED) {
       const paymentRef = `DEMO-${Math.floor(100000 + Math.random() * 900000)}`;
       const orderId = `DEMO-ORD-${Date.now()}`;
-      const merchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
+      const merchantName = cart[0]?.product?.merchant || 'Store';
       const deliveryFee = quote.feeMinor / 100;
       closeModal();
       navigate('checkout-processing', {
@@ -131,11 +133,11 @@ export default function PaystackPaymentScreen() {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{PAYMENTS_DEFERRED ? 'Payment Demo' : 'Secure Paystack Checkout'}</Text>
           <View style={styles.lockBadge}>
-            <Ionicons name="lock-closed" size={14} color="#C69B56" />
+            <Ionicons name="lock-closed" size={14} color={COLORS.goldAccent} />
           </View>
         </View>
 
-        <View style={styles.content}>
+        <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.amountCard}>
             <Text style={styles.eyebrow}>ORDER TOTAL</Text>
             <Text style={styles.amount}>{totalAmount === null ? 'Refresh your quote' : '₦ ' + totalAmount.toLocaleString()}</Text>
@@ -144,14 +146,14 @@ export default function PaystackPaymentScreen() {
 
           <View style={styles.providerCard}>
             <View style={styles.providerIcon}>
-              <Ionicons name="open-outline" size={24} color="#0F382C" />
+              <Ionicons name="open-outline" size={24} color={COLORS.emeraldPrimary} />
             </View>
             <View style={styles.providerCopy}>
-              <Text style={styles.providerTitle}>{PAYMENTS_DEFERRED ? 'Live payment is deferred' : 'Payment opens on Paystack'}</Text>
+              <Text style={styles.providerTitle}>{PAYMENTS_DEFERRED ? 'Demo checkout' : 'Payment opens on Paystack'}</Text>
               <Text style={styles.providerText}>
                 {PAYMENTS_DEFERRED
-                  ? 'This build does not collect payment details, create a paid order, or contact a payment provider.'
-                  : "Card, bank transfer, and USSD details are entered only on Paystack's hosted page. SellFastBuyFast never receives your card number or PIN."}
+                  ? 'No money will be charged. This is a preview of checkout.'
+                  : "Choose an available payment method on Paystack and return here for confirmation."}
               </Text>
             </View>
           </View>
@@ -160,8 +162,8 @@ export default function PaystackPaymentScreen() {
             <Ionicons name="calculator-outline" size={18} color="#B58105" />
             <Text style={styles.noteText}>
               {PAYMENTS_DEFERRED
-                ? 'You can continue reviewing the rest of the marketplace while the payment module remains isolated.'
-                : 'The server validates stock, delivery fee, and the final amount before creating the payment reference.'}
+                ? 'Demo orders are for testing only. Stores will not fulfil them.'
+                : 'We’ll check stock, delivery and the total again before you pay.'}
             </Text>
           </View>
 
@@ -183,7 +185,7 @@ export default function PaystackPaymentScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Ionicons name="shield-checkmark" size={19} color="#C69B56" />
+                <Ionicons name="shield-checkmark" size={19} color={COLORS.goldAccent} />
                 <Text style={styles.payButtonText}>
                   {PAYMENTS_DEFERRED ? 'Complete Demo Payment' : pendingPayment ? 'Reopen Paystack' : 'Continue to Paystack'}
                 </Text>
@@ -197,35 +199,35 @@ export default function PaystackPaymentScreen() {
               <Text style={styles.verifyButtonText}>Check payment status</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </AppModal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F6F0' },
-  header: { height: 58, paddingHorizontal: 16, backgroundColor: '#071A14', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  closeButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', fontWeight: '700' },
-  lockBadge: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(198,155,86,0.45)', alignItems: 'center', justifyContent: 'center' },
-  content: { flex: 1, padding: 20, gap: 14, justifyContent: 'center' },
-  amountCard: { backgroundColor: '#0F382C', borderRadius: 24, padding: 24, alignItems: 'center' },
-  eyebrow: { color: '#C69B56', fontSize: 10, letterSpacing: 1.2, fontFamily: 'PlusJakartaSans-ExtraBold' },
-  amount: { color: '#FFFFFF', fontSize: 32, fontFamily: 'PlusJakartaSans-ExtraBold', fontWeight: '800', marginVertical: 6 },
-  email: { color: 'rgba(255,255,255,0.75)', fontSize: 12 },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  header: { height: 58, paddingHorizontal: 16, backgroundColor: COLORS.emeraldDark, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  closeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold',  },
+  lockBadge: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(198,155,86,0.45)', alignItems: 'center', justifyContent: 'center' },
+  content: { flexGrow: 1, padding: 20, gap: 14, justifyContent: 'center' },
+  amountCard: { backgroundColor: COLORS.emeraldPrimary, borderRadius: 24, padding: 24, alignItems: 'center' },
+  eyebrow: { color: COLORS.goldLight, fontSize: 12, letterSpacing: 1.2, fontFamily: 'PlusJakartaSans-ExtraBold' },
+  amount: { color: '#FFFFFF', fontSize: 32, fontFamily: 'PlusJakartaSans-ExtraBold',  marginVertical: 6 },
+  email: { color: 'rgba(255,255,255,0.75)', fontFamily: FONT.regular, fontSize: 12 },
   providerCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, borderWidth: 1, borderColor: '#E8E2D8', flexDirection: 'row', gap: 14 },
   providerIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#F3EFE7', alignItems: 'center', justifyContent: 'center' },
   providerCopy: { flex: 1 },
-  providerTitle: { color: '#0F382C', fontSize: 15, fontFamily: 'PlusJakartaSans-Bold', fontWeight: '700', marginBottom: 5 },
-  providerText: { color: '#5C6057', fontSize: 12, lineHeight: 18 },
+  providerTitle: { color: COLORS.emeraldPrimary, fontSize: 15, fontFamily: 'PlusJakartaSans-Bold',  marginBottom: 5 },
+  providerText: { color: '#5C6057', fontFamily: FONT.regular, fontSize: 12, lineHeight: 18 },
   noteCard: { backgroundColor: '#FFF9E9', borderRadius: 16, padding: 14, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: '#F0DFC0' },
-  noteText: { flex: 1, color: '#6B5316', fontSize: 11.5, lineHeight: 17 },
+  noteText: { flex: 1, color: '#6B5316', fontFamily: FONT.regular, fontSize: 12, lineHeight: 17 },
   errorCard: { backgroundColor: '#FEF3F2', borderRadius: 14, padding: 12, flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: '#FECACA' },
-  errorText: { flex: 1, color: '#B42318', fontSize: 11.5, lineHeight: 17 },
-  payButton: { height: 54, borderRadius: 27, backgroundColor: '#0F382C', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  errorText: { flex: 1, color: '#B42318', fontFamily: FONT.regular, fontSize: 12, lineHeight: 17 },
+  payButton: { height: 54, borderRadius: 15, backgroundColor: COLORS.emeraldPrimary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   disabled: { opacity: 0.65 },
-  payButtonText: { color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', fontWeight: '700' },
-  verifyButton: { height: 48, borderRadius: 24, borderWidth: 1, borderColor: '#0F382C', alignItems: 'center', justifyContent: 'center' },
-  verifyButtonText: { color: '#0F382C', fontSize: 13, fontFamily: 'PlusJakartaSans-Bold', fontWeight: '700' },
+  payButtonText: { color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold',  },
+  verifyButton: { height: 48, borderRadius: 24, borderWidth: 1, borderColor: COLORS.emeraldPrimary, alignItems: 'center', justifyContent: 'center' },
+  verifyButtonText: { color: COLORS.emeraldPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold',  },
 });

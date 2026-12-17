@@ -244,9 +244,9 @@ const styles = StyleSheet.create({
   applyButton: {
     backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
   },
   applyText: {
     color: COLORS.white,

@@ -1,3 +1,4 @@
+import EmptyShopping from '../../components/EmptyShopping';
 import React from 'react';
 import { bagSubtotalMinor, bagLineKey } from '../../services/cartPricing';
 import {
@@ -10,16 +11,20 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
+
+function variantLabel(item) {
+  return [item.size,item.color].filter(value=>value && !/^(default|standard)$/i.test(value)).join(' · ');
+}
 
 export default function BagScreen() {
   const { cart, updateCartQuantity, removeFromCart } = useApp();
   const { navigate, goBack } = useNavigation();
 
   const subtotal = bagSubtotalMinor(cart) / 100;
-  const currentMerchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
+  const currentMerchantName = cart[0]?.product?.merchant || 'Store';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -34,15 +39,15 @@ export default function BagScreen() {
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>
-          Shopping Bag ({cart.reduce((a, b) => a + b.quantity, 0)})
+        <Text accessibilityRole="header" style={styles.headerTitle}>
+          Bag ({cart.reduce((a, b) => a + b.quantity, 0)})
         </Text>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={cart.length ? styles.scrollContent : undefined}
         showsVerticalScrollIndicator={false}
       >
         {cart.length > 0 ? (
@@ -53,13 +58,13 @@ export default function BagScreen() {
                 <Ionicons name="storefront-outline" size={17} color={COLORS.emeraldPrimary} />
               </View>
               <View style={styles.merchantTextWrap}>
-                <Text style={styles.merchantSubLabel}>Fulfilling Merchant</Text>
+                <Text style={styles.merchantSubLabel}>Sold by</Text>
                 <Text style={styles.merchantNameText}>{currentMerchantName}</Text>
               </View>
-              <View style={styles.verifiedTag}>
-                <Ionicons name="shield-checkmark" size={11} color="#0F382C" />
+              {cart[0].product.merchantVerified && <View style={styles.verifiedTag}>
+                <Ionicons name="shield-checkmark" size={11} color={COLORS.emeraldPrimary} />
                 <Text style={styles.verifiedTagText}>Verified</Text>
-              </View>
+              </View>}
             </View>
 
             {/* Cart Items List */}
@@ -67,7 +72,7 @@ export default function BagScreen() {
               {cart.map((item) => (
                 <View key={bagLineKey(item)} style={styles.cartItemCard}>
                   <View style={styles.itemImgWrapper}>
-                    {item.product.image && <Image source={{ uri: item.product.image }} style={styles.itemImg} resizeMode="cover" />}
+                    {item.product.image && <Image source={{ uri: item.product.image }} style={styles.itemImg} resizeMode="contain" />}
                   </View>
 
                   <View style={styles.itemDetailsCol}>
@@ -75,10 +80,7 @@ export default function BagScreen() {
                       {item.product.name}
                     </Text>
 
-                    <Text style={styles.itemVariant}>
-                      Variant: {item.size || 'Standard'} {item.color ? '• ' + item.color : ''}
-                    </Text>
-
+                    {!!variantLabel(item) && <Text style={styles.itemVariant}>{variantLabel(item)}</Text>}
                     <Text style={styles.itemPrice}>{item.product.formattedPrice}</Text>
 
                     {/* Quantity Stepper & Remove */}
@@ -86,22 +88,22 @@ export default function BagScreen() {
                       <View style={styles.qtyControlBox}>
                         <TouchableOpacity accessibilityRole="button"
                           style={styles.qtyBtn}
-                          accessibilityLabel={'Decrease quantity of ' + (item.size || item.product.name)}
+                          accessibilityLabel={'Decrease quantity of ' + (item.product.name)}
                           onPress={() => updateCartQuantity(bagLineKey(item), item.quantity - 1)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+
                         >
-                          <Ionicons name="remove" size={14} color="#0F382C" />
+                          <Ionicons name="remove" size={14} color={COLORS.emeraldPrimary} />
                         </TouchableOpacity>
 
                         <Text style={styles.qtyCount}>{item.quantity}</Text>
 
                         <TouchableOpacity accessibilityRole="button"
                           style={styles.qtyBtn}
-                          accessibilityLabel={'Increase quantity of ' + (item.size || item.product.name)}
+                          accessibilityLabel={'Increase quantity of ' + (item.product.name)}
                           onPress={() => updateCartQuantity(bagLineKey(item), item.quantity + 1)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+
                         >
-                          <Ionicons name="add" size={14} color="#0F382C" />
+                          <Ionicons name="add" size={14} color={COLORS.emeraldPrimary} />
                         </TouchableOpacity>
                       </View>
 
@@ -141,23 +143,7 @@ export default function BagScreen() {
             </View>
           </>
         ) : (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="bag-handle-outline" size={44} color="#7E827A" />
-            </View>
-            <Text style={styles.emptyTitle}>Your Bag is Empty</Text>
-            <Text style={styles.emptySub}>
-              Discover curated luxury items from top verified Nigerian creators and merchants.
-            </Text>
-            <TouchableOpacity
-              style={styles.startShopBtn}
-              activeOpacity={0.88}
-              onPress={() => navigate('home')}
-            >
-              <Text style={styles.startShopText}>Start Shopping</Text>
-              <Ionicons name="arrow-forward" size={15} color="#C69B56" />
-            </TouchableOpacity>
-          </View>
+          <EmptyShopping/>
         )}
       </ScrollView>
 
@@ -173,7 +159,7 @@ export default function BagScreen() {
               Proceed to Checkout
             </Text>
             <View style={styles.checkoutIconBadge}>
-              <Ionicons name="arrow-forward" size={14} color="#0F382C" />
+              <Ionicons name="arrow-forward" size={14} color={COLORS.emeraldPrimary} />
             </View>
           </TouchableOpacity>
         </View>
@@ -187,32 +173,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
-    padding: 18,
+    padding: 14,
     paddingBottom: 24,
   },
   merchantCard: {
@@ -222,7 +187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     marginBottom: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -243,15 +208,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   merchantSubLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   merchantNameText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   verifiedTag: {
     flexDirection: 'row',
@@ -262,13 +226,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   verifiedTagText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   itemsSection: {
     gap: 12,
@@ -280,7 +243,7 @@ const styles = StyleSheet.create({
     padding: 12,
     flexDirection: 'row',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -288,10 +251,10 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   itemImgWrapper: {
-    width: 84,
-    height: 84,
+    width: 72,
+    height: 72,
     borderRadius: 14,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -308,24 +271,23 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     lineHeight: 18,
   },
   itemVariant: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
   itemPrice: {
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 3,
   },
   actionRow: {
+    flexWrap:'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -334,15 +296,13 @@ const styles = StyleSheet.create({
   qtyControlBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     borderRadius: 14,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    gap: 8,
+    gap: 0,
   },
   qtyBtn: {
-    width: 24,
-    height: 24,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
@@ -356,20 +316,19 @@ const styles = StyleSheet.create({
   qtyCount: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     minWidth: 16,
     textAlign: 'center',
   },
   trashBtn: {
-    padding: 6,
+    ...UI.iconButton, backgroundColor:'transparent',
   },
   cardContainer: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     marginBottom: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -380,8 +339,7 @@ const styles = StyleSheet.create({
   summaryTitle: {
     fontSize: 16,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginBottom: 12,
   },
   summaryRow: {
@@ -398,12 +356,11 @@ const styles = StyleSheet.create({
   summaryValue: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   divider: {
     height: 1,
-    backgroundColor: '#ECE8E1',
+    backgroundColor: COLORS.borderLight,
     marginVertical: 10,
   },
   totalRow: {
@@ -415,64 +372,17 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   totalValue: {
     fontSize: 17,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 24,
-  },
-  emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-    marginBottom: 6,
-  },
-  emptySub: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
-    textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 20,
-  },
-  startShopBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#0F382C',
-    paddingVertical: 12,
-    paddingHorizontal: 22,
-    borderRadius: 24,
-  },
-  startShopText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
+    color: COLORS.emeraldPrimary,
   },
   bottomCheckoutBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#ECE8E1',
+    borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
@@ -483,16 +393,16 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   checkoutBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -500,13 +410,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   checkoutIconBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
   },

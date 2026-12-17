@@ -10,7 +10,6 @@ import {
   SafeAreaView,
   TextInput,
   Image,
-  Platform,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,7 +20,7 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 import { categoryCovers } from '../../data/categoryCovers';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { fetchCategoryTaxonomy } from '../../services/catalogService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
@@ -39,15 +38,14 @@ const CATEGORY_LABEL_EXITING = FadeOut.duration(100).reduceMotion(ReduceMotion.S
 
 export default function CategoryScreen() {
   const { liveCategories, loadCatalogueData, isLoadingCatalogue, categoryLoadFailed } = useApp();
-  const { currentRoute, navigate, updateCurrentParams } = useNavigation();
+  const { currentRoute, navigate, updateCurrentParams, routeHistory, goBack } = useNavigation();
   const { width: screenWidth } = useWindowDimensions();
   const primaryCategories = useMemo(() => liveCategories.filter(cat => cat.id !== 'all'), [liveCategories]);
   const initialSlug = currentRoute.params?.categorySlug;
   const listingMode = currentRoute.params?.view === 'listing' || initialSlug === 'all';
-  const [requestedSlug, setActiveCategorySlug] = useState(initialSlug);
-  const activeCategorySlug = requestedSlug === 'all'
-    ? 'all'
-    : primaryCategories.find(cat => cat.id === requestedSlug)?.id || primaryCategories[0]?.id;
+  const activeCategorySlug = listingMode && initialSlug
+    ? initialSlug
+    : primaryCategories.find(cat => cat.id === initialSlug)?.id || primaryCategories[0]?.id;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [taxonomy, setTaxonomy] = useState(null);
   const [taxonomyAttempt, setTaxonomyAttempt] = useState(0);
@@ -62,9 +60,6 @@ export default function CategoryScreen() {
   const isSearching = query.length > 0;
   const isSearchPending = isSearching && productSearch !== query;
 
-  useEffect(() => {
-    setActiveCategorySlug(initialSlug);
-  }, [initialSlug]);
 
   const routeQuery = currentRoute.params?.query || '';
   useEffect(() => {
@@ -96,7 +91,6 @@ export default function CategoryScreen() {
 
   // Handle changing primary category
   const handleSelectPrimaryCategory = (slug) => {
-    setActiveCategorySlug(slug);
     setSearchQuery('');
     setProductSearch('');
     updateCurrentParams({ categorySlug: slug, query: '' });
@@ -145,7 +139,15 @@ export default function CategoryScreen() {
         />
       ) : (
         <>
-        {/* Search and sidebar controls */}
+        <View style={styles.titleRow}>
+          {routeHistory.length>1 && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={UI.iconButton} onPress={goBack}>
+            <Ionicons name="arrow-back" size={21} color={COLORS.emeraldPrimary}/>
+          </TouchableOpacity>}
+          <Text accessibilityRole="header" style={[UI.heading,{flex:1}]}>Categories</Text>
+          <TouchableOpacity style={styles.sectionSeeAll} accessibilityRole="link" onPress={()=>navigate('category',{categorySlug:'all',view:'listing'})}>
+            <Text style={UI.label}>All products</Text><Ionicons name="arrow-forward" size={16} color={COLORS.emeraldPrimary}/>
+          </TouchableOpacity>
+        </View>
         <View style={styles.headerBar}>
           <TouchableOpacity
             accessibilityRole="button"
@@ -157,7 +159,7 @@ export default function CategoryScreen() {
             hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
           >
             <Ionicons
-              name={sidebarCollapsed ? 'chevron-forward' : 'chevron-back'}
+              name={sidebarCollapsed ? 'expand-outline' : 'contract-outline'}
               size={19}
               color={COLORS.emeraldPrimary}
             />
@@ -179,7 +181,7 @@ export default function CategoryScreen() {
               autoCapitalize="none"
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => {setSearchQuery('');updateCurrentParams({query:''});}} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <Ionicons name="close-circle" size={18} color="#9E9F9A" />
               </TouchableOpacity>
             )}
@@ -228,7 +230,7 @@ export default function CategoryScreen() {
                           <Ionicons
                             name={iconName}
                             size={19}
-                            color={isActive ? COLORS.emeraldPrimary : COLORS.textSecondary}
+                            color={isActive ? COLORS.white : COLORS.textSecondary}
                           />
                         </Animated.View>
                       ) : (
@@ -263,7 +265,7 @@ export default function CategoryScreen() {
                   heading={`Results for “${productSearch}”`}
                   emptyText="No matching products. Try another search."
                   cardWidth={searchCardWidth}
-                  bottomInset={112}
+                  bottomInset={24}
                   debounceMs={0}
                 />
               )
@@ -398,14 +400,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+  titleRow: {flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingTop:6,backgroundColor:COLORS.white},
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 14,
-    paddingTop: Platform.OS === 'android' ? 10 : 6,
-    paddingBottom: 8,
-    backgroundColor: COLORS.background,
+    paddingTop: 4,
+    paddingBottom: 12,
+    backgroundColor: COLORS.white,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: COLORS.border,
   },
@@ -423,7 +426,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F2EFE9',
+    backgroundColor: COLORS.cardBg,
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 44,
@@ -443,12 +446,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   sidebar: {
-    backgroundColor: '#F6F4EE',
+    backgroundColor: COLORS.cardBg,
     borderRightWidth: 1,
     borderRightColor: '#EBE7DF',
   },
   sidebarContent: {
-    paddingBottom: 112,
+    paddingBottom: 24,
   },
   sidebarItem: {
     position: 'relative',
@@ -459,7 +462,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderBottomWidth: 1,
     borderBottomColor: '#ECE8E1',
-    minHeight: 68,
+    minHeight: 61,
   },
   sidebarItemCollapsed: {
     paddingHorizontal: 0,
@@ -467,7 +470,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   sidebarItemActive: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.emeraldPrimary,
   },
   sidebarItemContent: {
     width: '100%',
@@ -480,7 +483,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 4,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.highlight,
   },
   sidebarCompactIcon: {
     width: 24,
@@ -498,7 +501,7 @@ const styles = StyleSheet.create({
   sidebarItemTextActive: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: COLORS.emeraldPrimary,
+    color: COLORS.white,
   },
   contentPane: {
     flex: 1,
@@ -507,7 +510,7 @@ const styles = StyleSheet.create({
   contentScroll: {
     paddingHorizontal: 14,
     paddingTop: 12,
-    paddingBottom: 112,
+    paddingBottom: 24,
   },
   departmentHeader: {
     flexDirection: 'row',
@@ -547,7 +550,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   sectionSeeAllText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
     color: COLORS.emeraldPrimary,
   },
@@ -562,6 +565,7 @@ const styles = StyleSheet.create({
   },
   subcatImageContainer: {
     width: '100%',
+    ...UI.surface,
     aspectRatio: 1.14,
     backgroundColor: COLORS.white,
     borderRadius: 14,
@@ -622,7 +626,7 @@ const styles = StyleSheet.create({
   },
   exploreAllBtnText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
   },

@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#C69B56', elevation: 10,
   },
   icon: { alignItems: 'center', justifyContent: 'center', width: 32, height: 32 },
-  confirm: { animationName: confirmPulse, animationDuration: 220, animationTimingFunction: 'ease-out' },
+  confirm: Platform.OS === 'web' ? {} : { animationName: confirmPulse, animationDuration: 220, animationTimingFunction: 'ease-out' },
   message: { flex: 1, color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', paddingVertical: 8 },
   close: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

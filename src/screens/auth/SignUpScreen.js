@@ -8,13 +8,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import AuthLayout from '../../components/auth/AuthLayout';
 
 export default function SignUpScreen() {
-  const { signUp, showToast } = useApp();
+  const { signUp } = useApp();
   const { navigate } = useNavigation();
 
   const [name, setName] = useState('');
@@ -30,7 +30,7 @@ export default function SignUpScreen() {
   const getPasswordStrength = () => {
     if (!password) return null;
     if (password.length < 6) return { level: 'Weak', color: '#D9453B', width: '33%' };
-    if (password.length < 8 || !/\d/.test(password)) return { level: 'Fair', color: '#C69B56', width: '66%' };
+    if (password.length < 8 || !/\d/.test(password)) return { level: 'Fair', color: COLORS.goldDark, width: '66%' };
     return { level: 'Strong', color: '#2D8A68', width: '100%' };
   };
 
@@ -91,8 +91,8 @@ export default function SignUpScreen() {
   return (
     <AuthLayout
       activeTab="signup"
-      title="Create Account"
-      subtitle="Create your shopper account"
+      title="Create account"
+      subtitle="Keep your favourites, track orders and check out faster."
     >
       <View style={styles.formContainer}>
         {/* Full Name */}
@@ -278,7 +278,7 @@ export default function SignUpScreen() {
         {/* Terms Agreement */}
         <View style={styles.termsContainer}>
           <TouchableOpacity
-            style={styles.termsRow}
+            accessibilityRole="checkbox" accessibilityState={{checked:agreed}} style={styles.termsRow}
             activeOpacity={0.7}
             onPress={() => {
               setAgreed(!agreed);
@@ -303,7 +303,7 @@ export default function SignUpScreen() {
 
         {/* Submit Pill */}
         <TouchableOpacity
-          style={styles.submitBtnPill}
+          accessibilityRole="button" style={styles.submitBtnPill}
           activeOpacity={0.88}
           onPress={handleNext}
           disabled={isLoading}
@@ -312,7 +312,7 @@ export default function SignUpScreen() {
             <ActivityIndicator size="small" color={COLORS.white} />
           ) : (
             <View style={styles.btnContentRow}>
-              <Text style={styles.submitBtnText}>Continue to Verification</Text>
+              <Text style={styles.submitBtnText}>Continue</Text>
               <View style={styles.btnIconBadge}>
                 <Ionicons name="arrow-forward" size={15} color={COLORS.emeraldPrimary} />
               </View>
@@ -340,22 +340,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
     color: COLORS.emeraldPrimary,
     letterSpacing: -0.1,
   },
-  inputWrapper: {
-    height: 50,
-    backgroundColor: '#F7F5EE',
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    gap: 10,
-    borderWidth: 1.5,
-    borderColor: '#E6E1D4',
-  },
+  inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
   inputWrapperFocused: {
     borderColor: COLORS.emeraldPrimary,
     backgroundColor: '#FFFFFF',
@@ -376,9 +365,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontFamily: FONT.medium, fontSize: 14,
     color: COLORS.textPrimary,
-    fontWeight: '500',
+
     includeFontPadding: false,
     paddingVertical: 0,
   },
@@ -404,8 +393,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   strengthLabel: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 12,
   },
   errorRow: {
     flexDirection: 'row',
@@ -414,9 +402,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   errorText: {
-    fontSize: 12,
+    fontFamily: FONT.semi, fontSize: 12,
     color: COLORS.badgeRed,
-    fontWeight: '600',
   },
   termsContainer: {
     marginTop: 2,
@@ -446,44 +433,22 @@ const styles = StyleSheet.create({
   },
   termsText: {
     flex: 1,
-    fontSize: 12.5,
+    fontFamily: FONT.medium, fontSize: 12.5,
     color: COLORS.textSecondary,
     lineHeight: 18,
-    fontWeight: '500',
   },
   termsLink: {
     color: COLORS.emeraldPrimary,
     fontWeight: '700',
   },
-  submitBtnPill: {
-    backgroundColor: COLORS.emeraldPrimary,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(198, 155, 86, 0.35)',
-    shadowColor: '#0F382C',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 4,
-  },
+  submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
   btnContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
   },
-  submitBtnText: {
-    color: COLORS.white,
-    fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
+  submitBtnText: UI.actionText,
   btnIconBadge: {
     width: 26,
     height: 26,
@@ -493,6 +458,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardFooter: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -502,13 +468,11 @@ const styles = StyleSheet.create({
     borderTopColor: '#EBE6DC',
   },
   footerText: {
-    fontSize: 13.5,
+    fontFamily: FONT.medium, fontSize: 13.5,
     color: COLORS.textSecondary,
-    fontWeight: '500',
   },
   signInLink: {
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontFamily: FONT.heavy, fontSize: 13.5,
     color: COLORS.emeraldPrimary,
   },
 });

@@ -47,6 +47,7 @@ export default function SearchScreen() {
         <View style={styles.inputWrapper}>
           <Ionicons name="search-outline" size={18} color="#7E827A" style={styles.searchIcon} />
           <TextInput
+            autoFocus={!basedOnSearch}
             style={styles.input}
             placeholder="Search products or stores"
             placeholderTextColor="#8F948B"
@@ -79,7 +80,7 @@ export default function SearchScreen() {
 
       </View>
       <View style={styles.browseRow}>
-        <Text style={styles.browseHint}>Prefer to browse?</Text>
+        <Text style={styles.browseHint}>Explore</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => navigate('category')} style={styles.browseButton}>
           <Text style={styles.browseButtonText}>Browse categories</Text>
           <Ionicons name="chevron-forward" size={15} color={COLORS.emeraldPrimary} />
@@ -93,7 +94,7 @@ export default function SearchScreen() {
         </View>
       ) : (
         <CatalogueResults key={term} query={term || undefined}
-          bottomInset={112}
+          bottomInset={24}
           heading={basedOnSearch && term ? 'Based on your search' : term ? 'Search results' : 'Browse products'}
           emptyText={term ? 'Try another search or browse categories.' : 'Products will appear here when they are available.'} />
       )}
@@ -129,10 +130,10 @@ const styles = StyleSheet.create({
   browseHint: {
     color: COLORS.textSecondary,
     fontFamily: 'PlusJakartaSans-Medium',
-    fontSize: 11,
+    fontSize: 12,
   },
   browseButton: {
-    minHeight: 42,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -164,18 +165,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   inputWrapper: {
     flex: 1,
     minHeight: 48,
-    backgroundColor: '#F5F3ED',
-    borderRadius: 23,
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 14,
@@ -187,6 +188,8 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   input: {
+    minWidth: 0,
+    minHeight: 44,
     flex: 1,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',

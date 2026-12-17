@@ -1,3 +1,4 @@
+import CheckoutSteps from '../../components/CheckoutSteps';
 import React from 'react';
 import {
   StyleSheet,
@@ -9,7 +10,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -34,7 +35,7 @@ export default function CheckoutReviewScreen() {
     );
   }
 
-  const merchantName = cart[0]?.product?.merchant || 'SellFast Verified Merchant';
+  const merchantName = cart[0]?.product?.merchant || 'Store';
 
   const subtotal = quote.subtotalMinor / 100;
   const deliveryFee = quote.feeMinor / 100;
@@ -57,38 +58,13 @@ export default function CheckoutReviewScreen() {
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Order Review</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Order Review</Text>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {/* Centered Stepper Progress Indicator */}
-      <View style={styles.stepperContainer}>
-        <View style={styles.stepItem}>
-          <View style={[styles.stepCircle, styles.stepCircleCompleted]}>
-            <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-          </View>
-          <Text style={[styles.stepLabel, styles.stepLabelCompleted]}>Address</Text>
-        </View>
-
-        <View style={[styles.stepConnector, styles.stepConnectorActive]} />
-
-        <View style={styles.stepItem}>
-          <View style={[styles.stepCircle, styles.stepCircleCompleted]}>
-            <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-          </View>
-          <Text style={[styles.stepLabel, styles.stepLabelCompleted]}>Delivery</Text>
-        </View>
-
-        <View style={[styles.stepConnector, styles.stepConnectorActive]} />
-
-        <View style={styles.stepItem}>
-          <View style={[styles.stepCircle, styles.stepCircleActive]}>
-            <Text style={styles.stepNumActive}>3</Text>
-          </View>
-          <Text style={[styles.stepLabel, styles.stepLabelActive]}>Review</Text>
-        </View>
-      </View>
+      <CheckoutSteps step={3}/>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -96,24 +72,24 @@ export default function CheckoutReviewScreen() {
       >
         {/* Editorial Section Title */}
         <View style={styles.titleSection}>
-          <Text style={styles.titleText}>Review & Confirm</Text>
-          <Text style={styles.titleSub}>Check your items, delivery address and total.</Text>
+          <Text style={styles.titleText}>Check your order</Text>
+          <Text style={styles.titleSub}>Confirm your items, delivery address and total.</Text>
         </View>
 
-        {/* Fulfilling Merchant Card */}
+        {/* Sold by Card */}
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardIconCircle}>
               <Ionicons name="storefront-outline" size={16} color={COLORS.emeraldPrimary} />
             </View>
             <View style={styles.cardTitleWrap}>
-              <Text style={styles.cardKicker}>FULFILLING MERCHANT</Text>
+              <Text style={styles.cardKicker}>SOLD BY</Text>
               <Text style={styles.merchantTitleText}>{merchantName}</Text>
             </View>
-            <View style={styles.verifiedBadge}>
-              <Ionicons name="shield-checkmark" size={11} color="#0F382C" />
+            {cart[0]?.product?.merchantVerified && <View style={styles.verifiedBadge}>
+              <Ionicons name="shield-checkmark" size={11} color={COLORS.emeraldPrimary} />
               <Text style={styles.verifiedBadgeText}>Verified</Text>
-            </View>
+            </View>}
           </View>
         </View>
 
@@ -124,7 +100,7 @@ export default function CheckoutReviewScreen() {
               <Ionicons name="location-outline" size={16} color={COLORS.emeraldPrimary} />
             </View>
             <View style={styles.cardTitleWrap}>
-              <Text style={styles.cardKicker}>DELIVERY DESTINATION</Text>
+              <Text style={styles.cardKicker}>DELIVER TO</Text>
               <Text style={styles.boldDetailText}>{selectedAddress.recipient} • {selectedAddress.phone}</Text>
               <Text style={styles.subDetailText}>{selectedAddress.street}, {selectedAddress.city}, {selectedAddress.state}</Text>
             </View>
@@ -141,7 +117,7 @@ export default function CheckoutReviewScreen() {
               <Ionicons name="car-outline" size={16} color={COLORS.emeraldPrimary} />
             </View>
             <View style={styles.cardTitleWrap}>
-              <Text style={styles.cardKicker}>LOGISTICS METHOD</Text>
+              <Text style={styles.cardKicker}>DELIVERY METHOD</Text>
               <Text style={styles.boldDetailText}>
                 Standard doorstep delivery
               </Text>
@@ -168,7 +144,7 @@ export default function CheckoutReviewScreen() {
                   <Text style={styles.itemNameText} numberOfLines={1}>
                     {item.product.name}
                   </Text>
-                  <Text style={styles.itemMetaText}>Qty: {item.quantity} {item.size ? `• Size ${item.size}` : ''}</Text>
+                  <Text style={styles.itemMetaText}>Qty: {item.quantity} {item.size && !/^(default|standard)$/i.test(item.size) ? `• Size ${item.size}` : ''}</Text>
                   <Text style={styles.itemPriceText}>{item.product.formattedPrice}</Text>
                 </View>
               </View>
@@ -186,7 +162,7 @@ export default function CheckoutReviewScreen() {
           </View>
 
           <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Shipping & Handling</Text>
+            <Text style={styles.priceLabel}>Delivery</Text>
             <Text style={styles.priceVal}>₦ {deliveryFee.toLocaleString()}</Text>
           </View>
 
@@ -212,10 +188,10 @@ export default function CheckoutReviewScreen() {
           activeOpacity={0.88}
           onPress={handlePayPress}
         >
-          <Ionicons name="construct-outline" size={16} color="#C69B56" />
+          <Ionicons name="construct-outline" size={16} color={COLORS.goldAccent} />
           <Text style={styles.payBtnText}>{process.env.EXPO_PUBLIC_PAYMENT_MODE === 'paystack' ? 'Pay' : 'Payment demo'} ₦ {total.toLocaleString()}</Text>
           <View style={styles.btnIconBadge}>
-            <Ionicons name="arrow-forward" size={14} color="#0F382C" />
+            <Ionicons name="arrow-forward" size={14} color={COLORS.emeraldPrimary} />
           </View>
         </TouchableOpacity>
       </View>
@@ -228,91 +204,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  stepperContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  stepItem: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  stepCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-  },
-  stepCircleActive: {
-    backgroundColor: '#0F382C',
-    borderColor: '#0F382C',
-  },
-  stepCircleCompleted: {
-    backgroundColor: '#157347',
-    borderColor: '#157347',
-  },
-  stepNumActive: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  stepLabel: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
-  },
-  stepLabelActive: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  stepLabelCompleted: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#157347',
-  },
-  stepConnector: {
-    width: 36,
-    height: 2,
-    marginHorizontal: 8,
-    marginTop: -16,
-  },
-  stepConnectorActive: {
-    backgroundColor: '#157347',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 18,
     paddingBottom: 24,
@@ -324,14 +218,13 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 22,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     letterSpacing: -0.3,
   },
   titleSub: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 3,
   },
   card: {
@@ -339,7 +232,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -363,24 +256,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardKicker: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 1,
     marginBottom: 3,
   },
   merchantTitleText: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   boldDetailText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   subDetailText: {
     fontSize: 12,
@@ -398,13 +288,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   verifiedBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   changeLinkBtn: {
     paddingVertical: 4,
@@ -413,14 +302,12 @@ const styles = StyleSheet.create({
   changeLinkText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   summarySectionTitle: {
     fontSize: 15,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginBottom: 12,
   },
   itemsList: {
@@ -436,7 +323,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 12,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -451,20 +338,18 @@ const styles = StyleSheet.create({
   itemNameText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   itemMetaText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
   itemPriceText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 2,
   },
   priceRow: {
@@ -481,12 +366,11 @@ const styles = StyleSheet.create({
   priceVal: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   divider: {
     height: 1,
-    backgroundColor: '#ECE8E1',
+    backgroundColor: COLORS.borderLight,
     marginVertical: 10,
   },
   totalPriceRow: {
@@ -498,19 +382,17 @@ const styles = StyleSheet.create({
   totalPriceLabel: {
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   totalPriceVal: {
     fontSize: 17,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   bottomBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#ECE8E1',
+    borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
@@ -521,16 +403,16 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   payBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -538,13 +420,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   btnIconBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -9,28 +9,13 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { COLORS, UI } from '../../theme/colors';
+import ProductShelf from '../../components/ProductShelf';
 import { Ionicons } from '@expo/vector-icons';
 import { fetchLiveProducts, fetchProduct } from '../../services/catalogService';
 import { demoDelivery, getDeliveryQuote } from '../../services/checkoutService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
-
-const COLORS = {
-  green: '#0A3D2C',
-  green2: '#0E4D38',
-  greenSoft: '#E7EFE9',
-  sand1: '#F6EFE1',
-  sand2: '#ECDFC9',
-  card: '#FFFDF8',
-  ink: '#1D2B24',
-  muted: '#6D7A70',
-  line: '#E3D9C6',
-  gold: '#B98A3E',
-  goldSoft: '#F4E8D2',
-  red: '#B3402E',
-};
 
 const formatNaira = (minor) => `₦${(Number(minor || 0) / 100).toLocaleString('en-NG', {
   maximumFractionDigits: 2,
@@ -65,7 +50,7 @@ function ProductLoader({ id, fallback }) {
 
   if (result.product) return <ProductDetails listing={result.product} />;
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.loadingScreen}>
+    <View style={styles.loadingScreen}>
       <Text accessibilityLiveRegion="polite" style={styles.loadingTitle}>
         {result.error ? 'Could not load this product.' : result.product === null ? 'This product is unavailable.' : 'Loading product…'}
       </Text>
@@ -77,7 +62,7 @@ function ProductLoader({ id, fallback }) {
       <TouchableOpacity accessibilityRole="button" style={styles.textButton} onPress={goBack}>
         <Text style={styles.textButtonLabel}>Go back</Text>
       </TouchableOpacity>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -130,9 +115,8 @@ function DeliveryEstimate({ product, quantity, address, unavailable }) {
 
 function ProductDetails({ listing }) {
   const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const galleryWidth = Math.min(Math.max(width - 40, 280), 560);
-  const galleryHeight = Math.min(Math.max(width * 0.92, 300), 430);
+  const galleryWidth = Math.min(Math.max(width - 32, 280), 560);
+  const galleryHeight = Math.min(Math.max(width * 0.82, 265), 430);
   const galleryRef = useRef(null);
   const { wishlist, toggleWishlist, addToCart, user, addresses, selectedAddressId, recordRecentlyViewed } = useApp();
   const { goBack, navigate, openModal } = useNavigation();
@@ -176,10 +160,10 @@ function ProductDetails({ listing }) {
   const soldCount = Number(listing.productUnitsSold || 0);
 
   if (selectedVariant?.sku && !specifications.SKU) specifications.SKU = selectedVariant.sku;
-  if (listing.brand && !specifications.Brand) specifications.Brand = listing.brand;
+  if (listing.brand && !/^unspecified$/i.test(listing.brand) && !specifications.Brand) specifications.Brand = listing.brand;
   if (listing.condition && !specifications.Condition) specifications.Condition = humanize(listing.condition);
   if (selectedColor && !specifications.Colour && !specifications.Color) specifications.Colour = selectedColor;
-  if (selectedSize && !specifications.Size) specifications.Size = selectedSize;
+  if (selectedSize && !/^(default|standard)$/i.test(selectedSize) && !specifications.Size) specifications.Size = selectedSize;
   if (listing.weightKg && !specifications['Packed weight']) specifications['Packed weight'] = `${listing.weightKg} kg`;
   if (listing.dimensionsCm && !specifications['Packed size']) specifications['Packed size'] = listing.dimensionsCm;
 
@@ -217,7 +201,7 @@ function ProductDetails({ listing }) {
 
   const handleAddToBag = () => addToCart(product, selectedColor, selectedSize, false, effectiveQuantity);
   const handleBuyNow = () => {
-    if (handleAddToBag()) navigate('bag');
+    if (addToCart(product, selectedColor, selectedSize, false, effectiveQuantity, {notify:false})) navigate('bag');
   };
 
   const handleShare = async () => {
@@ -225,7 +209,7 @@ function ProductDetails({ listing }) {
       await Share.share({
         message: `Take a look at ${listing.name} on SellFastBuyFast: ${formatNaira(variantPriceMinor)}.`,
       });
-    } catch (_) {
+    } catch {
       // Native share cancellation is a normal user action.
     }
   };
@@ -240,11 +224,10 @@ function ProductDetails({ listing }) {
   const ratingText = hasReviews ? `${ratingAverage.toFixed(1)} · ${reviewCount.toLocaleString()} ${reviewCount === 1 ? 'rating' : 'ratings'}` : 'No ratings yet';
 
   return (
-    <LinearGradient colors={[COLORS.sand1, COLORS.sand2, '#DDC7A6']} style={styles.screen}>
-      <SafeAreaView edges={['top']} style={styles.safeArea}>
+    <View style={styles.screen}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 108 + insets.bottom }]}
+          contentContainerStyle={styles.scrollContent}
         >
           <View style={[styles.pageContent, { maxWidth: 720 }]}>
             <View style={[styles.galleryShell, { width: galleryWidth, height: galleryHeight }]}>
@@ -274,14 +257,14 @@ function ProductDetails({ listing }) {
                 </ScrollView>
               ) : (
                 <View style={styles.noImage}>
-                  <Ionicons name="image-outline" size={42} color={COLORS.muted} />
+                  <Ionicons name="image-outline" size={42} color={COLORS.textSecondary} />
                   <Text style={styles.noImageText}>Product photos coming soon</Text>
                 </View>
               )}
 
-              <View style={styles.galleryControls}>
+              <View style={styles.galleryControls} pointerEvents="box-none">
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={styles.iconButton} onPress={goBack}>
-                  <Ionicons name="arrow-back" size={21} color={COLORS.green} />
+                  <Ionicons name="arrow-back" size={21} color={COLORS.emeraldPrimary} />
                 </TouchableOpacity>
                 <View style={styles.galleryControlsRight}>
                   <TouchableOpacity
@@ -291,10 +274,10 @@ function ProductDetails({ listing }) {
                     style={styles.iconButton}
                     onPress={() => toggleWishlist(product)}
                   >
-                    <Ionicons name={isWishlisted ? 'heart' : 'heart-outline'} size={21} color={isWishlisted ? COLORS.red : COLORS.green} />
+                    <Ionicons name={isWishlisted ? 'heart' : 'heart-outline'} size={21} color={isWishlisted ? COLORS.badgeRed : COLORS.emeraldPrimary} />
                   </TouchableOpacity>
                   <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share product" style={styles.iconButton} onPress={handleShare}>
-                    <Ionicons name="share-outline" size={20} color={COLORS.green} />
+                    <Ionicons name="share-outline" size={20} color={COLORS.emeraldPrimary} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -307,7 +290,7 @@ function ProductDetails({ listing }) {
                     style={[styles.galleryArrow, styles.galleryArrowLeft]}
                     onPress={() => setActiveSlide((index) => (index - 1 + photos.length) % photos.length)}
                   >
-                    <Ionicons name="chevron-back" size={20} color={COLORS.green} />
+                    <Ionicons name="chevron-back" size={20} color={COLORS.emeraldPrimary} />
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -315,7 +298,7 @@ function ProductDetails({ listing }) {
                     style={[styles.galleryArrow, styles.galleryArrowRight]}
                     onPress={() => setActiveSlide((index) => (index + 1) % photos.length)}
                   >
-                    <Ionicons name="chevron-forward" size={20} color={COLORS.green} />
+                    <Ionicons name="chevron-forward" size={20} color={COLORS.emeraldPrimary} />
                   </TouchableOpacity>
                   <View accessibilityLabel={`Photo ${activeSlide + 1} of ${photos.length}`} style={styles.photoCounter}>
                     <Text style={styles.photoCounterText}>{activeSlide + 1} / {photos.length}</Text>
@@ -341,33 +324,23 @@ function ProductDetails({ listing }) {
               </ScrollView>
             )}
 
-            <TouchableOpacity accessibilityRole="button" style={styles.storeRow} onPress={handleOpenStore}>
-              <View style={styles.storeIcon}><Ionicons name="storefront-outline" size={19} color={COLORS.green} /></View>
-              <View style={styles.storeCopy}>
-                <Text style={styles.storeEyebrow}>{storeLabel}</Text>
-                <Text style={styles.storeName} numberOfLines={1}>{listing.merchant || 'SellFast Marketplace Store'}</Text>
-              </View>
-              {listing.merchantVerified && <Ionicons name="checkmark-circle" size={18} color={COLORS.gold} />}
-              <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
-            </TouchableOpacity>
-
             <View style={styles.titleBlock}>
               {!!listing.category && <Text style={styles.categoryLabel}>{humanize(listing.category)}</Text>}
               <Text style={styles.productTitle}>{listing.name}</Text>
-              <View style={styles.ratingRow}>
+              {(hasReviews || soldCount>0) && <View style={styles.ratingRow}>
                 <View style={styles.stars}>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Ionicons
                       key={star}
                       name={hasReviews && star <= Math.round(ratingAverage) ? 'star' : 'star-outline'}
                       size={15}
-                      color={hasReviews ? COLORS.gold : '#B6B1A7'}
+                      color={hasReviews ? COLORS.goldAccent : '#B6B1A7'}
                     />
                   ))}
                 </View>
                 <Text style={styles.ratingText}>{ratingText}</Text>
                 {soldCount > 0 && <Text style={styles.soldText}>{soldCount.toLocaleString()} sold</Text>}
-              </View>
+              </View>}
             </View>
 
             <View style={styles.priceCard}>
@@ -375,9 +348,19 @@ function ProductDetails({ listing }) {
                 <Text style={styles.price}>{formatNaira(variantPriceMinor)}</Text>
                 {salePrice && <Text style={styles.oldPrice}>{formatNaira(listing.comparePriceMinor)}</Text>}
               </View>
-              <Text style={styles.priceNote}>Item price · Delivery fee confirmed at checkout</Text>
+              <Text style={styles.priceNote}>{isUnavailable ? (listing.merchantVacationMode ? 'Store away' : 'Sold out') : 'Delivery fee confirmed at checkout'}</Text>
               {salePrice && <Text style={styles.savingsText}>Save {formatNaira(Number(listing.comparePriceMinor) - variantPriceMinor)}</Text>}
             </View>
+
+            <TouchableOpacity accessibilityRole="button" style={styles.storeRow} onPress={handleOpenStore}>
+              <View style={styles.storeIcon}><Ionicons name="storefront-outline" size={19} color={COLORS.emeraldPrimary} /></View>
+              <View style={styles.storeCopy}>
+                <Text style={styles.storeEyebrow}>{storeLabel}</Text>
+                <Text style={styles.storeName} numberOfLines={1}>{listing.merchant || 'SellFast Marketplace Store'}</Text>
+              </View>
+              {listing.merchantVerified && <Ionicons name="checkmark-circle" size={18} color={COLORS.goldAccent} />}
+              <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
+            </TouchableOpacity>
 
             {variants.length > 1 && (
               <View style={styles.card}>
@@ -417,7 +400,7 @@ function ProductDetails({ listing }) {
               </View>
             )}
 
-            <View style={styles.card}>
+            {!isUnavailable && <View style={styles.card}>
               <View style={styles.quantityHeader}>
                 <View>
                   <SectionTitle title="Quantity" />
@@ -430,7 +413,7 @@ function ProductDetails({ listing }) {
                     disabled={effectiveQuantity <= 1 || isUnavailable}
                     onPress={() => setQuantity((value) => Math.max(1, value - 1))}
                     style={styles.stepperButton}
-                  ><Ionicons name="remove" size={18} color={COLORS.green} /></TouchableOpacity>
+                  ><Ionicons name="remove" size={18} color={COLORS.emeraldPrimary} /></TouchableOpacity>
                   <Text accessibilityLiveRegion="polite" style={styles.quantityValue}>{effectiveQuantity}</Text>
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -438,26 +421,26 @@ function ProductDetails({ listing }) {
                     disabled={effectiveQuantity >= maxQuantity || isUnavailable}
                     onPress={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
                     style={styles.stepperButton}
-                  ><Ionicons name="add" size={18} color={COLORS.green} /></TouchableOpacity>
+                  ><Ionicons name="add" size={18} color={COLORS.emeraldPrimary} /></TouchableOpacity>
                 </View>
               </View>
               <View style={styles.subtotalRow}>
                 <Text style={styles.helperText}>Item subtotal</Text>
                 <Text style={styles.subtotalValue}>{formatNaira(subtotalMinor)}</Text>
               </View>
-            </View>
+            </View>}
 
-            <View style={styles.card}>
+            {!isUnavailable && <View style={styles.card}>
               <SectionTitle title="Delivery" />
               <View style={styles.deliveryRow}>
-                <View style={styles.deliveryIcon}><Ionicons name="location-outline" size={20} color={COLORS.green} /></View>
+                <View style={styles.deliveryIcon}><Ionicons name="location-outline" size={20} color={COLORS.emeraldPrimary} /></View>
                 <View style={styles.deliveryCopy}>
-                  <Text style={styles.deliveryTitle}>Delivery to {locationLabel}</Text>
+                  <Text style={styles.deliveryTitle}>{address ? 'Delivery to '+locationLabel : 'Delivery options'}</Text>
                   <DeliveryEstimate key={[user?.id, address?.id, product.defaultVariantId, effectiveQuantity, variantPriceMinor].join('/')}
                     product={product} quantity={effectiveQuantity} address={address} unavailable={isUnavailable} />
                 </View>
               </View>
-            </View>
+            </View>}
 
             <View style={styles.trustRow}>
               <TrustItem icon="checkmark-circle-outline" label="Approved stores" />
@@ -466,12 +449,12 @@ function ProductDetails({ listing }) {
             </View>
 
             <View style={styles.card}>
-              <SectionTitle title="About This Item" />
+              <SectionTitle title="About this item" />
               <Text style={styles.bodyText} numberOfLines={expandedDescription ? undefined : 5}>{description}</Text>
               {description.length > 240 && (
                 <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: expandedDescription }} onPress={() => setExpandedDescription((value) => !value)} style={styles.readMore}>
                   <Text style={styles.linkText}>{expandedDescription ? 'Show less' : 'Read more'}</Text>
-                  <Ionicons name={expandedDescription ? 'chevron-up' : 'chevron-down'} size={15} color={COLORS.green2} />
+                  <Ionicons name={expandedDescription ? 'chevron-up' : 'chevron-down'} size={15} color={COLORS.emeraldLight} />
                 </TouchableOpacity>
               )}
               {!!highlights.length && (
@@ -479,7 +462,7 @@ function ProductDetails({ listing }) {
                   <Text style={styles.subheading}>Highlights</Text>
                   {highlights.map((item, index) => (
                     <View key={`${item}-${index}`} style={styles.highlightRow}>
-                      <Ionicons name="checkmark-circle" size={17} color={COLORS.green2} />
+                      <Ionicons name="checkmark-circle" size={17} color={COLORS.emeraldLight} />
                       <Text style={styles.bodyText}>{item}</Text>
                     </View>
                   ))}
@@ -500,7 +483,7 @@ function ProductDetails({ listing }) {
             )}
 
             <View style={styles.card}>
-              <SectionTitle title="Delivery & Returns" />
+              <SectionTitle title="Delivery & returns" />
               <AccordionRow
                 title="Delivery information"
                 expanded={expandedDelivery}
@@ -513,7 +496,7 @@ function ProductDetails({ listing }) {
                 expanded={expandedReturns}
                 onPress={() => setExpandedReturns((value) => !value)}
               >
-                Listing return setting: {humanize(listing.returnPolicy || '7_day_escrow')}. If there is an issue after delivery, open a support request from your order details; requests are reviewed under the marketplace policy.
+                If there’s a problem with your delivery, open the order in Profile to check return options or contact support. {listing.returnPolicy && 'Return policy: '+humanize(listing.returnPolicy)}
               </AccordionRow>
               {listing.warranty && <Text style={styles.warrantyText}>Seller warranty: {humanize(listing.warranty)}</Text>}
             </View>
@@ -525,14 +508,14 @@ function ProductDetails({ listing }) {
                   <Text style={styles.reviewAverage}>{ratingAverage.toFixed(1)}</Text>
                   <View>
                     <View style={styles.stars}>
-                      {[1, 2, 3, 4, 5].map((star) => <Ionicons key={star} name={star <= Math.round(ratingAverage) ? 'star' : 'star-outline'} size={16} color={COLORS.gold} />)}
+                      {[1, 2, 3, 4, 5].map((star) => <Ionicons key={star} name={star <= Math.round(ratingAverage) ? 'star' : 'star-outline'} size={16} color={COLORS.goldAccent} />)}
                     </View>
                     <Text style={styles.helperText}>Based on {reviewCount} verified purchase {reviewCount === 1 ? 'rating' : 'ratings'}</Text>
                   </View>
                 </View>
               ) : (
                 <View style={styles.emptyReviews}>
-                  <Ionicons name="star-outline" size={23} color={COLORS.gold} />
+                  <Ionicons name="star-outline" size={23} color={COLORS.goldAccent} />
                   <View style={styles.deliveryCopy}>
                     <Text style={styles.storeName}>No customer ratings yet</Text>
                     <Text style={styles.helperText}>Only customers who received this item can rate it.</Text>
@@ -541,67 +524,43 @@ function ProductDetails({ listing }) {
               )}
             </View>
 
-            {!!relatedProducts.length && (
-              <View style={styles.relatedSection}>
-                <SectionTitle title={listing.merchantId ? `More from ${listing.merchant || 'this store'}` : 'You may also like'} />
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.relatedRow}>
-                  {relatedProducts.map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${item.name}`}
-                      onPress={() => navigate('product-detail', { productId: item.id, product: item })}
-                      style={styles.relatedCard}
-                    >
-                      {item.image ? (
-                        <Image source={imageSource(item.image)} style={styles.relatedImage} resizeMode="contain" />
-                      ) : (
-                        <View style={styles.relatedImageFallback}><Ionicons name="image-outline" size={24} color={COLORS.muted} /></View>
-                      )}
-                      <Text style={styles.relatedName} numberOfLines={2}>{item.name}</Text>
-                      <Text style={styles.relatedPrice}>{item.formattedPrice}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
+          </View>
+          <View style={{width:'100%',maxWidth:720}}>
+            <ProductShelf title={listing.merchantId ? 'More from this store' : 'You may also like'} products={relatedProducts} onSeeAll={listing.merchantId ? handleOpenStore : undefined}/>
           </View>
         </ScrollView>
 
         {listing.merchantVacationMode && (
           <View style={styles.vacationNotice}>
-            <Ionicons name="time-outline" size={17} color={COLORS.red} />
+            <Ionicons name="time-outline" size={17} color={COLORS.badgeRed} />
             <Text style={styles.vacationText}>This store is temporarily away. Purchasing is paused.</Text>
           </View>
         )}
 
-        <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <View style={styles.stickyPriceBlock}>
-            <Text style={styles.stickyLabel}>Item subtotal</Text>
-            <Text style={styles.stickyPrice}>{formatNaira(subtotalMinor)}</Text>
-          </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={isUnavailable ? 'Product sold out' : `Add ${effectiveQuantity} to bag`}
-            disabled={isUnavailable}
-            onPress={handleAddToBag}
-            style={[styles.secondaryButton, isUnavailable && styles.disabledButton]}
-          >
-            <Ionicons name="bag-add-outline" size={17} color={isUnavailable ? COLORS.muted : COLORS.green} />
-            <Text style={[styles.secondaryButtonText, isUnavailable && styles.disabledText]}>{isUnavailable ? 'Sold Out' : 'Add to Bag'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            disabled={isUnavailable}
-            onPress={handleBuyNow}
-            style={[styles.primaryButton, isUnavailable && styles.disabledPrimaryButton]}
-          >
-            <Text style={[styles.primaryButtonText, isUnavailable && styles.disabledText]}>Buy Now</Text>
-            <Ionicons name="arrow-forward" size={15} color={isUnavailable ? COLORS.muted : COLORS.card} />
-          </TouchableOpacity>
+        <View style={styles.stickyBar}>
+          {isUnavailable ? <>
+            <View style={{flex:1}}>
+              <Text style={UI.label}>{listing.merchantVacationMode ? 'Store away' : 'Sold out'}</Text>
+              <Text style={styles.stickyPrice}>{formatNaira(variantPriceMinor)}</Text>
+            </View>
+            <TouchableOpacity accessibilityRole="button" style={UI.action}
+              onPress={()=>navigate('category',{categorySlug:listing.category || 'all',view:'listing'})}>
+              <Text style={UI.actionText}>Shop similar</Text>
+              <Ionicons name="arrow-forward" size={18} color={COLORS.goldLight}/>
+            </TouchableOpacity>
+          </> : <>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Add ${effectiveQuantity} to bag`}
+              onPress={handleAddToBag} style={[UI.action,styles.buy,{backgroundColor:COLORS.emeraldSubtle}]}>
+              <Ionicons name="bag-add-outline" size={18} color={COLORS.emeraldPrimary}/>
+              <Text style={[UI.actionText,{color:COLORS.emeraldPrimary}]}>Add to bag</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" onPress={handleBuyNow} style={[UI.action,styles.buy]}>
+              <Text style={UI.actionText}>Buy now</Text>
+              <Ionicons name="arrow-forward" size={18} color={COLORS.goldLight}/>
+            </TouchableOpacity>
+          </>}
         </View>
-      </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -612,7 +571,7 @@ function SectionTitle({ title }) {
 function TrustItem({ icon, label }) {
   return (
     <View style={styles.trustItem}>
-      <Ionicons name={icon} size={19} color={COLORS.green2} />
+      <Ionicons name={icon} size={19} color={COLORS.emeraldLight} />
       <Text style={styles.trustLabel}>{label}</Text>
     </View>
   );
@@ -623,7 +582,7 @@ function AccordionRow({ title, expanded, onPress, children }) {
     <View style={styles.accordion}>
       <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }} onPress={onPress} style={styles.accordionHeader}>
         <Text style={styles.accordionTitle}>{title}</Text>
-        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={COLORS.green} />
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={COLORS.emeraldPrimary} />
       </TouchableOpacity>
       {expanded && <Text style={styles.accordionBody}>{children}</Text>}
     </View>
@@ -631,108 +590,92 @@ function AccordionRow({ title, expanded, onPress, children }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  safeArea: { flex: 1 },
-  loadingScreen: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.sand1, padding: 24 },
-  loadingTitle: { color: COLORS.ink, fontSize: 17, fontFamily: 'PlusJakartaSans-SemiBold', textAlign: 'center', marginBottom: 12 },
+  screen: { flex: 1, backgroundColor: COLORS.background },
+  loadingScreen: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background, padding: 24 },
+  loadingTitle: { color: COLORS.textPrimary, fontSize: 17, fontFamily: 'PlusJakartaSans-SemiBold', textAlign: 'center', marginBottom: 12 },
   textButton: { paddingVertical: 10, paddingHorizontal: 18 },
-  textButtonLabel: { color: COLORS.green2, fontFamily: 'PlusJakartaSans-Bold', fontSize: 14 },
-  scrollContent: { alignItems: 'center' },
-  pageContent: { width: '100%', paddingHorizontal: 20, paddingTop: 10, gap: 14 },
-  galleryShell: { position: 'relative', alignSelf: 'center', borderRadius: 20, overflow: 'hidden', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.line, shadowColor: '#543F20', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 4 },
-  gallerySlide: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.card },
+  textButtonLabel: { color: COLORS.emeraldLight, fontFamily: 'PlusJakartaSans-Bold', fontSize: 14 },
+  scrollContent: { alignItems: 'center', paddingBottom: 20 },
+  pageContent: { width: '100%', paddingHorizontal: 16, paddingTop: 8, gap: 12 },
+  galleryShell: { position: 'relative', alignSelf: 'center', borderRadius: 20, overflow: 'hidden', backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.borderLight },
+  gallerySlide: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.white },
   heroImage: { width: '100%', height: '100%' },
   noImage: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  noImageText: { color: COLORS.muted, fontSize: 13, fontFamily: 'PlusJakartaSans-Medium' },
+  noImageText: { color: COLORS.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans-Medium' },
   galleryControls: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
   galleryControlsRight: { flexDirection: 'row', gap: 8 },
-  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.card, shadowColor: '#543F20', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 7, elevation: 3 },
-  galleryArrow: { position: 'absolute', top: '48%', width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,253,248,0.92)', alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.white },
+  galleryArrow: { position: 'absolute', top: '48%', width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,253,248,0.92)', alignItems: 'center', justifyContent: 'center' },
   galleryArrowLeft: { left: 10 },
   galleryArrowRight: { right: 10 },
   photoCounter: { position: 'absolute', right: 12, bottom: 12, borderRadius: 15, backgroundColor: 'rgba(29,43,36,0.74)', paddingVertical: 5, paddingHorizontal: 10 },
-  photoCounterText: { color: '#FFFDF8', fontSize: 11, fontFamily: 'PlusJakartaSans-Bold' },
+  photoCounterText: { color: '#FFFDF8', fontSize: 13, fontFamily: 'PlusJakartaSans-Bold' },
   thumbnailRow: { gap: 9, paddingTop: 1, paddingBottom: 3 },
-  thumbnail: { width: 62, height: 68, borderRadius: 12, overflow: 'hidden', borderWidth: 1.5, borderColor: 'transparent', backgroundColor: COLORS.card },
-  thumbnailActive: { borderColor: COLORS.green },
+  thumbnail: { width: 62, height: 68, borderRadius: 12, overflow: 'hidden', borderWidth: 1.5, borderColor: 'transparent', backgroundColor: COLORS.white },
+  thumbnailActive: { borderColor: COLORS.emeraldPrimary },
   thumbnailImage: { width: '100%', height: '100%' },
-  storeRow: { minHeight: 68, backgroundColor: COLORS.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: COLORS.line, shadowColor: '#543F20', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12, elevation: 2 },
-  storeIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.greenSoft, alignItems: 'center', justifyContent: 'center' },
+  storeRow: { minHeight: 68, backgroundColor: COLORS.white, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: COLORS.borderLight },
+  storeIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.emeraldSubtle, alignItems: 'center', justifyContent: 'center' },
   storeCopy: { flex: 1, minWidth: 0 },
-  storeEyebrow: { color: COLORS.muted, fontSize: 10, fontFamily: 'PlusJakartaSans-Bold', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 2 },
-  storeName: { color: COLORS.ink, fontSize: 14, fontFamily: 'PlusJakartaSans-Bold' },
+  storeEyebrow: { color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 2 },
+  storeName: { color: COLORS.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans-Bold' },
   titleBlock: { paddingTop: 2, gap: 5 },
-  categoryLabel: { color: COLORS.green2, fontSize: 11, fontFamily: 'PlusJakartaSans-Bold', textTransform: 'uppercase', letterSpacing: 0.8 },
-  productTitle: { color: COLORS.green, fontSize: 28, lineHeight: 35, fontFamily: 'PlayfairDisplay-Bold', fontWeight: '700' },
+  categoryLabel: { color: COLORS.emeraldLight, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold', textTransform: 'uppercase', letterSpacing: 0.8 },
+  productTitle: UI.title,
   ratingRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  ratingText: { color: COLORS.muted, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium' },
-  soldText: { color: COLORS.green2, fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold', marginLeft: 2 },
-  priceCard: { backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, padding: 16, gap: 4 },
+  ratingText: { color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium' },
+  soldText: { color: COLORS.emeraldLight, fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold', marginLeft: 2 },
+  priceCard: { gap: 3 },
   priceLine: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  price: { color: COLORS.green, fontSize: 27, fontFamily: 'PlusJakartaSans-ExtraBold', fontWeight: '800' },
-  oldPrice: { color: COLORS.muted, fontSize: 14, fontFamily: 'PlusJakartaSans-Medium', textDecorationLine: 'line-through' },
-  priceNote: { color: COLORS.muted, fontSize: 11, fontFamily: 'PlusJakartaSans-Medium' },
-  savingsText: { color: COLORS.green2, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginTop: 2 },
-  card: { backgroundColor: COLORS.card, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: COLORS.line, shadowColor: '#543F20', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 12, elevation: 2 },
-  sectionTitle: { color: COLORS.green, fontSize: 18, fontFamily: 'PlusJakartaSans-Bold', marginBottom: 9 },
-  helperText: { color: COLORS.muted, fontSize: 12, lineHeight: 18, fontFamily: 'PlusJakartaSans-Medium' },
+  price: { color: COLORS.emeraldPrimary, fontSize: 27, fontFamily: 'PlusJakartaSans-ExtraBold', fontWeight: '800' },
+  oldPrice: { color: COLORS.textSecondary, fontSize: 14, fontFamily: 'PlusJakartaSans-Medium', textDecorationLine: 'line-through' },
+  priceNote: { color: COLORS.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans-Medium' },
+  savingsText: { color: COLORS.emeraldLight, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginTop: 2 },
+  card: { backgroundColor: COLORS.white, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: COLORS.borderLight },
+  sectionTitle: { color: COLORS.emeraldPrimary, fontSize: 18, fontFamily: 'PlusJakartaSans-Bold', marginBottom: 9 },
+  helperText: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 18, fontFamily: 'PlusJakartaSans-Medium' },
   variantList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  variantPill: { borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.line },
-  variantPillSelected: { borderWidth: 1.5, borderColor: COLORS.green, backgroundColor: COLORS.greenSoft },
+  variantPill: { borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.borderLight },
+  variantPillSelected: { borderWidth: 1.5, borderColor: COLORS.emeraldPrimary, backgroundColor: COLORS.emeraldSubtle },
   variantPillUnavailable: { opacity: 0.52 },
-  variantText: { color: COLORS.muted, fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold' },
-  variantTextSelected: { color: COLORS.green, fontFamily: 'PlusJakartaSans-Bold' },
+  variantText: { color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold' },
+  variantTextSelected: { color: COLORS.emeraldPrimary, fontFamily: 'PlusJakartaSans-Bold' },
   quantityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  stepper: { height: 42, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line, backgroundColor: '#FFFEFB', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 5 },
+  stepper: { height: 42, borderRadius: 14, borderWidth: 1, borderColor: COLORS.borderLight, backgroundColor: '#FFFEFB', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 5 },
   stepperButton: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  quantityValue: { minWidth: 20, color: COLORS.ink, textAlign: 'center', fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
-  subtotalRow: { borderTopWidth: 1, borderTopColor: COLORS.line, marginTop: 15, paddingTop: 13, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  subtotalValue: { color: COLORS.green, fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
+  quantityValue: { minWidth: 20, color: COLORS.textPrimary, textAlign: 'center', fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
+  subtotalRow: { borderTopWidth: 1, borderTopColor: COLORS.borderLight, marginTop: 15, paddingTop: 13, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  subtotalValue: { color: COLORS.emeraldPrimary, fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
   deliveryAction: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   deliveryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 2 },
-  deliveryIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.greenSoft },
+  deliveryIcon: { width: 44, height: 44, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.emeraldSubtle },
   deliveryCopy: { flex: 1, gap: 3 },
-  deliveryTitle: { color: COLORS.ink, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold' },
-  trustRow: { flexDirection: 'row', gap: 6, justifyContent: 'space-between', backgroundColor: COLORS.greenSoft, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 13 },
+  deliveryTitle: { color: COLORS.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold' },
+  trustRow: { flexDirection: 'row', gap: 6, justifyContent: 'space-between', backgroundColor: COLORS.emeraldSubtle, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 13 },
   trustItem: { flex: 1, alignItems: 'center', gap: 5 },
-  trustLabel: { color: COLORS.green, textAlign: 'center', fontSize: 9, lineHeight: 13, fontFamily: 'PlusJakartaSans-Bold' },
-  bodyText: { color: COLORS.ink, fontSize: 13, lineHeight: 21, fontFamily: 'PlusJakartaSans-Regular' },
+  trustLabel: { color: COLORS.emeraldPrimary, textAlign: 'center', fontSize: 12, lineHeight: 16, fontFamily: 'PlusJakartaSans-Bold' },
+  bodyText: { color: COLORS.textPrimary, fontSize: 13, lineHeight: 21, fontFamily: 'PlusJakartaSans-Regular' },
   readMore: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
-  linkText: { color: COLORS.green2, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold' },
+  linkText: { color: COLORS.emeraldLight, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold' },
   highlightsBlock: { marginTop: 16, gap: 9 },
-  subheading: { color: COLORS.green, fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', marginBottom: 1 },
+  subheading: { color: COLORS.emeraldPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', marginBottom: 1 },
   highlightRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  specRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 18, borderTopWidth: 1, borderTopColor: COLORS.line, paddingVertical: 11 },
+  specRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 18, borderTopWidth: 1, borderTopColor: COLORS.borderLight, paddingVertical: 11 },
   specRowFirst: { borderTopWidth: 0, paddingTop: 2 },
-  specLabel: { flex: 0.85, color: COLORS.muted, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium' },
-  specValue: { flex: 1.15, color: COLORS.ink, textAlign: 'right', fontSize: 12, lineHeight: 18, fontFamily: 'PlusJakartaSans-SemiBold' },
-  accordion: { borderTopWidth: 1, borderTopColor: COLORS.line },
+  specLabel: { flex: 0.85, color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium' },
+  specValue: { flex: 1.15, color: COLORS.textPrimary, textAlign: 'right', fontSize: 12, lineHeight: 18, fontFamily: 'PlusJakartaSans-SemiBold' },
+  accordion: { borderTopWidth: 1, borderTopColor: COLORS.borderLight },
   accordionHeader: { minHeight: 47, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  accordionTitle: { color: COLORS.ink, fontSize: 13, fontFamily: 'PlusJakartaSans-SemiBold' },
-  accordionBody: { color: COLORS.muted, fontSize: 12, lineHeight: 19, paddingBottom: 13, fontFamily: 'PlusJakartaSans-Medium' },
-  warrantyText: { borderTopWidth: 1, borderTopColor: COLORS.line, paddingTop: 12, color: COLORS.muted, fontSize: 11, fontFamily: 'PlusJakartaSans-Medium' },
+  accordionTitle: { color: COLORS.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans-SemiBold' },
+  accordionBody: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 19, paddingBottom: 13, fontFamily: 'PlusJakartaSans-Medium' },
+  warrantyText: { borderTopWidth: 1, borderTopColor: COLORS.borderLight, paddingTop: 12, color: COLORS.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans-Medium' },
   reviewSummary: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingTop: 3 },
-  reviewAverage: { color: COLORS.green, fontSize: 30, fontFamily: 'PlayfairDisplay-Bold' },
+  reviewAverage: { color: COLORS.emeraldPrimary, fontSize: 30, fontFamily: 'PlayfairDisplay-Bold' },
   emptyReviews: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 5 },
-  relatedSection: { marginBottom: 2 },
-  relatedRow: { gap: 12, paddingBottom: 3 },
-  relatedCard: { width: 148, backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, padding: 8 },
-  relatedImage: { width: '100%', height: 122, borderRadius: 11, backgroundColor: COLORS.sand1 },
-  relatedImageFallback: { width: '100%', height: 122, borderRadius: 11, backgroundColor: COLORS.sand1, alignItems: 'center', justifyContent: 'center' },
-  relatedName: { marginTop: 8, minHeight: 34, color: COLORS.ink, fontSize: 11, lineHeight: 16, fontFamily: 'PlusJakartaSans-SemiBold' },
-  relatedPrice: { color: COLORS.green, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginTop: 4 },
-  vacationNotice: { marginHorizontal: 18, marginBottom: 6, backgroundColor: COLORS.goldSoft, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  vacationText: { color: COLORS.ink, flex: 1, fontSize: 11, fontFamily: 'PlusJakartaSans-SemiBold' },
-  stickyBar: { backgroundColor: COLORS.card, borderTopWidth: 1, borderTopColor: COLORS.line, paddingHorizontal: 14, paddingTop: 11, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  stickyPriceBlock: { flex: 1.1, minWidth: 82 },
-  stickyLabel: { color: COLORS.muted, fontSize: 9, fontFamily: 'PlusJakartaSans-SemiBold' },
-  stickyPrice: { color: COLORS.green, fontSize: 15, fontFamily: 'PlusJakartaSans-ExtraBold', marginTop: 2 },
-  secondaryButton: { minHeight: 44, flex: 1, borderRadius: 14, borderWidth: 1, borderColor: COLORS.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 7 },
-  secondaryButtonText: { color: COLORS.green, fontSize: 10, fontFamily: 'PlusJakartaSans-Bold' },
-  primaryButton: { minHeight: 44, flex: 1, borderRadius: 14, backgroundColor: COLORS.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 7 },
-  primaryButtonText: { color: COLORS.card, fontSize: 11, fontFamily: 'PlusJakartaSans-Bold' },
-  disabledButton: { borderColor: COLORS.line, backgroundColor: '#F4F1EA' },
-  disabledPrimaryButton: { backgroundColor: '#D7D4CE' },
-  disabledText: { color: COLORS.muted },
+  vacationNotice: { marginHorizontal: 18, marginBottom: 6, backgroundColor: COLORS.goldLight, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  vacationText: { color: COLORS.textPrimary, flex: 1, fontSize: 13, fontFamily: 'PlusJakartaSans-SemiBold' },
+  stickyBar: { backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.borderLight, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  stickyPrice: {...UI.heading,flexShrink:1},
+  buy:{flex:1,paddingHorizontal:6},
 });

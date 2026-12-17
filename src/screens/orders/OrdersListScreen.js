@@ -7,10 +7,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Image,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -59,7 +58,7 @@ export default function OrdersListScreen() {
       case 'Out for Delivery':
         return {
           bg: '#EBF4F6',
-          color: '#0F382C',
+          color: COLORS.emeraldPrimary,
           icon: 'car-outline',
         };
       case 'Cancelled':
@@ -87,12 +86,12 @@ export default function OrdersListScreen() {
           activeOpacity={0.75}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="arrow-back" size={22} color="#0F382C" />
+          <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>My Orders</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>My Orders</Text>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {/* Modern Segmented Navigation Tabs */}
@@ -150,7 +149,7 @@ export default function OrdersListScreen() {
               {/* Card Header: Merchant & Status */}
               <View style={styles.cardHeader}>
                 <View style={styles.merchantRow}>
-                  <Ionicons name="storefront-outline" size={15} color="#0F382C" />
+                  <Ionicons name="storefront-outline" size={15} color={COLORS.emeraldPrimary} />
                   <Text style={styles.merchantName}>{item.merchantName}</Text>
                 </View>
 
@@ -197,7 +196,7 @@ export default function OrdersListScreen() {
                   <Text style={styles.viewActionText}>
                     {item.status === 'Delivered' ? 'View Details' : 'Track Order'}
                   </Text>
-                  <Ionicons name="chevron-forward" size={13} color="#0F382C" />
+                  <Ionicons name="chevron-forward" size={13} color={COLORS.emeraldPrimary} />
                 </View>
               </View>
             </TouchableOpacity>
@@ -207,7 +206,7 @@ export default function OrdersListScreen() {
         {filteredOrders.length === 0 && (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconCircle}>
-              <Ionicons name="receipt-outline" size={44} color="#7E827A" />
+              <Ionicons name="receipt-outline" size={44} color={COLORS.textSecondary} />
             </View>
             <Text style={styles.emptyTitle}>No Orders Found</Text>
             <Text style={styles.emptySub}>
@@ -219,7 +218,7 @@ export default function OrdersListScreen() {
               onPress={() => navigate('home')}
             >
               <Text style={styles.startShopText}>Explore Marketplace</Text>
-              <Ionicons name="arrow-forward" size={15} color="#C69B56" />
+              <Ionicons name="arrow-forward" size={15} color={COLORS.goldAccent} />
             </TouchableOpacity>
           </View>
         )}
@@ -233,36 +232,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   tabsContainer: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
+    borderBottomColor: COLORS.borderLight,
   },
   tabBtn: {
     flex: 1,
@@ -272,17 +250,17 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabBtnActive: {
-    borderBottomColor: '#0F382C',
+    borderBottomColor: COLORS.emeraldPrimary,
   },
   tabText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   tabTextActive: {
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   scrollContent: {
     padding: 18,
@@ -294,7 +272,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -317,8 +295,7 @@ const styles = StyleSheet.create({
   merchantName: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -329,9 +306,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   cardBody: {
     flexDirection: 'row',
@@ -343,7 +319,7 @@ const styles = StyleSheet.create({
     width: 62,
     height: 62,
     borderRadius: 12,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -356,24 +332,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   orderIdText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 0.8,
     marginBottom: 2,
   },
   productNames: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     lineHeight: 18,
   },
   dateText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 4,
   },
   cardFooter: {
@@ -385,33 +359,31 @@ const styles = StyleSheet.create({
     borderTopColor: '#F0ECE4',
   },
   amountLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   amountValue: {
     fontSize: 15.5,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 1,
   },
   viewActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   viewActionText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -423,7 +395,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -431,14 +403,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginBottom: 6,
   },
   emptySub: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 19,
     marginBottom: 20,
@@ -447,7 +418,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     paddingVertical: 12,
     paddingHorizontal: 22,
     borderRadius: 24,
@@ -456,6 +427,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
 });

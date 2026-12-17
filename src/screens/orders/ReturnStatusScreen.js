@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -30,8 +30,8 @@ export default function ReturnStatusScreen() {
           <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
             <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>My Returns</Text>
-          <View style={{ width: 22 }} />
+          <Text accessibilityRole="header" style={styles.headerTitle}>My Returns</Text>
+          <View style={{ width: 44 }} />
         </View>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           {isLoadingCustomerCare && returnRequests.length === 0 && (
@@ -90,8 +90,8 @@ export default function ReturnStatusScreen() {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{returnId ? `Return Timeline #${returnId}` : 'Returns'}</Text>
-        <View style={{ width: 22 }} />
+        <Text accessibilityRole="header" style={styles.headerTitle}>{returnId ? `Return Timeline #${returnId}` : 'Returns'}</Text>
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -150,23 +150,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justify: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  backButton: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.emeraldPrimary,
-  },
+  header: UI.topBar,
+  backButton: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 20,
     gap: 16,
@@ -181,12 +167,11 @@ const styles = StyleSheet.create({
   },
   bannerTitle: {
     color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 15,
   },
   bannerSub: {
     color: COLORS.goldLight,
-    fontSize: 12,
+    fontFamily: FONT.regular, fontSize: 12,
     marginTop: 2,
   },
   timelineCard: {
@@ -198,8 +183,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   cardTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
     color: COLORS.emeraldPrimary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -211,12 +195,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   stepTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 14,
     color: COLORS.textPrimary,
   },
   stepSub: {
-    fontSize: 12,
+    fontFamily: FONT.regular, fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 1,
   },
@@ -226,14 +209,13 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     flexDirection: 'row',
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     gap: 8,
     marginTop: 10,
   },
   refundText: {
     color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 14,
   },
   pendingNote: {
     backgroundColor: COLORS.cardBg,
@@ -248,7 +230,7 @@ const styles = StyleSheet.create({
   pendingNoteText: {
     flex: 1,
     color: COLORS.textSecondary,
-    fontSize: 12.5,
+    fontFamily: FONT.regular, fontSize: 12.5,
     lineHeight: 18,
   },
   returnCard: {
@@ -264,8 +246,8 @@ const styles = StyleSheet.create({
   },
   returnStatus: {
     color: COLORS.emeraldPrimary,
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 12,
+
     textTransform: 'capitalize',
   },
   listRefreshButton: {

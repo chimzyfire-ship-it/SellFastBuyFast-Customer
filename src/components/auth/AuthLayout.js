@@ -5,246 +5,106 @@ import {
   View,
   TouchableOpacity,
   Image,
-  ImageBackground,
-  SafeAreaView,
   KeyboardAvoidingView,
   ScrollView,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, FONT, UI } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
+import { useApp } from '../../context/AppContext';
+import AnimatedToast from '../AnimatedToast';
 
-export default function AuthLayout({
-  title,
-  subtitle,
-  activeTab = null,
-  showBack = true,
-  children,
-}) {
-  const { goBack, navigate } = useNavigation();
-
+export default function AuthLayout({ title, subtitle, activeTab, showBack = true, children }) {
+  const { goBack, navigate, activeModal } = useNavigation();
+  const { toast, dismissToast } = useApp();
+  const insets = useSafeAreaInsets();
+  const sheet = activeModal?.name === 'onboarding-auth-sheet';
   return (
-    <View style={styles.outerContainer}>
-      <ImageBackground
-        source={require('../../../assets/auth-bg.jpg')}
-        style={styles.backgroundImage}
-        resizeMode="cover"
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.screen}>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
-        {/* Ambient Dark Emerald Scrim */}
-        <View style={styles.overlayScrim} />
-
-        <SafeAreaView style={styles.safeArea}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.keyboardView}
-          >
-            <ScrollView
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {/* Top Navigation Row */}
-              <View style={styles.topNavRow}>
-                {showBack ? (
-                  <TouchableOpacity accessibilityRole="button"
-                    style={styles.backButton}
-                    onPress={goBack}
-                    activeOpacity={0.75}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                    accessibilityLabel="Go back"
-                  >
-                    <Ionicons name="arrow-back" size={20} color={COLORS.white} />
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.backButtonPlaceholder} />
-                )}
-              </View>
-
-              {/* Minimalist Brand Logo & Header Centerpiece */}
-              <View style={styles.brandCenterpiece}>
-                <Image
-                  source={require('../../../assets/sellfastbuyfast-logo.png')}
-                  style={styles.brandLogo}
-                  resizeMode="contain"
-                  accessibilityLabel="SellFastBuyFast"
-                />
-
-                {title && <Text style={styles.headerTitle}>{title}</Text>}
-                {subtitle && <Text style={styles.headerSubtitle}>{subtitle}</Text>}
-              </View>
-
-              {/* Liquid Glass Segmented Tab Switcher */}
-              {activeTab && (
-                <View style={styles.glassSegmentedContainer}>
-                  <TouchableOpacity
-                    style={[
-                      styles.glassSegmentTab,
-                      activeTab === 'signin' && styles.glassSegmentTabActive,
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      if (activeTab !== 'signin') navigate('auth-signin');
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.glassSegmentText,
-                        activeTab === 'signin' && styles.glassSegmentTextActive,
-                      ]}
+        <View style={[s.mast, { paddingTop: sheet ? 16 : insets.top + 10 }]}>
+          <View style={s.row}>
+            {showBack && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                onPress={goBack}
+                style={s.back}
+              >
+                <Ionicons name="arrow-back" size={22} color={COLORS.white} />
+              </TouchableOpacity>
+            )}
+            <Image
+              source={require('../../../assets/sellfastbuyfast-logo-white.png')}
+              resizeMode="contain"
+              accessibilityLabel="SellFastBuyFast"
+              style={{ height: 38, width: 124 }}
+            />
+          </View>
+          <Text accessibilityRole="header" style={s.title}>
+            {title}
+          </Text>
+          {!!subtitle && <Text style={s.body}>{subtitle}</Text>}
+        </View>
+        <View style={s.sheet}>
+          <View style={[s.form, { paddingBottom: insets.bottom + 24 }]}>
+            {activeTab && (
+              <View style={s.tabs} accessibilityRole="tablist">
+                {['signin', 'signup'].map((id) => {
+                  const active = activeTab === id;
+                  return (
+                    <TouchableOpacity
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: active }}
+                      key={id}
+                      style={[s.tab, active && s.active]}
+                      onPress={() => {
+                        if (!active) navigate('auth-' + id);
+                      }}
                     >
-                      Sign In
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.glassSegmentTab,
-                      activeTab === 'signup' && styles.glassSegmentTabActive,
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      if (activeTab !== 'signup') navigate('auth-signup');
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.glassSegmentText,
-                        activeTab === 'signup' && styles.glassSegmentTextActive,
-                      ]}
-                    >
-                      Create Account
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Liquid Glass Form Container */}
-              <View style={styles.liquidGlassCard}>
-                {children}
+                      <Text style={[UI.label, active && { color: COLORS.white }]}>
+                        {id === 'signin' ? 'Sign in' : 'Create account'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </ImageBackground>
-    </View>
+            )}
+            {children}
+          </View>
+        </View>
+      </ScrollView>
+      {sheet && <AnimatedToast key={toast?.id} toast={toast} onDismiss={dismissToast} />}
+    </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  outerContainer: {
-    flex: 1,
-    backgroundColor: '#071812',
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.emeraldPrimary },
+  mast: { paddingHorizontal: 22, paddingBottom: 26, width: '100%', maxWidth: 540, alignSelf: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 },
+  back: { ...UI.iconButton, backgroundColor: COLORS.emeraldLight },
+  title: { fontFamily: FONT.display, fontSize: 33, letterSpacing: -0.7, color: COLORS.goldLight },
+  body: { ...UI.body, color: '#E0EFE5', marginTop: 7 },
+  sheet: {
+    flexGrow: 1,
+    backgroundColor: COLORS.background,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
   },
-  backgroundImage: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-  },
-  overlayScrim: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 20, 15, 0.68)',
-  },
-  safeArea: {
-    flex: 1,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 22,
-    paddingTop: Platform.OS === 'android' ? 10 : 4,
-    paddingBottom: 32,
-  },
-  topNavRow: {
+  form: { padding: 22, width: '100%', maxWidth: 540, alignSelf: 'center' },
+  tabs: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
+    padding: 4,
+    borderRadius: 16,
+    backgroundColor: COLORS.emeraldSubtle,
+    marginBottom: 22,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backButtonPlaceholder: {
-    width: 40,
-    height: 40,
-  },
-  brandCenterpiece: {
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  brandLogo: {
-    height: 38,
-    width: 156,
-    marginBottom: 12,
-  },
-  headerTitle: {
-    fontSize: 26,
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    letterSpacing: -0.3,
-  },
-  headerSubtitle: {
-    fontSize: 13.5,
-    color: 'rgba(255, 255, 255, 0.78)',
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 19,
-  },
-  glassSegmentedContainer: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(0, 0, 0, 0.32)',
-    borderRadius: 24,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    marginBottom: 16,
-  },
-  glassSegmentTab: {
-    flex: 1,
-    height: 38,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  glassSegmentTabActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  glassSegmentText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.75)',
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
-  glassSegmentTextActive: {
-    color: COLORS.emeraldPrimary,
-    fontWeight: '700',
-  },
-  liquidGlassCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    borderRadius: 28,
-    padding: 22,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.65)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.32,
-    shadowRadius: 24,
-    elevation: 8,
-  },
+  tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 13 },
+  active: { backgroundColor: COLORS.emeraldPrimary },
 });

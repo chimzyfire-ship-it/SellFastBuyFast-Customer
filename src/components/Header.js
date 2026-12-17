@@ -1,101 +1,91 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Image, Platform, Text } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Image, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, FONT } from '../theme/colors';
+import { useNavigation } from '../navigation/NavigationContext';
 
-export default function Header({
-  cartCount = 0,
-  notificationCount = 0,
-  onCartPress,
-  onNotificationPress,
-}) {
+export default function Header({ notificationCount, onNotificationPress, isAuthenticated }) {
+  const { navigate } = useNavigation();
   return (
-    <View style={styles.headerContainer}>
-      <Image
-        source={require('../../assets/sellfastbuyfast-logo.png')}
-        style={styles.logoImage}
-        resizeMode="contain"
-        accessibilityLabel="SellFastBuyFast"
-      />
-
-      <View style={styles.actions}>
+    <View style={s.header}>
+      <View style={s.row}>
+        <Image
+          source={require('../../assets/sellfastbuyfast-logo-white.png')}
+          style={s.logo}
+          resizeMode="contain"
+          accessibilityLabel="SellFastBuyFast"
+        />
+        <View style={{ flex: 1 }} />
+        {!isAuthenticated && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={s.signIn}
+            onPress={() => navigate('auth-signin')}
+          >
+            <Text style={s.link}>Sign in</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           accessibilityRole="button"
-          style={styles.actionButton}
-          activeOpacity={0.75}
-          onPress={onCartPress}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityLabel={cartCount > 0 ? `Shopping bag, ${cartCount} items` : 'Shopping bag'}
-        >
-          <Ionicons name="bag-handle-outline" size={24} color={COLORS.emeraldPrimary} />
-          {cartCount > 0 && (
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          accessibilityRole="button"
-          style={styles.actionButton}
-          activeOpacity={0.75}
+          style={s.bell}
           onPress={onNotificationPress}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityLabel={notificationCount > 0 ? `Notifications, ${notificationCount} unread` : 'Notifications'}
+          accessibilityLabel={
+            notificationCount ? 'Notifications, ' + notificationCount + ' unread' : 'Notifications'
+          }
         >
-          <Ionicons name="notifications-outline" size={24} color={COLORS.emeraldPrimary} />
+          <Ionicons name="notifications-outline" size={23} color={COLORS.white} />
+          {notificationCount > 0 && <View style={s.dot} />}
         </TouchableOpacity>
       </View>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Search products"
+        style={s.search}
+        activeOpacity={0.9}
+        onPress={() => navigate('search')}
+      >
+        <Text style={s.placeholder}>Search products or stores</Text>
+        <View style={s.submit}>
+          <Ionicons name="search" size={21} color={COLORS.emeraldDark} />
+        </View>
+      </TouchableOpacity>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  headerContainer: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 8 : 12,
-    paddingBottom: 6,
-    backgroundColor: 'transparent',
-    minHeight: 52,
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  logoImage: {
-    height: 38,
-    width: 152,
-  },
-  actionButton: {
-    position: 'relative',
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cartBadge: {
+const s = StyleSheet.create({
+  header: { backgroundColor: COLORS.emeraldPrimary, paddingHorizontal: 16, paddingBottom: 15, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 54 },
+  logo: { width: 126, height: 38 },
+  signIn: { paddingHorizontal: 10, minHeight: 44, justifyContent: 'center' },
+  link: { fontSize: 14, fontFamily: FONT.bold, color: COLORS.goldLight },
+  bell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dot: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 3,
+    top: 8,
+    right: 10,
+    height: 10,
+    width: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.highlight,
+    borderWidth: 1,
+    borderColor: COLORS.emeraldDark,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    borderRadius: 15,
+    minHeight: 48,
+    paddingLeft: 16,
+    padding: 4,
+  },
+  placeholder: { fontFamily: FONT.medium, color: COLORS.textSecondary, fontSize: 14, flex: 1 },
+  submit: {
+    width: 50,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.highlight,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: COLORS.badgeRed,
-    borderWidth: 1.5,
-    borderColor: COLORS.background,
-  },
-  cartBadgeText: {
-    color: COLORS.white,
-    fontSize: 8.5,
-    fontWeight: '800',
-    fontFamily: 'PlusJakartaSans-ExtraBold',
   },
 });

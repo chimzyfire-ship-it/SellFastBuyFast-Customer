@@ -8,7 +8,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function RefundStatusScreen() {
@@ -22,8 +22,8 @@ export default function RefundStatusScreen() {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{refundId ? `Refund #${refundId}` : 'Payment Adjustments'}</Text>
-        <View style={{ width: 22 }} />
+        <Text accessibilityRole="header" style={styles.headerTitle}>{refundId ? `Refund #${refundId}` : 'Refund status'}</Text>
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -31,14 +31,14 @@ export default function RefundStatusScreen() {
           <View style={styles.iconCircle}>
             <Ionicons name="wallet-outline" size={32} color={COLORS.goldAccent} />
           </View>
-          <Text style={styles.amountText}>Not enabled</Text>
-          <Text style={styles.statusLabel}>Payment adjustments are intentionally deferred</Text>
+          <Text style={styles.amountText}>Status unavailable</Text>
+          <Text style={styles.statusLabel}>We can’t show the refund status here yet.</Text>
         </View>
 
         <View style={styles.detailsCard}>
-          <Text style={styles.cardTitle}>Current Build Boundary</Text>
+          <Text style={styles.cardTitle}>Need an update?</Text>
           <Text style={styles.rowLabel}>
-            No provider request, refund reference, settlement amount, or completion date is fabricated in this build. Those records will appear only after the dedicated payment module is implemented and tested.
+            Open the order and contact support with your order number to check on your refund.
           </Text>
         </View>
 
@@ -55,23 +55,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justify: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  backButton: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.emeraldPrimary,
-  },
+  header: UI.topBar,
+  backButton: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 20,
     gap: 16,
@@ -88,18 +74,17 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     backgroundColor: COLORS.emeraldDark,
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     marginBottom: 12,
   },
   amountText: {
-    fontSize: 30,
-    fontWeight: '800',
+    fontFamily: FONT.heavy, fontSize: 30,
     color: COLORS.goldLight,
   },
   statusLabel: {
     color: COLORS.white,
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 13,
+
     marginTop: 6,
   },
   detailsCard: {
@@ -111,8 +96,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   cardTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
     color: COLORS.emeraldPrimary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -120,15 +104,14 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    justify: 'space-between',
+    justifyContent: 'space-between',
   },
   rowLabel: {
-    fontSize: 12.5,
+    fontFamily: FONT.regular, fontSize: 12.5,
     color: COLORS.textSecondary,
   },
   rowVal: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 12.5,
     color: COLORS.textPrimary,
   },
   btn: {
@@ -136,12 +119,11 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 25,
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     marginTop: 10,
   },
   btnText: {
     color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 14,
   },
 });

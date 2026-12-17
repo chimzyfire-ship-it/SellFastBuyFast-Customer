@@ -3,25 +3,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme/colors';
 
-export const DISCOVERY_PILLS = [
-  { id: 'based-on-search', label: 'Based on your search', icon: 'search-outline' },
-  { id: 'recently-viewed', label: 'Recently viewed', icon: 'time-outline' },
-  { id: 'top-sellers', label: 'Top sellers', icon: 'storefront-outline' },
-  { id: 'holiday-deals', label: 'Holiday sales deals', icon: 'gift-outline' },
-  { id: 'customer-saves', label: 'Customer saves', icon: 'heart-outline' },
-  { id: 'new-arrivals', label: 'New arrivals', icon: 'sparkles-outline' },
-  { id: 'top-selling', label: 'Top selling items', icon: 'trending-up-outline' },
-];
-
-export default function DiscoveryPills({ onSelect }) {
+export default function DiscoveryPills({ onSelect, hasSearch, hasSales }) {
+  const links = [
+    { id: 'new-arrivals', label: 'New arrivals', icon: 'sparkles-outline' },
+    { id: 'budget', label: 'Up to ₦20,000', icon: 'pricetag-outline' },
+    { id: 'price-low', label: 'Lowest price', icon: 'arrow-down-outline' },
+  ];
+  if (hasSearch) links.unshift({ id: 'based-on-search', label: 'Last search', icon: 'search-outline' });
+  if (hasSales) links.push({ id: 'top-selling', label: 'Best sellers', icon: 'trending-up-outline' });
   return (
     <View style={styles.container}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.row}
-      >
-        {DISCOVERY_PILLS.map(pill => (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {links.map((pill) => (
           <Pressable
             key={pill.id}
             accessibilityRole="button"
@@ -40,15 +33,15 @@ export default function DiscoveryPills({ onSelect }) {
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 4,
+    marginTop: 14,
     marginBottom: 14,
   },
   row: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     gap: 8,
   },
   pill: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -66,6 +59,6 @@ const styles = StyleSheet.create({
   label: {
     color: COLORS.textPrimary,
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontSize: 11,
+    fontSize: 12,
   },
 });

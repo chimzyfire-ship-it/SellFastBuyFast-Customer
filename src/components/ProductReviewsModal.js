@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, UI } from '../theme/colors';
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function ProductReviewsModal() {
@@ -79,14 +79,14 @@ export default function ProductReviewsModal() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  header: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
-  closeBtn: { width: 34, alignItems: 'flex-start', justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: COLORS.emeraldPrimary },
+  header: UI.topBar,
+  closeBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: { padding: 20, gap: 14 },
   ratingSummaryCard: { backgroundColor: COLORS.white, borderRadius: 18, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 15, borderWidth: 1, borderColor: COLORS.borderLight },
   scoreBig: { fontSize: 34, fontFamily: 'PlayfairDisplay-Bold', fontWeight: '700', color: COLORS.emeraldPrimary },
   starsRow: { flexDirection: 'row', gap: 2, marginBottom: 4 },
-  scoreSub: { fontSize: 11, color: COLORS.textSecondary },
+  scoreSub: { fontSize: 12, color: COLORS.textSecondary },
   emptyState: { backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1, borderColor: COLORS.borderLight, alignItems: 'center', padding: 24 },
   emptyIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#F4E8D2', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: COLORS.emeraldPrimary, marginBottom: 5 },

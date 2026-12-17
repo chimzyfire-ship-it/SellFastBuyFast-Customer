@@ -8,10 +8,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   TextInput,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import StateLgaPicker from '../../components/StateLgaPicker';
@@ -48,7 +47,7 @@ export default function AddressBookScreen() {
       city: city.trim(),
       state: stateName,
       isDefault: false,
-    });
+    }, {notify:!fromCheckout});
     setIsAddModalOpen(false);
     setTitle('');
     setRecipient('');
@@ -73,10 +72,10 @@ export default function AddressBookScreen() {
           activeOpacity={0.75}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="arrow-back" size={22} color="#0F382C" />
+          <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Delivery Addresses</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Delivery Addresses</Text>
 
         <TouchableOpacity accessibilityLabel="Add address" accessibilityRole="button"
           style={styles.headerIconBtn}
@@ -84,7 +83,7 @@ export default function AddressBookScreen() {
           activeOpacity={0.75}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="add" size={22} color="#0F382C" />
+          <Ionicons name="add" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -134,7 +133,7 @@ export default function AddressBookScreen() {
                 </View>
 
                 <View style={styles.locationRow}>
-                  <Ionicons name="location-outline" size={14} color="#7E827A" />
+                  <Ionicons name="location-outline" size={14} color={COLORS.textSecondary} />
                   <Text style={styles.streetText}>{item.street}, {item.city}, {item.state}</Text>
                 </View>
               </View>
@@ -149,7 +148,7 @@ export default function AddressBookScreen() {
           onPress={() => setIsAddModalOpen(true)}
         >
           <View style={styles.addIconCircle}>
-            <Ionicons name="add" size={18} color="#0F382C" />
+            <Ionicons name="add" size={18} color={COLORS.emeraldPrimary} />
           </View>
           <Text style={styles.addCardText}>Add New Delivery Address</Text>
         </TouchableOpacity>
@@ -163,7 +162,7 @@ export default function AddressBookScreen() {
               style={styles.headerIconBtn}
               onPress={() => setIsAddModalOpen(false)}
             >
-              <Ionicons name="close" size={22} color="#0F382C" />
+              <Ionicons name="close" size={22} color={COLORS.emeraldPrimary} />
             </TouchableOpacity>
             <Text style={styles.modalTitle}>Add Delivery Address</Text>
             <TouchableOpacity onPress={handleSave} style={styles.saveBtn}>
@@ -171,7 +170,7 @@ export default function AddressBookScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView
+          <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.modalScrollContent}
             showsVerticalScrollIndicator={false}
           >
@@ -182,7 +181,7 @@ export default function AddressBookScreen() {
                 value={title}
                 onChangeText={setTitle}
                 placeholder="e.g. Home, Office, Work Studio"
-                placeholderTextColor="#8F948B"
+                placeholderTextColor={COLORS.textMuted}
               />
             </View>
 
@@ -193,7 +192,7 @@ export default function AddressBookScreen() {
                 value={recipient}
                 onChangeText={setRecipient}
                 placeholder="e.g. Amina Bello"
-                placeholderTextColor="#8F948B"
+                placeholderTextColor={COLORS.textMuted}
               />
             </View>
 
@@ -204,7 +203,7 @@ export default function AddressBookScreen() {
                 value={phone}
                 onChangeText={setPhone}
                 placeholder="+234 803 123 4567"
-                placeholderTextColor="#8F948B"
+                placeholderTextColor={COLORS.textMuted}
                 keyboardType="phone-pad"
               />
             </View>
@@ -216,9 +215,9 @@ export default function AddressBookScreen() {
                 onPress={() => setIsPickerOpen(true)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="location" size={18} color="#0F382C" />
+                <Ionicons name="location" size={18} color={COLORS.emeraldPrimary} />
                 <Text style={styles.pickerTriggerText}>{stateName || 'Select state'}</Text>
-                <Ionicons name="chevron-down" size={16} color="#7E827A" />
+                <Ionicons name="chevron-down" size={16} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -229,7 +228,7 @@ export default function AddressBookScreen() {
                 value={street}
                 onChangeText={setStreet}
                 placeholder="e.g. 14b Admiralty Way"
-                placeholderTextColor="#8F948B"
+                placeholderTextColor={COLORS.textMuted}
               />
             </View>
 
@@ -241,7 +240,7 @@ export default function AddressBookScreen() {
               <Text style={styles.label}>Nearby landmark (optional)</Text>
               <TextInput accessibilityLabel="Nearby landmark" style={styles.input} value={landmark} maxLength={240} onChangeText={setLandmark} placeholder="e.g. Opposite the post office" />
             </View>
-            {!!formError && <Text accessibilityRole="alert" style={styles.label}>{formError}</Text>}
+            {!!formError && <Text accessibilityRole="alert" style={[styles.label, {color: COLORS.badgeRed}]}>{formError}</Text>}
             <TouchableOpacity
               style={styles.saveSubmitBtn}
               activeOpacity={0.88}
@@ -268,30 +267,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 18,
     paddingBottom: 110,
@@ -300,7 +278,7 @@ const styles = StyleSheet.create({
   subTitle: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginBottom: 4,
   },
   addressCard: {
@@ -308,7 +286,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -316,7 +294,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   addressCardDefault: {
-    borderColor: '#0F382C',
+    borderColor: COLORS.emeraldPrimary,
     borderWidth: 1.5,
     backgroundColor: '#FFFFFF',
   },
@@ -341,31 +319,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioCircleActive: {
-    borderColor: '#0F382C',
+    borderColor: COLORS.emeraldPrimary,
   },
   radioInnerDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
   },
   addressTitle: {
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   defaultBadge: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 8,
   },
   defaultBadgeText: {
-    color: '#C69B56',
-    fontSize: 9.5,
+    color: COLORS.goldDark,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
+
     letterSpacing: 0.8,
   },
   cardBody: {
@@ -380,13 +357,12 @@ const styles = StyleSheet.create({
   recipientText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   phoneText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   locationRow: {
     flexDirection: 'row',
@@ -411,7 +387,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#C69B56',
+    borderColor: COLORS.goldAccent,
     marginTop: 6,
   },
   addIconCircle: {
@@ -425,38 +401,19 @@ const styles = StyleSheet.create({
   addCardText: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   modalSafeArea: {
     flex: 1,
-    backgroundColor: '#F8F6F0',
+    backgroundColor: COLORS.background,
   },
-  modalHeader: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  modalTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  saveBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
+  modalHeader:UI.topBar,
+  modalTitle:UI.topTitle,
+  saveBtn:{minWidth:44,minHeight:44,justifyContent:'center'},
   saveText: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   modalScrollContent: {
     padding: 20,
@@ -468,8 +425,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   input: {
     height: 48,
@@ -477,10 +433,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   pickerTrigger: {
     height: 48,
@@ -488,7 +444,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -497,18 +453,18 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   saveSubmitBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 10,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -516,6 +472,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
 });

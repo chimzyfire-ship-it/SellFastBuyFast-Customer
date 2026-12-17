@@ -8,10 +8,9 @@ import {
   SafeAreaView,
   ScrollView,
   TextInput,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -46,8 +45,8 @@ export default function CancelOrderScreen() {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Cancel Order #{orderId}</Text>
-        <View style={{ width: 22 }} />
+        <Text accessibilityRole="header" style={styles.headerTitle}>Cancel Order #{orderId}</Text>
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -105,33 +104,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justify: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  backButton: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.emeraldPrimary,
-  },
+  header: UI.topBar,
+  backButton: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 20,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 16,
     color: COLORS.emeraldPrimary,
   },
   subTitle: {
-    fontSize: 12.5,
+    fontFamily: FONT.regular, fontSize: 12.5,
     color: COLORS.textSecondary,
     marginTop: 4,
     marginBottom: 20,
@@ -153,8 +137,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   reasonText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 14,
     color: COLORS.textPrimary,
   },
   inputGroup: {
@@ -162,8 +145,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 13,
     color: COLORS.emeraldPrimary,
   },
   textArea: {
@@ -172,7 +154,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: COLORS.border,
-    fontSize: 14,
+    fontFamily: FONT.regular, fontSize: 14,
     color: COLORS.textPrimary,
     textAlignVertical: 'top',
     height: 100,
@@ -180,14 +162,13 @@ const styles = StyleSheet.create({
   submitBtn: {
     backgroundColor: COLORS.badgeRed,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     marginTop: 28,
   },
   submitText: {
     color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 15,
   },
 });
