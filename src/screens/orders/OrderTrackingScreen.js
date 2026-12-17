@@ -43,14 +43,14 @@ export default function OrderTrackingScreen() {
   const currentRank = statusRank[order?.apiStatus] ?? -1;
   const statusTime = (status) => {
     const event = order?.statusEvents?.find((item) => item.toStatus === status);
-    return event ? new Date(event.createdAt).toLocaleString() : 'Pending';
+    return event ? new Date(event.createdAt).toLocaleString() : '';
   };
   const STEPS = [
-    { title: 'Order Created', sub: 'Order record created', status: 'pending_payment' },
-    { title: 'Ready for Fulfilment', sub: 'Order cleared for merchant action', status: 'payment_confirmed' },
-    { title: 'Merchant Accepted', sub: 'Merchant is preparing the order', status: 'processing' },
-    { title: 'Handed to Carrier', sub: order?.carrierName ? `Carrier: ${order.carrierName}` : 'Carrier details pending', status: 'in_transit' },
-    { title: 'Delivered', sub: 'Delivery evidence recorded', status: 'delivered' },
+    { title: 'Order placed', sub: 'We received your order', status: 'pending_payment' },
+    { title: 'Payment confirmed', sub: 'Your order is ready for the seller', status: 'payment_confirmed' },
+    { title: 'Order accepted', sub: 'The seller is preparing your order', status: 'processing' },
+    { title: 'Handed to courier', sub: order?.carrierName ? `Carrier: ${order.carrierName}` : 'Carrier details pending', status: 'in_transit' },
+    { title: 'Delivered', sub: 'Delivery confirmed', status: 'delivered' },
   ].map((step) => ({
     ...step,
     done: currentRank >= statusRank[step.status],
@@ -91,7 +91,7 @@ export default function OrderTrackingScreen() {
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <Ionicons name="share-outline" size={18} color={COLORS.emeraldPrimary} />
-        </TouchableOpacity> : <View style={styles.headerIconBtn} />}
+        </TouchableOpacity> : <View style={{ width: 44 }} />}
       </View>
 
       <ScrollView
@@ -105,40 +105,27 @@ export default function OrderTrackingScreen() {
               <Ionicons name="car-sport" size={20} color={COLORS.goldAccent} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.carrierKicker}>OFFICIAL LOGISTICS PARTNER</Text>
+              <Text style={styles.carrierKicker}>DELIVERY PARTNER</Text>
               <Text style={styles.carrierName}>{order?.carrierName || 'Carrier not assigned'}</Text>
               <Text selectable style={styles.waybillText}>{order?.trackingNumber ? `Waybill: ${order.trackingNumber}` : 'Tracking details will appear after dispatch.'}</Text>
             </View>
-
-            <TouchableOpacity
-              style={styles.contactBtn}
-              activeOpacity={0.8}
-              onPress={() => navigate('create-ticket', { orderId: order?.id })}
-            >
-              <Ionicons name="call" size={14} color="#FFFFFF" />
-              <Text style={styles.contactBtnText}>Contact</Text>
-            </TouchableOpacity>
           </View>
         </View>
 
-        {/* Live ETA Banner */}
+        {/* Shipment status */}
         <View style={styles.etaBanner}>
           <View style={styles.etaIconCircle}>
             <Ionicons name="time" size={18} color={COLORS.emeraldPrimary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.etaTitle}>{order?.apiStatus === 'in_transit' ? 'Shipment in transit' : 'Shipment status'}</Text>
-            <Text style={styles.etaSub}>{order?.trackingNumber ? 'Use the carrier waybill for the latest location.' : 'Dispatch and tracking information are pending.'}</Text>
-          </View>
-          <View style={styles.livePulsePill}>
-            <View style={styles.liveGreenDot} />
-            <Text style={styles.livePillText}>SERVER</Text>
+            <Text style={styles.etaTitle}>{order?.status || 'Shipment status'}</Text>
+            <Text style={styles.etaSub}>{currentRank >= statusRank.delivered ? 'Delivery confirmed.' : order?.trackingNumber ? 'Use the waybill number to track your parcel with the courier.' : 'Check back here for dispatch updates.'}</Text>
           </View>
         </View>
 
         {/* Stepper Timeline Card */}
         <View style={styles.timelineCard}>
-          <Text style={styles.timelineTitle}>Fulfillment & Transit Milestones</Text>
+          <Text style={styles.timelineTitle}>Delivery progress</Text>
 
           <View style={styles.milestoneList}>
             {STEPS.map((step, idx) => {
@@ -176,7 +163,7 @@ export default function OrderTrackingScreen() {
 
                   {/* Right Column: Step Details */}
                   <View style={styles.stepContent}>
-                    <View style={styles.stepHeaderRow}>
+                    <View>
                       <Text
                         style={[
                           styles.stepTitle,
@@ -186,16 +173,16 @@ export default function OrderTrackingScreen() {
                       >
                         {step.title}
                       </Text>
-                      <Text
+                      {!!step.time && <Text
                         style={[
                           styles.stepTime,
                           step.active && styles.stepTimeActive,
                         ]}
                       >
                         {step.time}
-                      </Text>
+                      </Text>}
                     </View>
-                    <Text style={styles.stepSub}>{step.sub}</Text>
+                    <Text style={styles.stepSub}>{step.done ? step.sub : 'Pending'}</Text>
                   </View>
                 </View>
               );
@@ -205,6 +192,7 @@ export default function OrderTrackingScreen() {
 
         {/* Need Help CTA Tile */}
         <TouchableOpacity
+          accessibilityRole="button"
           style={styles.helpCard}
           activeOpacity={0.8}
           onPress={() => navigate('create-ticket', { orderId: order?.id })}
@@ -213,7 +201,7 @@ export default function OrderTrackingScreen() {
             <Ionicons name="chatbubble-ellipses-outline" size={20} color={COLORS.emeraldPrimary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.helpTitle}>Have a question about your shipment?</Text>
+            <Text style={styles.helpTitle}>Contact support</Text>
             <Text style={styles.helpSub}>Ask about your delivery.</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
@@ -289,22 +277,6 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Medium',
     marginTop: 2,
   },
-  contactBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-  },
-  contactBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Bold',
-  },
   etaBanner: {
     backgroundColor: '#FAF7F0',
     borderRadius: 18,
@@ -333,26 +305,6 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Regular',
     color: COLORS.textSecondary,
     marginTop: 1,
-  },
-  livePulsePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#EAF6EC',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  liveGreenDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#157347',
-  },
-  livePillText: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    color: '#157347',
   },
   timelineCard: {
     backgroundColor: '#FFFFFF',
@@ -428,11 +380,6 @@ const styles = StyleSheet.create({
   stepContent: {
     flex: 1,
     paddingBottom: 14,
-  },
-  stepHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   stepTitle: {
     fontSize: 13.5,

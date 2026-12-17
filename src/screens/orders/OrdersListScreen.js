@@ -41,6 +41,7 @@ export default function OrdersListScreen() {
   };
 
   const filteredOrders = orders.filter((o) => {
+    if (o.apiStatus === 'demo') return activeTab === 'all';
     if (activeTab === 'active') return ['Placed', 'Accepted', 'Shipped', 'Out for Delivery'].includes(o.status);
     if (activeTab === 'completed') return ['Delivered', 'Returned', 'Cancelled'].includes(o.status);
     return true;
@@ -156,7 +157,7 @@ export default function OrdersListScreen() {
                 <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
                   <Ionicons name={statusStyle.icon} size={12} color={statusStyle.color} />
                   <Text style={[styles.statusText, { color: statusStyle.color }]}>
-                    {item.status}
+                    {item.apiStatus === 'demo' ? 'Demo' : item.status}
                   </Text>
                 </View>
               </View>
@@ -170,7 +171,7 @@ export default function OrdersListScreen() {
                 )}
 
                 <View style={styles.infoCol}>
-                  <Text style={styles.orderIdText}>{item.id}</Text>
+                  <Text style={styles.orderIdText}>{item.orderNumber || item.id}</Text>
                   <Text style={styles.productNames} numberOfLines={2}>
                     {item.items.map((i) => i.product?.name || i.name || 'Item').join(', ')}
                   </Text>
@@ -194,7 +195,7 @@ export default function OrdersListScreen() {
 
                 <View style={styles.viewActionBtn}>
                   <Text style={styles.viewActionText}>
-                    {item.status === 'Delivered' ? 'View Details' : 'Track Order'}
+                    View details
                   </Text>
                   <Ionicons name="chevron-forward" size={13} color={COLORS.emeraldPrimary} />
                 </View>

@@ -100,9 +100,9 @@ export default function NotificationsScreen() {
             <View style={styles.emptyIconCircle}>
               <Ionicons name="notifications-off-outline" size={32} color={COLORS.goldAccent} />
             </View>
-            <Text style={styles.emptyTitle}>You're All Caught Up</Text>
+            <Text style={styles.emptyTitle}>No notifications yet</Text>
             <Text style={styles.emptySub}>
-              New order confirmations and shipment logistics updates will appear here in real time.
+              Order and delivery updates will appear here.
             </Text>
             <TouchableOpacity
               onPress={() => refreshCustomerCare().catch(() => {})}

@@ -83,6 +83,7 @@ export default function OrderDetailScreen() {
   );
   const existingReturn = returnRequests.find(request => request.orderId === orderId);
   const canReturn = order.apiStatus === 'delivered' && (!order.returnWindowEndsAt || Date.parse(order.returnWindowEndsAt) > Date.now());
+  const demo = order.apiStatus === 'demo';
   const canCancel = ['pending_payment', 'payment_confirmed'].includes(order.apiStatus);
 
   const getStatusBadge = (status) => {
@@ -143,21 +144,21 @@ export default function OrderDetailScreen() {
             <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
               <Ionicons name={statusStyle.icon} size={12} color={statusStyle.color} />
               <Text style={[styles.statusBadgeText, { color: statusStyle.color }]}>
-                {order.status}
+                {demo ? 'Demo' : order.status}
               </Text>
             </View>
           </View>
 
           <View style={styles.deliveryEtaRow}>
             <Ionicons name="calendar-outline" size={15} color={COLORS.textSecondary} />
-            <Text style={styles.deliveryEtaText}>
+            {demo ? <Text style={styles.deliveryEtaText}>Demo order. No parcel will be shipped.</Text> : <Text style={styles.deliveryEtaText}>
               Estimated Delivery:{' '}
               <Text style={styles.deliveryEtaBold}>{order.estimatedDelivery || 'Awaiting courier update'}</Text>
-            </Text>
+            </Text>}
           </View>
 
           {/* Quick Tracking Button */}
-          <TouchableOpacity
+          {!demo && <TouchableOpacity
             style={styles.trackBtn}
             activeOpacity={0.88}
             onPress={() => navigate('order-tracking', { orderId: order.id })}
@@ -167,7 +168,7 @@ export default function OrderDetailScreen() {
             <View style={styles.btnIconBadge}>
               <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
             </View>
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </View>
 
         {/* Merchant & Tax Receipt Card */}

@@ -20,6 +20,7 @@ export default function OrderConfirmationScreen() {
   const order = currentRoute.params?.order;
 
   if (!order) return <SafeAreaView><Text>Order confirmation is unavailable.</Text></SafeAreaView>;
+  const demo = order.apiStatus === 'demo';
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -30,9 +31,9 @@ export default function OrderConfirmationScreen() {
         </Animated.View>
 
         <View style={styles.animatedContentWrapper}>
-          <Text style={styles.titleText}>{order?.apiStatus === 'demo' ? 'Demo checkout complete' : 'Payment verified'}</Text>
+          <Text style={styles.titleText}>{demo ? 'Demo checkout complete' : 'Payment verified'}</Text>
           <Text style={styles.subtitleText}>
-            {order?.apiStatus === 'demo' ? 'No payment was collected.' : `Your payment of ₦${order.totalAmount.toLocaleString()} has been verified.`}
+            {demo ? 'No payment was collected.' : `Your payment of ₦${order.totalAmount.toLocaleString()} has been verified.`}
           </Text>
 
           {/* Order Reference Box */}
@@ -90,13 +91,13 @@ export default function OrderConfirmationScreen() {
           <View style={styles.protectionBox}>
             <Ionicons name="shield-checkmark" size={16} color={COLORS.emeraldPrimary} />
             <Text style={styles.protectionText}>
-              {order.apiStatus === 'demo' ? 'This is a demo order. No parcel will be shipped.' : 'Find delivery updates, receipts and support in Profile under Orders.'}
+              {demo ? 'This is a demo order. No parcel will be shipped.' : 'Find delivery updates, receipts and support in Profile under Orders.'}
             </Text>
           </View>
 
           {/* Action Buttons */}
           <View style={styles.actionsColumn}>
-            <TouchableOpacity
+            {!demo && <TouchableOpacity
               style={styles.trackBtn}
               activeOpacity={0.88}
               onPress={() => navigate('order-tracking', { orderId })}
@@ -106,14 +107,14 @@ export default function OrderConfirmationScreen() {
               <View style={styles.trackBtnIconBadge}>
                 <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
               </View>
-            </TouchableOpacity>
+            </TouchableOpacity>}
 
             <TouchableOpacity
-              style={styles.detailBtn}
+              style={demo ? styles.trackBtn : styles.detailBtn}
               activeOpacity={0.8}
               onPress={() => navigate('order-detail', { orderId })}
             >
-              <Text style={styles.detailBtnText}>View order & receipt</Text>
+              <Text style={demo ? styles.trackBtnText : styles.detailBtnText}>{demo ? 'View order summary' : 'View order & receipt'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
