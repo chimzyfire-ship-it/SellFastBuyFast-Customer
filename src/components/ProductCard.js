@@ -1,15 +1,7 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Image,
-  TouchableOpacity,
-  Platform,
-  useWindowDimensions,
-} from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, FONT, UI } from '../theme/colors';
 import WishlistIcon from './WishlistIcon';
 import { useNavigation } from '../navigation/NavigationContext';
 
@@ -26,88 +18,96 @@ export default function ProductCard({
   onToggleWishlist,
   onPress,
   cardWidth,
-  variant = 'standard',
+
   onAddToBag,
 }) {
   const { openModal } = useNavigation();
   const { width } = useWindowDimensions();
-  const itemWidth = cardWidth || Math.floor((width - 54) / 2);
-  const isCategoryCard = variant === 'category';
+  const itemWidth = cardWidth || Math.floor((width - 44) / 2);
+
   const isUnavailable = product.inStock === false || Boolean(product.merchantVacationMode);
   const chooseOptions = product.variants?.length > 1;
-  const priceVaries = chooseOptions && product.variants.some(item =>
-    Number(item.availableQuantity) > 0 && Number(item.priceMinor) !== product.priceMinor);
+  const priceVaries =
+    chooseOptions &&
+    product.variants.some(
+      (item) => Number(item.availableQuantity) > 0 && Number(item.priceMinor) !== product.priceMinor,
+    );
   const price = priceVaries ? `From ${product.formattedPrice}` : product.formattedPrice;
-  const rating = product.reviewCount > 0 && product.ratingAverage > 0
-    ? `${Number(product.ratingAverage).toFixed(1)} (${product.reviewCount})` : '';
+  const rating =
+    product.reviewCount > 0 && product.ratingAverage > 0
+      ? `${Number(product.ratingAverage).toFixed(1)} (${product.reviewCount})`
+      : '';
   const seller = product.merchant || product.brand || product.category || '';
   const label = isUnavailable ? (product.merchantVacationMode ? 'Store away' : 'Sold out') : seller;
-  const action = isUnavailable ? 'Unavailable' : chooseOptions ? 'Choose options' : 'Add to bag';
+  const action = chooseOptions ? 'Choose options' : 'Add to bag';
   const imageSource = PRODUCT_ARCH_IMAGES[product.id] || (product.image ? { uri: product.image } : null);
 
-  const handleLongPress = product.variants || !openModal
-    ? undefined
-    : () => openModal('product-quicklook', { product });
+  const handleLongPress = () => openModal('product-quicklook', { product, imageSource });
 
+  const badge = isUnavailable
+    ? label
+    : product.discountPercent > 0
+      ? '−' + product.discountPercent + '%'
+      : null;
   return (
-    <View style={{ width: itemWidth }}>
+    <View style={[styles.card, { width: itemWidth }]}>
       <TouchableOpacity
-        style={[styles.cardContainer, isCategoryCard && styles.categoryCardContainer, { width: itemWidth }]}
-        activeOpacity={0.92}
-        onPress={() => onPress && onPress(product)}
+        activeOpacity={0.84}
+        onPress={() => onPress(product)}
         onLongPress={handleLongPress}
+        accessibilityHint="Press and hold for a preview"
         accessibilityRole="button"
         accessibilityLabel={`${product.name}, ${price}, ${label}${rating ? ', verified rating ' + rating : ''}`}
         delayLongPress={380}
+        style={{ flexGrow: 1 }}
       >
-        {/* Product Image on Clean Soft Neutral Surface */}
-        <View style={[styles.imageContainer, isCategoryCard && styles.categoryImageContainer, { height: itemWidth - (isCategoryCard ? 18 : 22) }]}>
-          {!imageSource ? <Ionicons name="image-outline" size={28} color="#7E827A" /> : <Image
-            source={imageSource}
-            style={styles.productImage}
-            resizeMode="contain"
-          />}
+        <View style={styles.photo}>
+          {imageSource ? (
+            <Image source={imageSource} style={styles.image} resizeMode="contain" />
+          ) : (
+            <Ionicons name="image-outline" size={28} color={COLORS.textMuted} />
+          )}
+          {badge && <Text style={[styles.badge, !isUnavailable && styles.sale]}>{badge}</Text>}
         </View>
-
-        {/* Product Details */}
-        <View style={styles.detailsContainer}>
-          <Text style={[styles.kickerText, isCategoryCard && styles.categoryKickerText]} numberOfLines={1}>
-            {label}
-          </Text>
-          <Text style={[styles.productName, isCategoryCard && styles.categoryProductName]} numberOfLines={2}>
+        <View style={styles.details}>
+          <Text style={styles.name} numberOfLines={2}>
             {product.name}
           </Text>
-          <Text style={[styles.productPrice, isCategoryCard && styles.categoryProductPrice]}>
-            {price}
-          </Text>
-          {!!rating && <Text style={styles.rating}><Ionicons name="star" size={12} color={COLORS.emeraldPrimary} /> {rating}</Text>}
+          <Text style={styles.price}>{price}</Text>
+          {!!rating && (
+            <Text style={styles.rating}>
+              <Ionicons name="star" size={13} color={COLORS.goldAccent} /> {rating}
+            </Text>
+          )}
         </View>
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
-        style={[styles.wishlistButton, isCategoryCard && styles.categoryWishlistButton]}
+        style={styles.save}
         activeOpacity={0.75}
         accessibilityState={{ selected: Boolean(isWishlisted) }}
         onPress={() => onToggleWishlist?.(product)}
-        hitSlop={6}
-        accessibilityLabel={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+        accessibilityLabel={
+          isWishlisted ? 'Remove ' + product.name + ' from wishlist' : 'Save ' + product.name + ' to wishlist'
+        }
       >
-        <WishlistIcon selected={isWishlisted} size={isCategoryCard ? 20 : 16} color="#2C302D" />
+        <View style={styles.heart}>
+          <WishlistIcon selected={isWishlisted} size={19} />
+        </View>
       </TouchableOpacity>
-      {onAddToBag && (
+      {onAddToBag && !isUnavailable && (
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel={`${action}, ${product.name}`}
-          accessibilityState={{ disabled: isUnavailable }}
-          disabled={isUnavailable}
-          style={[styles.addToBagButton, isUnavailable && styles.addToBagButtonDisabled]}
-          activeOpacity={0.82}
-          onPress={() => chooseOptions ? onPress(product) : onAddToBag(product)}
+          accessibilityLabel={action + ', ' + product.name}
+          style={styles.add}
+          onPress={() => (chooseOptions ? onPress(product) : onAddToBag(product))}
         >
-          <Ionicons name={isUnavailable ? 'close-circle-outline' : chooseOptions ? 'options-outline' : 'bag-add-outline'} size={17} color={isUnavailable ? COLORS.textSecondary : COLORS.white} />
-          <Text style={[styles.addToBagText, isUnavailable && styles.addToBagTextDisabled]}>
-            {action}
-          </Text>
+          <Ionicons
+            name={chooseOptions ? 'options-outline' : 'bag-add-outline'}
+            size={16}
+            color={COLORS.emeraldPrimary}
+          />
+          <Text style={[UI.label, { flexShrink: 1, textAlign: 'center' }]}>{action}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -115,136 +115,51 @@ export default function ProductCard({
 }
 
 const styles = StyleSheet.create({
-  cardContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  categoryCardContainer: {
-    padding: 8,
-    borderRadius: 12,
-    borderColor: '#E5E5E2',
-    shadowOpacity: 0.025,
-    shadowRadius: 5,
-    elevation: 1,
-  },
-  imageContainer: {
+  card: { ...UI.surface, overflow: 'hidden' },
+  photo: {
+    aspectRatio: 1,
     width: '100%',
-    backgroundColor: '#F5F3ED',
-    borderRadius: 16,
-    position: 'relative',
-    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORS.white,
   },
-  categoryImageContainer: {
-    borderRadius: 9,
-    backgroundColor: '#F4F4F2',
-    borderWidth: 1,
-    borderColor: '#ECECE9',
-  },
-  productImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 16,
-  },
-  wishlistButton: {
+  image: { width: '94%', height: '94%' },
+  badge: {
     position: 'absolute',
-    top: 16,
-    right: 16,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  detailsContainer: {
-    marginTop: 8,
-    paddingHorizontal: 2,
-  },
-  kickerText: {
+    bottom: 4,
+    left: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 7,
+    overflow: 'hidden',
+    fontFamily: FONT.bold,
     fontSize: 11,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: COLORS.emeraldPrimary,
-    letterSpacing: 1.1,
-    marginBottom: 3,
-    textTransform: 'uppercase',
-  },
-  categoryKickerText: {
-    fontSize: 11,
-    letterSpacing: 0.5,
-    marginBottom: 4,
-    color: COLORS.emeraldPrimary,
-  },
-  productName: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans-SemiBold',
-    fontWeight: '600',
-    color: '#1A1D1A',
-    lineHeight: 17,
-    marginBottom: 4,
-    minHeight: 34,
-  },
-  categoryProductName: {
-    fontSize: 13,
-    lineHeight: 17,
-    minHeight: 34,
-    marginBottom: 6,
-  },
-  rating: { color: COLORS.emeraldPrimary, fontSize: 12, marginTop: 4 },
-  productPrice: {
-    fontSize: 14.5,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
-  },
-  categoryProductPrice: {
-    fontSize: 16,
-  },
-  categoryWishlistButton: {
-    top: 12,
-    right: 12,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  addToBagButton: {
-    minHeight: 48,
-    paddingHorizontal: 6,
-    marginTop: 8,
-    borderRadius: 8,
-    backgroundColor: COLORS.emeraldPrimary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  addToBagText: {
-    flexShrink: 1,
-    textAlign: 'center',
     color: COLORS.white,
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
+    backgroundColor: 'rgba(35,48,44,0.88)',
   },
-  addToBagButtonDisabled: {
-    backgroundColor: '#E8E7E3',
+  sale: { color: COLORS.emeraldDark, backgroundColor: COLORS.highlight },
+  details: { padding: 10, gap: 5, flexGrow: 1 },
+  name: { color: COLORS.textPrimary, fontFamily: FONT.semi, fontSize: 14, lineHeight: 19, flexGrow: 1 },
+  price: { fontFamily: FONT.heavy, letterSpacing: -0.4, fontSize: 17, color: COLORS.emeraldPrimary },
+  rating: { fontFamily: FONT.semi, fontSize: 12, color: COLORS.textSecondary },
+  save: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 46,
+    height: 46,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  addToBagTextDisabled: {
-    color: COLORS.textSecondary,
+  heart: { ...UI.surface, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  add: {
+    ...UI.action,
+    backgroundColor: COLORS.emeraldSubtle,
+    minHeight: 44,
+    margin: 7,
+    marginTop: 0,
+    paddingHorizontal: 5,
+    borderRadius: 12,
+    gap: 5,
   },
 });

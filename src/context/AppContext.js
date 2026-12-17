@@ -1,6 +1,9 @@
 import { bagLineKey } from '../services/cartPricing';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { ActivityIndicator, AppState, Button, SafeAreaView, Text } from 'react-native';
+import { AppState, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import SessionPrompt, { SessionAction } from '../components/SessionPrompt';
+import { UI, COLORS } from '../theme/colors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createShoppingStorage } from '../services/shoppingStorage';
 import { PRODUCTS, CATEGORIES } from '../data/mockData';
@@ -28,7 +31,7 @@ const GUEST_USER = {
   name: 'Guest',
   email: '',
   phone: '',
-  avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+  avatar: null,
   memberSince: '',
   verified: false,
 };
@@ -56,7 +59,7 @@ export function AppProvider({ children }) {
     });
     return () => subscription.unsubscribe();
   }, []);
-  if (authUser === undefined) return <ActivityIndicator accessibilityLabel="Opening your account" />;
+  if (authUser === undefined) return <SessionPrompt title="Opening your account…" />;
   return <ShoppingSession key={authUser?.id || 'guest'} authUser={authUser} handoff={handoff}>{children}</ShoppingSession>;
 }
 
@@ -86,30 +89,30 @@ function ShoppingSession({ children, authUser, handoff }) {
     }).catch(() => { if (current) setError('Your saved shopping could not be opened.'); });
     return () => { current = false; };
   }, [owner, attempt, handoff]);
-  if (error) return <SafeAreaView>
-    <Text accessibilityRole="alert">{error}</Text>
-    <Button title="Try again" onPress={() => setAttempt(n => n + 1)} />
-    <Button title="Continue without saving this visit" onPress={() => {
+  if (error) return <SessionPrompt error title={error}>
+    <SessionAction title="Try again" onPress={() => setAttempt(n => n + 1)} />
+    <SessionAction secondary title="Continue without saving this visit" onPress={() => {
       handoff.current = null;
       setInitial({ sessionOnly: true, route: { name: 'home' } });
       setError('');
     }} />
-  </SafeAreaView>;
-  if (!initial) return <ActivityIndicator accessibilityLabel="Opening saved shopping" />;
+  </SessionPrompt>;
+  if (!initial) return <SessionPrompt title="Opening saved shopping…" />;
   if (initial.guestCart) {
     const choose = cart => setInitial({ ...initial, guestCart: null, cart, route: { name: 'bag' } });
-    return <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16 }}>
-      <Text accessibilityRole="header">Which bag would you like to keep?</Text>
-      <Button title={'Saved bag · ' + initial.cart[0].product.merchant} onPress={() => choose(initial.cart)} />
-      <Button title={'Bag from this visit · ' + initial.guestCart[0].product.merchant} onPress={() => choose(initial.guestCart)} />
-    </SafeAreaView>;
+    return <SessionPrompt title="Which bag would you like to keep?">
+      <Text style={UI.body}>Each bag can hold items from one store. Only the bag you choose will be kept.</Text>
+      <SessionAction title={'Saved bag · ' + initial.cart[0].product.merchant} onPress={() => choose(initial.cart)} />
+      <SessionAction secondary title={'Bag from this visit · ' + initial.guestCart[0].product.merchant} onPress={() => choose(initial.guestCart)} />
+    </SessionPrompt>;
   }
   return <ShopperProvider initial={initial} authUser={authUser} handoff={handoff}>{children}</ShopperProvider>;
 }
 
 const ShopperProvider = ({ children, initial, authUser, handoff }) => {
-  const recentStorageKey = `sellfastbuyfast:recently-viewed:v1:${authUser?.id || 'guest'}`;
-  const searchStorageKey = `sellfastbuyfast:last-search:v1:${authUser?.id || 'guest'}`;
+  const saveHistory = Boolean(authUser?.id && !initial.sessionOnly);
+  const recentStorageKey = saveHistory && `sellfastbuyfast:recently-viewed:v1:${authUser.id}`;
+  const searchStorageKey = saveHistory && `sellfastbuyfast:last-search:v1:${authUser.id}`;
   const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [recentlyViewedLoaded, setRecentlyViewedLoaded] = useState(false);
   const [lastSearchQuery, setLastSearchQuery] = useState('');
@@ -118,6 +121,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   useEffect(() => {
     let active = true;
     setRecentlyViewedLoaded(false);
+    if (!recentStorageKey) return;
     AsyncStorage.getItem(recentStorageKey).then(raw => {
       if (!active) return;
       let products = [];
@@ -138,7 +142,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     return () => { active = false; };
   }, [recentStorageKey]);
   useEffect(() => {
-    if (recentlyViewedLoaded) {
+    if (recentStorageKey && recentlyViewedLoaded) {
       AsyncStorage.setItem(recentStorageKey, JSON.stringify(recentlyViewed)).catch(() => {});
     }
   }, [recentStorageKey, recentlyViewed, recentlyViewedLoaded]);
@@ -148,6 +152,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   }, []);
   useEffect(() => {
     let active = true;
+    if (!searchStorageKey) return;
     AsyncStorage.getItem(searchStorageKey).then(raw => {
       if (!active) return;
       setLastSearchQuery(pendingSearchQuery.current || (raw || '').trim().slice(0, 120));
@@ -158,7 +163,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     return () => { active = false; };
   }, [searchStorageKey]);
   useEffect(() => {
-    if (lastSearchLoaded && lastSearchQuery) {
+    if (searchStorageKey && lastSearchLoaded && lastSearchQuery) {
       AsyncStorage.setItem(searchStorageKey, lastSearchQuery).catch(() => {});
     }
   }, [lastSearchLoaded, lastSearchQuery, searchStorageKey]);
@@ -356,11 +361,11 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     setSavedProducts(previous => previous.some(item => item.id === product.id)
       ? previous.filter(item => item.id !== product.id)
       : [...previous, product]);
-    showToast(wishlist.includes(product.id) ? 'Removed from Wishlist' : 'Added to Wishlist');
+    showToast(wishlist.includes(product.id) ? 'Removed from saved items' : 'Saved for later');
   };
 
   // Cart / Bag Methods with single-merchant enforcement
-  const addToCart = (product, color, size, overrideConflict = false, quantity = 1) => {
+  const addToCart = (product, color, size, overrideConflict = false, quantity = 1, {notify=true} = {}) => {
     const requestedQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
     if (cart.length > 0) {
       const currentMerchant = cart[0].product.merchantId || cart[0].product.merchant;
@@ -377,7 +382,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     setCart(previous => previous.some(item => bagLineKey(item) === key)
       ? previous.map(item => bagLineKey(item) === key ? { ...line, quantity: item.quantity + requestedQuantity } : item)
       : [...previous, line]);
-    showToast(`Added "${product.name}" to Bag`, 'success');
+    if (notify) showToast(`Added "${product.name}" to Bag`, 'success');
     return true;
   };
 
@@ -437,7 +442,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   };
 
   // Addresses Methods
-  const addAddress = (newAddr) => {
+  const addAddress = (newAddr, {notify=true}={}) => {
     const created = {
       id: 'addr_' + Date.now(),
       ...newAddr,
@@ -449,7 +454,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     } else {
       setAddresses([...addresses, created]);
     }
-    showToast('Address added', 'success');
+    if (notify) showToast('Address added', 'success');
     return created.id;
   };
 
@@ -624,14 +629,15 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         refreshCustomerCare,
         isLoadingCustomerCare,
         notifications,
+        unreadNotifsCount: notifications.filter(item=>!item.read).length,
         markNotificationRead,
         toast,
         dismissToast,
         showToast,
       }}
     >
-      {saveFailed && <SafeAreaView><Text accessibilityRole="alert">Changes are on this screen only. Saving to this device failed.</Text>
-        <Button title="Retry saving" onPress={() => setSaveAttempt(n => n + 1)} /></SafeAreaView>}
+      {saveFailed && <SafeAreaView edges={['top']} style={{backgroundColor:COLORS.goldLight,padding:12,gap:8}}><Text style={UI.label} accessibilityRole="alert">Changes are on this screen only. Saving to this device failed.</Text>
+        <SessionAction title="Retry saving" onPress={() => setSaveAttempt(n => n + 1)} /></SafeAreaView>}
       {children}
     </AppContext.Provider>
   );

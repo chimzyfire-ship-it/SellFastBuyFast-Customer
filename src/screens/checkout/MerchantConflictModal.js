@@ -5,8 +5,6 @@ import {
   Text,
   View,
   TouchableOpacity,
-  SafeAreaView,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
@@ -32,7 +30,7 @@ export default function MerchantConflictModal() {
         <View style={styles.dialog} accessibilityViewIsModal>
           {/* Store Icon Badge */}
           <View style={styles.iconCircle}>
-            <Ionicons name="storefront" size={26} color="#C69B56" />
+            <Ionicons name="storefront" size={26} color={COLORS.goldAccent} />
           </View>
 
           <Text style={styles.title}>Single-Merchant Bag Notice</Text>
@@ -48,7 +46,7 @@ export default function MerchantConflictModal() {
             </View>
 
             <View style={styles.switchArrowBadge}>
-              <Ionicons name="arrow-down" size={14} color="#0F382C" />
+              <Ionicons name="arrow-down" size={14} color={COLORS.emeraldPrimary} />
             </View>
 
             <View style={styles.merchantRowItem}>
@@ -59,7 +57,7 @@ export default function MerchantConflictModal() {
 
           <Text style={styles.helperText}>
             Adding this item will start a new cart with products from{' '}
-            <Text style={{ fontWeight: '700', color: '#0F382C' }}>{newMerchant}</Text>.
+            <Text style={{ fontWeight: '700', color: COLORS.emeraldPrimary }}>{newMerchant}</Text>.
           </Text>
 
           {/* Action Buttons */}
@@ -71,7 +69,7 @@ export default function MerchantConflictModal() {
             >
               <Text style={styles.replaceBtnText}>Replace Bag Items</Text>
               <View style={styles.btnIconBadge}>
-                <Ionicons name="arrow-forward" size={13} color="#0F382C" />
+                <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
               </View>
             </TouchableOpacity>
 
@@ -105,7 +103,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 24,
     elevation: 12,
   },
@@ -113,24 +111,23 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
     borderWidth: 2,
-    borderColor: '#C69B56',
+    borderColor: COLORS.goldAccent,
   },
   title: {
     fontSize: 21,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 18,
@@ -143,7 +140,7 @@ const styles = StyleSheet.create({
     width: '100%',
     marginVertical: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     alignItems: 'center',
     gap: 8,
   },
@@ -154,19 +151,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   comparisonLabel: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 0.8,
   },
   currentMerchantText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
     color: '#5C6057',
     marginTop: 2,
   },
@@ -176,15 +171,14 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: '#FAF7F0',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   newMerchantText: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 2,
   },
   helperText: {
@@ -201,16 +195,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   replaceBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 50,
     borderRadius: 25,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -218,13 +212,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   btnIconBadge: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -234,9 +227,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keepBtnText: {
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
 });

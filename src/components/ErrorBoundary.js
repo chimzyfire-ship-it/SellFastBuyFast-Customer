@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, SafeAreaView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, UI } from '../theme/colors';
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -38,14 +38,14 @@ export default class ErrorBoundary extends Component {
             <View style={styles.iconCircle}>
               <Ionicons name="refresh-circle-outline" size={54} color={COLORS.emeraldPrimary} />
             </View>
-            <Text style={styles.title}>Something Went Wrong</Text>
+            <Text style={styles.title}>Something went wrong</Text>
             <Text style={styles.sub}>
-              An unexpected error occurred in this view. Tap below to reload and return home gracefully.
+              We couldn’t open this screen. Try again from Home.
             </Text>
 
             <TouchableOpacity style={styles.reloadBtn} activeOpacity={0.85} onPress={this.handleReload}>
               <Ionicons name="reload" size={16} color={COLORS.white} />
-              <Text style={styles.reloadText}>Reload & Return Home</Text>
+              <Text style={styles.reloadText}>Return to Home</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -70,39 +70,8 @@ const styles = StyleSheet.create({
   iconCircle: {
     marginBottom: 16,
   },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: COLORS.emeraldPrimary,
-    fontFamily: 'PlayfairDisplay-Bold',
-  },
-  sub: {
-    fontSize: 13.5,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 24,
-    lineHeight: 20,
-    fontFamily: 'PlusJakartaSans-Medium',
-  },
-  reloadBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    shadowColor: '#0F382C',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  reloadText: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: '700',
-    fontFamily: 'PlusJakartaSans-Bold',
-  },
+  title:UI.title,
+  sub:{...UI.body,textAlign:'center',marginTop:8,marginBottom:18},
+  reloadBtn:UI.action,
+  reloadText:UI.actionText,
 });

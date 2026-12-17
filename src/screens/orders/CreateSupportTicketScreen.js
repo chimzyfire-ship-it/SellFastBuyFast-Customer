@@ -8,10 +8,9 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -22,8 +21,9 @@ export default function CreateSupportTicketScreen() {
   const orderId = currentRoute.params?.orderId;
   const order = orders.find((o) => o.id === orderId);
 
-  const [category, setCategory] = useState('Delivery issue');
-  const [subject, setSubject] = useState('');
+  const topic = currentRoute.params?.topic;
+  const [category, setCategory] = useState(topic === 'selling' ? 'Merchant inquiry' : topic === 'privacy' ? 'Other questions' : 'Delivery issue');
+  const [subject, setSubject] = useState(topic === 'selling' ? 'Selling on SellFastBuyFast' : topic === 'privacy' ? 'Account data request' : '');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -61,9 +61,9 @@ export default function CreateSupportTicketScreen() {
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>New Support Ticket</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>New Support Ticket</Text>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView
@@ -73,19 +73,16 @@ export default function CreateSupportTicketScreen() {
         {/* Order Reference Hero Card */}
         <View style={styles.orderCard}>
           <View style={styles.orderIconCircle}>
-            <Ionicons name="headset-outline" size={20} color="#C69B56" />
+            <Ionicons name="headset-outline" size={20} color={COLORS.goldAccent} />
           </View>
           <View style={styles.orderTextCol}>
-            <Text style={styles.orderKicker}>ATTACHED ORDER</Text>
+            <Text style={styles.orderKicker}>{orderId ? 'ORDER' : 'SUPPORT'}</Text>
             <Text style={styles.orderIdText}>{orderId || 'General support request'}</Text>
             {order?.merchantName && (
               <Text style={styles.merchantSub}>Merchant: {order.merchantName}</Text>
             )}
           </View>
-          <View style={styles.vipTag}>
-            <Ionicons name="sparkles" size={10} color="#C69B56" />
-            <Text style={styles.vipTagText}>VIP Concierge</Text>
-          </View>
+
         </View>
 
         {/* Section Header */}
@@ -162,7 +159,7 @@ export default function CreateSupportTicketScreen() {
             <>
               <Text style={styles.submitBtnText}>Submit Support Ticket</Text>
               <View style={styles.btnIconBadge}>
-                <Ionicons name="arrow-forward" size={13} color="#0F382C" />
+                <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
               </View>
             </>
           )}
@@ -177,30 +174,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 18,
     paddingBottom: 110,
@@ -214,7 +190,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -225,7 +201,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -233,41 +209,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   orderKicker: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 0.8,
   },
   orderIdText: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     marginTop: 1,
   },
   merchantSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 1,
-  },
-  vipTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#FAF7F0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-  },
-  vipTagText: {
-    fontSize: 10,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#C69B56',
   },
   titleSection: {
     marginTop: 2,
@@ -276,13 +233,12 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 20,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   titleSub: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 3,
   },
   formSection: {
@@ -291,8 +247,7 @@ const styles = StyleSheet.create({
   formLabel: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   categoryWrap: {
     flexDirection: 'row',
@@ -300,16 +255,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   catPill: {
+    minHeight:44, justifyContent:'center',
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   catPillActive: {
-    backgroundColor: '#0F382C',
-    borderColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
+    borderColor: COLORS.emeraldPrimary,
   },
   catText: {
     fontSize: 12,
@@ -327,34 +283,34 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   textArea: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     textAlignVertical: 'top',
     height: 120,
   },
   submitBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
     marginTop: 8,
@@ -366,13 +322,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   btnIconBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
   },

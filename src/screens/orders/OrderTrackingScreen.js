@@ -7,10 +7,9 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Share,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { getOrder } from '../../services/orderService';
@@ -44,14 +43,14 @@ export default function OrderTrackingScreen() {
   const currentRank = statusRank[order?.apiStatus] ?? -1;
   const statusTime = (status) => {
     const event = order?.statusEvents?.find((item) => item.toStatus === status);
-    return event ? new Date(event.createdAt).toLocaleString() : 'Pending';
+    return event ? new Date(event.createdAt).toLocaleString() : '';
   };
   const STEPS = [
-    { title: 'Order Created', sub: 'Order record created', status: 'pending_payment' },
-    { title: 'Ready for Fulfilment', sub: 'Order cleared for merchant action', status: 'payment_confirmed' },
-    { title: 'Merchant Accepted', sub: 'Merchant is preparing the order', status: 'processing' },
-    { title: 'Handed to Carrier', sub: order?.carrierName ? `Carrier: ${order.carrierName}` : 'Carrier details pending', status: 'in_transit' },
-    { title: 'Delivered', sub: 'Delivery evidence recorded', status: 'delivered' },
+    { title: 'Order placed', sub: 'We received your order', status: 'pending_payment' },
+    { title: 'Payment confirmed', sub: 'Your order is ready for the seller', status: 'payment_confirmed' },
+    { title: 'Order accepted', sub: 'The seller is preparing your order', status: 'processing' },
+    { title: 'Handed to courier', sub: order?.carrierName ? `Carrier: ${order.carrierName}` : 'Carrier details pending', status: 'in_transit' },
+    { title: 'Delivered', sub: 'Delivery confirmed', status: 'delivered' },
   ].map((step) => ({
     ...step,
     done: currentRank >= statusRank[step.status],
@@ -81,7 +80,7 @@ export default function OrderTrackingScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Live Logistics Tracking</Text>
+          <Text accessibilityRole="header" style={styles.headerTitle}>Track order</Text>
           <Text style={styles.headerSub}>{order?.trackingNumber ? `Waybill #${order.trackingNumber}` : 'Waybill pending'}</Text>
         </View>
 
@@ -92,7 +91,7 @@ export default function OrderTrackingScreen() {
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <Ionicons name="share-outline" size={18} color={COLORS.emeraldPrimary} />
-        </TouchableOpacity> : <View style={styles.headerIconBtn} />}
+        </TouchableOpacity> : <View style={{ width: 44 }} />}
       </View>
 
       <ScrollView
@@ -103,43 +102,30 @@ export default function OrderTrackingScreen() {
         <View style={styles.carrierCard}>
           <View style={styles.carrierTopRow}>
             <View style={styles.carrierIconWrapper}>
-              <Ionicons name="car-sport" size={20} color="#C69B56" />
+              <Ionicons name="car-sport" size={20} color={COLORS.goldAccent} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.carrierKicker}>OFFICIAL LOGISTICS PARTNER</Text>
+              <Text style={styles.carrierKicker}>DELIVERY PARTNER</Text>
               <Text style={styles.carrierName}>{order?.carrierName || 'Carrier not assigned'}</Text>
               <Text selectable style={styles.waybillText}>{order?.trackingNumber ? `Waybill: ${order.trackingNumber}` : 'Tracking details will appear after dispatch.'}</Text>
             </View>
-
-            <TouchableOpacity
-              style={styles.contactBtn}
-              activeOpacity={0.8}
-              onPress={() => navigate('create-ticket', { orderId: order?.id })}
-            >
-              <Ionicons name="call" size={14} color="#FFFFFF" />
-              <Text style={styles.contactBtnText}>Contact</Text>
-            </TouchableOpacity>
           </View>
         </View>
 
-        {/* Live ETA Banner */}
+        {/* Shipment status */}
         <View style={styles.etaBanner}>
           <View style={styles.etaIconCircle}>
-            <Ionicons name="time" size={18} color="#0F382C" />
+            <Ionicons name="time" size={18} color={COLORS.emeraldPrimary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.etaTitle}>{order?.apiStatus === 'in_transit' ? 'Shipment in transit' : 'Shipment status'}</Text>
-            <Text style={styles.etaSub}>{order?.trackingNumber ? 'Use the carrier waybill for the latest location.' : 'Dispatch and tracking information are pending.'}</Text>
-          </View>
-          <View style={styles.livePulsePill}>
-            <View style={styles.liveGreenDot} />
-            <Text style={styles.livePillText}>SERVER</Text>
+            <Text style={styles.etaTitle}>{order?.status || 'Shipment status'}</Text>
+            <Text style={styles.etaSub}>{currentRank >= statusRank.delivered ? 'Delivery confirmed.' : order?.trackingNumber ? 'Use the waybill number to track your parcel with the courier.' : 'Check back here for dispatch updates.'}</Text>
           </View>
         </View>
 
         {/* Stepper Timeline Card */}
         <View style={styles.timelineCard}>
-          <Text style={styles.timelineTitle}>Fulfillment & Transit Milestones</Text>
+          <Text style={styles.timelineTitle}>Delivery progress</Text>
 
           <View style={styles.milestoneList}>
             {STEPS.map((step, idx) => {
@@ -160,7 +146,7 @@ export default function OrderTrackingScreen() {
                         <Ionicons
                           name={step.done ? 'checkmark' : 'ellipse-outline'}
                           size={11}
-                          color={step.done ? '#FFFFFF' : '#8F948B'}
+                          color={step.done ? '#FFFFFF' : COLORS.textMuted}
                         />
                       </View>
                     )}
@@ -177,7 +163,7 @@ export default function OrderTrackingScreen() {
 
                   {/* Right Column: Step Details */}
                   <View style={styles.stepContent}>
-                    <View style={styles.stepHeaderRow}>
+                    <View>
                       <Text
                         style={[
                           styles.stepTitle,
@@ -187,16 +173,16 @@ export default function OrderTrackingScreen() {
                       >
                         {step.title}
                       </Text>
-                      <Text
+                      {!!step.time && <Text
                         style={[
                           styles.stepTime,
                           step.active && styles.stepTimeActive,
                         ]}
                       >
                         {step.time}
-                      </Text>
+                      </Text>}
                     </View>
-                    <Text style={styles.stepSub}>{step.sub}</Text>
+                    <Text style={styles.stepSub}>{step.done ? step.sub : 'Pending'}</Text>
                   </View>
                 </View>
               );
@@ -206,18 +192,19 @@ export default function OrderTrackingScreen() {
 
         {/* Need Help CTA Tile */}
         <TouchableOpacity
+          accessibilityRole="button"
           style={styles.helpCard}
           activeOpacity={0.8}
           onPress={() => navigate('create-ticket', { orderId: order?.id })}
         >
           <View style={styles.helpIconCircle}>
-            <Ionicons name="chatbubble-ellipses-outline" size={20} color="#0F382C" />
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color={COLORS.emeraldPrimary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.helpTitle}>Have a question about your shipment?</Text>
-            <Text style={styles.helpSub}>Contact VIP concierge support or request updates.</Text>
+            <Text style={styles.helpTitle}>Contact support</Text>
+            <Text style={styles.helpSub}>Ask about your delivery.</Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color="#7E827A" />
+          <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -229,37 +216,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
   headerCenter: {
+    flex: 1,
     alignItems: 'center',
   },
-  headerTitle: {
-    fontSize: 15,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  headerTitle: UI.topTitle,
   headerSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   scrollContent: {
     padding: 18,
@@ -267,14 +234,14 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   carrierCard: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
     borderColor: '#185040',
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 3,
   },
@@ -292,41 +259,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   carrierKicker: {
-    fontSize: 9,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldLight,
     letterSpacing: 0.8,
   },
   carrierName: {
     color: '#FFFFFF',
     fontSize: 15,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
+
     marginTop: 2,
   },
   waybillText: {
     color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
     marginTop: 2,
-  },
-  contactBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-  },
-  contactBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   etaBanner: {
     backgroundColor: '#FAF7F0',
@@ -336,55 +285,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   etaIconCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   etaTitle: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   etaSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 1,
-  },
-  livePulsePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#EAF6EC',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  liveGreenDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#157347',
-  },
-  livePillText: {
-    fontSize: 9.5,
-    fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#157347',
   },
   timelineCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -394,8 +321,7 @@ const styles = StyleSheet.create({
   timelineTitle: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 18,
@@ -416,15 +342,15 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   dotDone: {
-    backgroundColor: '#0F382C',
-    borderColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
+    borderColor: COLORS.emeraldPrimary,
   },
   activeNodeContainer: {
     width: 24,
@@ -445,41 +371,35 @@ const styles = StyleSheet.create({
   line: {
     width: 2,
     flex: 1,
-    backgroundColor: '#ECE8E1',
+    backgroundColor: COLORS.borderLight,
     marginVertical: 3,
   },
   lineDone: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
   },
   stepContent: {
     flex: 1,
     paddingBottom: 14,
   },
-  stepHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   stepTitle: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontWeight: '600',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   stepTitleDone: {
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
   },
   stepTitleActive: {
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
   },
   stepTime: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#8F948B',
+    color: COLORS.textMuted,
   },
   stepTimeActive: {
     color: '#157347',
@@ -487,7 +407,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   stepSub: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
     color: '#5C6057',
     marginTop: 2,
@@ -500,7 +420,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -511,20 +431,19 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   helpTitle: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   helpSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
 });

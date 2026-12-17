@@ -10,7 +10,7 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, UI, FONT } from '../theme/colors';
 
 export const ALL_NIGERIAN_STATES = [
   { state: 'Abia State', lga: 'Aba Central / Umuahia' },
@@ -80,15 +80,15 @@ export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
           <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={COLORS.emeraldPrimary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Select Location (36 States + FCT)</Text>
-          <View style={{ width: 24 }} />
+          <Text style={styles.headerTitle}>Choose a state</Text>
+          <View style={{ width: 44 }} />
         </View>
 
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={18} color={COLORS.textSecondary} />
           <TextInput accessibilityLabel="Search states or local government areas"
             style={styles.input}
-            placeholder="Search state or city (e.g. Lagos, Abuja, Rivers, Kano)..."
+            placeholder="Search states or cities"
             placeholderTextColor={COLORS.textMuted}
             value={query}
             onChangeText={setQuery}
@@ -96,7 +96,7 @@ export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
           />
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
           <Text style={styles.countLabel}>Showing {filtered.length} locations across Nigeria</Text>
           {filtered.map((item, idx) => (
             <TouchableOpacity
@@ -123,23 +123,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  header: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justify: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  closeBtn: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.emeraldPrimary,
-  },
+  header:UI.topBar,
+  headerTitle:UI.topTitle,
+  closeBtn:UI.iconButton,
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -163,7 +149,7 @@ const styles = StyleSheet.create({
   },
   countLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: FONT.semi,
     color: COLORS.textMuted,
     marginBottom: 8,
   },
@@ -177,13 +163,13 @@ const styles = StyleSheet.create({
   },
   lgaText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: FONT.bold,
     color: COLORS.textPrimary,
   },
   stateText: {
     fontSize: 12,
     color: COLORS.emeraldPrimary,
-    fontWeight: '600',
+    fontFamily: FONT.semi,
     marginTop: 2,
   },
 });

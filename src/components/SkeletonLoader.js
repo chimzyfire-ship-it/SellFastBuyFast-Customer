@@ -91,6 +91,6 @@ const styles = StyleSheet.create({
   orderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justify: 'space-between',
+    justifyContent: 'space-between',
   },
 });

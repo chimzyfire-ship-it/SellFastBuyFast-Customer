@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View, Animated } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 
@@ -10,7 +10,7 @@ export default function OfflineBanner({ isOffline }) {
     <View style={styles.banner}>
       <Ionicons name="cloud-offline-outline" size={16} color={COLORS.white} />
       <Text style={styles.bannerText}>
-        Offline Mode — Showing cached SellFastBuyFast catalogue
+        You’re offline. Products may be out of date.
       </Text>
     </View>
   );
@@ -18,12 +18,12 @@ export default function OfflineBanner({ isOffline }) {
 
 const styles = StyleSheet.create({
   banner: {
-    backgroundColor: '#323232',
+    backgroundColor: COLORS.emeraldDark,
     paddingVertical: 6,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     gap: 8,
     zIndex: 1000,
   },

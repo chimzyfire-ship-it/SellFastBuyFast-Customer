@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -40,8 +40,8 @@ export default function CreateDisputeScreen() {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Open a Dispute</Text>
-        <View style={{ width: 38 }} />
+        <Text accessibilityRole="header" style={styles.headerTitle}>Open a Dispute</Text>
+        <View style={{ width: 44 }} />
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.infoCard}>
@@ -80,18 +80,9 @@ export default function CreateDisputeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
-  header: {
-    height: 54,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  backButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: COLORS.emeraldPrimary, fontSize: 16, fontWeight: '700' },
+  header: UI.topBar,
+  backButton: UI.iconButton,
+  headerTitle: UI.topTitle,
   content: { padding: 20, gap: 16, paddingBottom: 80 },
   infoCard: {
     flexDirection: 'row',
@@ -102,10 +93,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
-  infoTitle: { color: COLORS.emeraldPrimary, fontSize: 14, fontWeight: '700' },
-  infoBody: { color: COLORS.textSecondary, fontSize: 12.5, lineHeight: 18, marginTop: 4 },
+  infoTitle: { color: COLORS.emeraldPrimary, fontFamily: FONT.bold, fontSize: 14,  },
+  infoBody: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12.5, lineHeight: 18, marginTop: 4 },
   formCard: { backgroundColor: COLORS.white, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: COLORS.borderLight },
-  label: { color: COLORS.emeraldPrimary, fontSize: 13, fontWeight: '700', marginBottom: 10 },
+  label: { color: COLORS.emeraldPrimary, fontFamily: FONT.bold, fontSize: 13,  marginBottom: 10 },
   input: {
     minHeight: 150,
     borderRadius: 12,
@@ -114,10 +105,10 @@ const styles = StyleSheet.create({
     padding: 12,
     color: COLORS.textPrimary,
     textAlignVertical: 'top',
-    fontSize: 13.5,
+    fontFamily: FONT.regular, fontSize: 13.5,
   },
-  counter: { color: COLORS.textMuted, fontSize: 11, textAlign: 'right', marginTop: 6 },
-  submitButton: { minHeight: 52, borderRadius: 26, backgroundColor: COLORS.emeraldPrimary, alignItems: 'center', justifyContent: 'center' },
-  submitText: { color: COLORS.white, fontSize: 14, fontWeight: '700' },
+  counter: { color: COLORS.textMuted, fontFamily: FONT.regular, fontSize: 12, textAlign: 'right', marginTop: 6 },
+  submitButton: { minHeight: 52, borderRadius: 15, backgroundColor: COLORS.emeraldPrimary, alignItems: 'center', justifyContent: 'center' },
+  submitText: { color: COLORS.white, fontFamily: FONT.bold, fontSize: 14,  },
   disabled: { opacity: 0.5 },
 });

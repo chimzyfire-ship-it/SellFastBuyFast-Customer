@@ -5,11 +5,13 @@ import { useApp } from '../context/AppContext';
 const NavigationContext = createContext();
 
 const PROTECTED_ROUTES = new Set([
+  'orders', 'account-addresses', 'account-notifications', 'account-privacy', 'create-ticket', 'support-ticket',
   'checkout-address', 'checkout-delivery', 'checkout-review', 'checkout-paystack', 'checkout-processing',
   'checkout-confirmation', 'checkout-failed', 'order-cancel', 'order-return',
   'return-status', 'create-dispute', 'refund-status',
 ]);
 const DEMO_GUEST_ROUTES = new Set([
+  'orders', 'account-addresses', 'account-notifications',
   'checkout-address', 'checkout-delivery', 'checkout-review', 'checkout-paystack', 'checkout-processing',
   'checkout-confirmation', 'checkout-failed', 'create-ticket', 'support-ticket',
 ]);
@@ -45,7 +47,8 @@ function routeEntry(routeName, params = {}) {
 
 function tabForRoute(routeName, previousTab = 'home') {
   if (routeName === 'home') return 'home';
-  if (['search', 'category'].includes(routeName)) return 'search';
+  if (['search', 'category'].includes(routeName)) return 'category';
+  if (routeName === 'bag') return 'bag';
   if (routeName === 'saved') return 'wishlist';
   if (routeName === 'account') return 'account';
   return previousTab;
@@ -188,7 +191,7 @@ export const NavigationProvider = ({ children }) => {
   }, [activeModal, routeHistory, currentRoute.name, activeTab, reset]);
 
   const selectTab = useCallback(tabId => {
-    const routes = { home: 'home', search: 'search', wishlist: 'saved', account: 'account' };
+    const routes = { home: 'home', category: 'category', bag: 'bag', wishlist: 'saved', account: 'account' };
     const routeName = routes[tabId];
     if (routeName) reset(routeName);
   }, [reset]);

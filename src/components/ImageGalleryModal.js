@@ -82,22 +82,22 @@ export default function ImageGalleryModal() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: COLORS.emeraldDark,
   },
   header: {
     height: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    justify: 'space-between',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     zIndex: 10,
   },
   closeBtn: {
-    padding: 6,
+    width:44,height:44,alignItems:'center',justifyContent:'center',
   },
   headerTitle: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans-Bold',
     color: COLORS.white,
     flex: 1,
     textAlign: 'center',
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   captionBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     gap: 8,
     paddingVertical: 14,
     backgroundColor: 'rgba(20,20,20,0.8)',

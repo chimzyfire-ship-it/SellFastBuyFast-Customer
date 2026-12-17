@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   StyleSheet,
   View,
   Text,
   ActivityIndicator,
-  ImageBackground,
   Pressable,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -20,7 +19,7 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import { COLORS } from './src/theme/colors';
+import { COLORS, UI } from './src/theme/colors';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { NavigationProvider, useNavigation } from './src/navigation/NavigationContext';
 
@@ -83,7 +82,7 @@ import CreateDisputeScreen from './src/screens/orders/CreateDisputeScreen';
 
 function AppContent() {
   const { currentRoute, routeHistory, activeTab, selectTab, navigate, goBack, reset } = useNavigation();
-  const { cart, wishlist = [], unreadNotifsCount, toast, dismissToast, isOffline } = useApp();
+  const { isAuthenticated, cart, wishlist = [], unreadNotifsCount, toast, dismissToast, isOffline } = useApp();
   const cartCount = Array.isArray(cart)
     ? cart.reduce((total, item) => total + (item.quantity || 1), 0)
     : 0;
@@ -173,11 +172,11 @@ function AppContent() {
         return (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: COLORS.background }}>
             <Ionicons name="compass-outline" size={38} color={COLORS.emeraldPrimary} />
-            <Text style={{ marginTop: 12, color: COLORS.textPrimary, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>This page is unavailable</Text>
-            <Text style={{ marginTop: 6, color: COLORS.textSecondary, fontSize: 13, textAlign: 'center' }}>The link may be old or the page may have moved.</Text>
+            <Text style={[UI.heading, {marginTop:12,textAlign:'center'}]}>This page is unavailable</Text>
+            <Text style={[UI.body,{marginTop:6,textAlign:'center'}]}>The link may be old or the page may have moved.</Text>
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
-              <Pressable accessibilityRole="button" onPress={goBack} style={{ padding: 10 }}><Text style={{ color: COLORS.emeraldPrimary, fontWeight: '700' }}>Go back</Text></Pressable>
-              <Pressable accessibilityRole="button" onPress={() => reset('home')} style={{ padding: 10 }}><Text style={{ color: COLORS.emeraldPrimary, fontWeight: '700' }}>Go to Home</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={goBack} style={{padding:14}}><Text style={UI.label}>Go back</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => reset('home')} style={{padding:14}}><Text style={UI.label}>Go to Home</Text></Pressable>
             </View>
           </View>
         );
@@ -191,12 +190,12 @@ function AppContent() {
 
   const showTopHeader = ['home'].includes(currentRoute.name);
   const showBottomNav = ['home', 'search', 'category', 'account'].includes(currentRoute.name)
-    || (currentRoute.name === 'saved' && routeHistory.length === 1);
+    || (['bag', 'saved'].includes(currentRoute.name) && routeHistory.length === 1);
 
-  const browsingCategories = currentRoute.name === 'category' && currentRoute.params?.view !== 'listing';
   const mainContent = (
-    <SafeAreaView style={[styles.safeContainer, browsingCategories && styles.categorySurface]}>
-      <StatusBar style="dark" backgroundColor="transparent" translucent />
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safeContainer}>
+      <SafeAreaView edges={['top']} style={{backgroundColor: showTopHeader ? COLORS.emeraldPrimary : COLORS.white}}/>
+      <StatusBar style={showTopHeader ? 'light' : 'dark'} backgroundColor="transparent" translucent />
 
       {/* Offline Banner */}
       <OfflineBanner isOffline={isOffline} />
@@ -204,9 +203,8 @@ function AppContent() {
       {/* Main Top Header */}
       {showTopHeader && (
         <Header
-          cartCount={cartCount}
+          isAuthenticated={isAuthenticated}
           notificationCount={unreadNotifsCount}
-          onCartPress={() => navigate('bag')}
           onNotificationPress={() => navigate('account-notifications')}
         />
       )}
@@ -233,6 +231,7 @@ function AppContent() {
       {showBottomNav && (
         <BottomNav
           activeTab={activeTab}
+          cartCount={cartCount}
           onSelectTab={selectTab}
           wishlistCount={Array.isArray(wishlist) ? wishlist.length : 0}
         />
@@ -251,13 +250,7 @@ function AppContent() {
           <AnimatedToast key={toast?.id} toast={toast} onDismiss={dismissToast} />
         </View>
       ) : (
-        <ImageBackground
-          source={require('./assets/app-bg.jpg')}
-          style={styles.fullAppBackground}
-          resizeMode="cover"
-        >
-          {mainContent}
-        </ImageBackground>
+        mainContent
       )}
       <OnboardingAuthSheet nativeSwipeDismissal />
     </>
@@ -298,28 +291,14 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  startup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#F5F2EB' },
-  startupLabel: { color: COLORS.emeraldPrimary },
+  startup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: COLORS.background },
+  startupLabel: UI.label,
   fullScreenEdgeToEdge: {
     flex: 1,
     backgroundColor: '#072019',
     width: '100%',
     height: '100%',
   },
-  fullAppBackground: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#F5F2EB',
-  },
-  safeContainer: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  categorySurface: {
-    backgroundColor: COLORS.background,
-  },
-  screenWrapper: {
-    flex: 1,
-  },
+  safeContainer: { flex: 1, backgroundColor: COLORS.white },
+  screenWrapper: { flex: 1, backgroundColor: COLORS.background },
 });

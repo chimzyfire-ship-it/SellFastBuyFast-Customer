@@ -1,37 +1,38 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
+  Image,
   View,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
   useWindowDimensions,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../../theme/colors";
-import { useApp } from "../../context/AppContext";
-import { useNavigation } from "../../navigation/NavigationContext";
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, FONT, UI } from '../../theme/colors';
+import { useApp } from '../../context/AppContext';
+import { useNavigation } from '../../navigation/NavigationContext';
 
-import SearchBar from "../../components/SearchBar";
-import DiscoveryPills from "../../components/DiscoveryPills";
-import { fetchStorefrontContent } from "../../services/catalogService";
-import HeroCarousel from "../../components/HeroCarousel";
-import ProductCard from "../../components/ProductCard";
-import {
-  ProductCardSkeleton,
-  HeroSkeleton,
-} from "../../components/SkeletonLoader";
-
+import DepartmentStrip, { SectionLink } from '../../components/DepartmentStrip';
+import ProductShelf from '../../components/ProductShelf';
+import DiscoveryPills from '../../components/DiscoveryPills';
+import { fetchStorefrontContent } from '../../services/catalogService';
+import HeroCarousel from '../../components/HeroCarousel';
+import ProductCard from '../../components/ProductCard';
+import { ProductCardSkeleton } from '../../components/SkeletonLoader';
 
 export default function HomeScreen() {
   const { width } = useWindowDimensions();
-  const horizontalCardWidth = Math.min(310, Math.floor(width * 0.67));
+
   const {
     wishlist,
+    recentlyViewed,
+    addToCart,
     toggleWishlist,
     liveProducts,
     productLoadFailed,
+    categoryLoadFailed,
     lastSearchQuery,
     isLoadingCatalogue,
     loadCatalogueData,
@@ -45,7 +46,9 @@ export default function HomeScreen() {
   const restoreScrollY = useRef(currentRoute.params?.homeScrollY || 0);
   useEffect(() => {
     if (!restoreScrollY.current) return undefined;
-    const frame = requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: restoreScrollY.current, animated: false }));
+    const frame = requestAnimationFrame(() =>
+      scrollRef.current?.scrollTo({ y: restoreScrollY.current, animated: false }),
+    );
     restoreScrollY.current = 0;
     return () => cancelAnimationFrame(frame);
   }, []);
@@ -76,7 +79,7 @@ export default function HomeScreen() {
 
   const handleSelectProduct = (product) => {
     preserveHomePosition();
-    navigate("product-detail", { productId: product.id, product });
+    navigate('product-detail', { productId: product.id, product });
   };
 
   const openHomeDestination = (route, params) => {
@@ -84,14 +87,36 @@ export default function HomeScreen() {
     navigate(route, params);
   };
 
-  const productsToDisplay = liveProducts || [];
+  const productsToDisplay = [...liveProducts].sort((a, b) => Number(available(b)) - Number(available(a)));
+  const renderProduct = (product) => (
+    <ProductCard
+      key={product.id}
+      product={product}
+      onPress={handleSelectProduct}
+      onToggleWishlist={toggleWishlist}
+      isWishlisted={wishlist.includes(product.id)}
+      onAddToBag={(item) => addToCart(item, item.colors?.[0], item.sizes?.[0])}
+    />
+  );
+  const heroes = campaigns.filter((c) => c.placement === 'home_hero');
+  const showAll = (discoveryMode) =>
+    openHomeDestination('category', { view: 'listing', categorySlug: 'all', discoveryMode });
+  const campaignPress = (campaign) => {
+    if (campaign.targetType === 'product')
+      openHomeDestination('product-detail', { productId: campaign.targetId });
+    else if (campaign.targetType === 'merchant')
+      openHomeDestination('merchant-store', { merchantId: campaign.targetId });
+    else openHomeDestination('category', { categorySlug: campaign.targetSlug });
+  };
 
   return (
     <ScrollView
       ref={scrollRef}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}
-      onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+      onScroll={(event) => {
+        scrollOffset.current = event.nativeEvent.contentOffset.y;
+      }}
       scrollEventThrottle={16}
       onScrollEndDrag={() => preserveHomePosition()}
       onMomentumScrollEnd={() => preserveHomePosition()}
@@ -104,196 +129,122 @@ export default function HomeScreen() {
         />
       }
     >
-      {productLoadFailed && <View style={styles.loadError}>
-        <Text accessibilityLiveRegion="polite" style={styles.loadErrorText}>Couldn’t refresh products.</Text>
-        <TouchableOpacity accessibilityRole="button" style={styles.retry} onPress={onRefresh} disabled={refreshing}>
-          <Text style={styles.retryLabel}>{refreshing ? 'Refreshing…' : 'Try again'}</Text>
-        </TouchableOpacity>
-      </View>}
-      {/* 1. Search Bar with Filter Button */}
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() => openHomeDestination("search")}
-        style={styles.searchTouchable}
-        accessibilityRole="button"
-        accessibilityLabel="Search products"
-      >
-        <View pointerEvents="none">
-          <SearchBar
-            value=""
-            onChangeText={() => {}}
-            showFilterButton={false}
-          />
+      {(productLoadFailed || categoryLoadFailed) && (
+        <View style={styles.loadError}>
+          <Text accessibilityLiveRegion="polite" style={styles.loadErrorText}>
+            Couldn’t refresh the store.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.retry}
+            onPress={onRefresh}
+            disabled={refreshing}
+          >
+            <Text style={styles.retryLabel}>{refreshing ? 'Refreshing…' : 'Try again'}</Text>
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
-
-      {/* 2. Warm Luxury Hero Banner */}
-      {isLoadingCatalogue ? (
-        <HeroSkeleton />
-      ) : (
-        <HeroCarousel
-          campaigns={campaigns.filter((c) => c.placement === "home_hero")}
-          onCtaPress={(campaign) => {
-            if (campaign.targetType === "product")
-              openHomeDestination("product-detail", { productId: campaign.targetId });
-            else if (campaign.targetType === "merchant")
-              openHomeDestination("merchant-store", { merchantId: campaign.targetId });
-            else openHomeDestination("category", { categorySlug: campaign.targetSlug });
-          }}
-        />
       )}
-
-      <DiscoveryPills onSelect={mode => {
-        if (mode === 'based-on-search') {
-          openHomeDestination('search', { query: lastSearchQuery || '', discoveryMode: mode });
-        } else {
-          openHomeDestination('category', { categorySlug: 'all', view: 'listing', discoveryMode: mode });
-        }
-      }} />
-
+      <DepartmentStrip onOpen={openHomeDestination} />
+      {heroes.length ? (
+        <HeroCarousel campaigns={heroes} onCtaPress={campaignPress} />
+      ) : (
+        <TouchableOpacity
+          activeOpacity={0.94}
+          accessibilityRole="link"
+          accessibilityLabel="Shop new arrivals"
+          onPress={() => showAll('new-arrivals')}
+        >
+          <View style={[styles.banner, { minHeight: Math.min(210, (width - 32) * 0.4) }]}>
+            <Image
+              source={require('../../../assets/storefront.jpg')}
+              resizeMode="cover"
+              style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+            />
+            <Text style={[styles.headline, { fontSize: width < 360 ? 20 : Math.min(26, width * 0.064) }]}>
+              {'Fresh finds,\njust in.'}
+            </Text>
+            <View style={styles.cta}>
+              <Text style={styles.ctaText}>Shop new</Text>
+              <Ionicons name="arrow-forward" size={15} color={COLORS.goldLight} />
+            </View>
+          </View>
+        </TouchableOpacity>
+      )}
+      <ProductShelf
+        title="Recently viewed"
+        products={recentlyViewed}
+        onPress={handleSelectProduct}
+        onSeeAll={() => showAll('recently-viewed')}
+      />
       <HeroCarousel
-        campaigns={campaigns.filter((c) => c.placement === "home_collection")}
-        onCtaPress={(campaign) => {
-          if (campaign.targetType === "product")
-            openHomeDestination("product-detail", { productId: campaign.targetId });
-          else if (campaign.targetType === "merchant")
-            openHomeDestination("merchant-store", { merchantId: campaign.targetId });
-          else openHomeDestination("category", { categorySlug: campaign.targetSlug });
+        campaigns={campaigns.filter((c) => c.placement === 'home_collection')}
+        onCtaPress={campaignPress}
+      />
+      <SectionLink title="Explore products" action="View all" onPress={() => showAll()} />
+      <View style={styles.grid}>
+        {isLoadingCatalogue && !liveProducts.length
+          ? [1, 2, 3, 4].map((i) => <ProductCardSkeleton key={i} />)
+          : productsToDisplay.slice(0, 2).map(renderProduct)}
+      </View>
+      <DiscoveryPills
+        hasSales={liveProducts.some((p) => p.productUnitsSold > 0)}
+        hasSearch={Boolean(lastSearchQuery)}
+        onSelect={(mode) => {
+          if (mode === 'based-on-search')
+            openHomeDestination('search', { query: lastSearchQuery, discoveryMode: mode });
+          else if (mode === 'budget')
+            openHomeDestination('category', { categorySlug: 'all', view: 'listing', maxPriceNaira: '20000' });
+          else if (mode === 'price-low')
+            openHomeDestination('category', { categorySlug: 'all', view: 'listing', sort: 'price-low' });
+          else showAll(mode);
         }}
       />
-
-      {/* 4. Section Header */}
-      <View style={styles.sectionHeader}>
-        <View style={styles.titleTextWrapper}>
-          <Text style={styles.sectionTitle}>
-            Top Picks For You
-          </Text>
-          <Text style={styles.sectionSub}>
-            Handpicked quality, just for you
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          style={styles.seeAllContainer}
-          activeOpacity={0.75}
-          onPress={() => openHomeDestination("category", { categorySlug: "all", view: "listing" })}
-          accessibilityRole="button"
-          accessibilityLabel="View all products"
-        >
-          <Text style={styles.seeAllText}>View all</Text>
-          <Ionicons
-            name="chevron-forward"
-            size={14}
-            color={COLORS.emeraldPrimary}
-          />
-        </TouchableOpacity>
-      </View>
-
-      {/* 5. Product Showcase Horizontal Scroll & Grid */}
-      {isLoadingCatalogue ? (
-        <View style={styles.productGrid}>
-          {[1, 2, 3, 4].map((i) => (
-            <ProductCardSkeleton key={i} />
-          ))}
-        </View>
-      ) : (
-        <>
-          {/* Horizontal Product Carousel matching mockup */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalProductsContent}
-          >
-            {productsToDisplay.slice(0, 3).map((item) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                variant="category"
-                cardWidth={horizontalCardWidth}
-                isWishlisted={wishlist.includes(item.id)}
-                onToggleWishlist={toggleWishlist}
-                onPress={handleSelectProduct}
-              />
-            ))}
-          </ScrollView>
-
-          {/* 2-Column Grid of Remaining Curated Items */}
-          <View style={styles.productGrid}>
-            {productsToDisplay.slice(3).map((item) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                variant="category"
-                isWishlisted={wishlist.includes(item.id)}
-                onToggleWishlist={toggleWishlist}
-                onPress={handleSelectProduct}
-              />
-            ))}
-          </View>
-        </>
+      <View style={styles.grid}>{productsToDisplay.slice(2).map(renderProduct)}</View>
+      {!isLoadingCatalogue && !liveProducts.length && !productLoadFailed && (
+        <Text style={[UI.body, { textAlign: 'center' }]}>No products available yet.</Text>
       )}
+      <TouchableOpacity
+        style={[UI.action, { margin: 16 }]}
+        accessibilityRole="link"
+        onPress={() => showAll()}
+      >
+        <Text style={UI.actionText}>Browse all products</Text>
+        <Ionicons name="arrow-forward" color={COLORS.white} size={18} />
+      </TouchableOpacity>
     </ScrollView>
   );
 }
 
+function available(product) {
+  return product.inStock && !product.merchantVacationMode;
+}
+
 const styles = StyleSheet.create({
-  loadError: { marginHorizontal: 20, paddingHorizontal: 12, backgroundColor: '#F7EEE2', borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  loadErrorText: { flex: 1, color: '#634520' },
+  loadError: {
+    margin: 12,
+    backgroundColor: '#F9EDDB',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  loadErrorText: { ...UI.body, flex: 1 },
   retry: { minHeight: 48, justifyContent: 'center' },
-  retryLabel: { fontWeight: '700', color: COLORS.emeraldPrimary },
-  scrollContent: {
-    paddingBottom: 112,
-  },
-  searchTouchable: {
-    width: "100%",
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    marginTop: 6,
-    marginBottom: 12,
-  },
-  titleTextWrapper: {
-    flex: 1,
-  },
-  sectionTitle: {
-    fontSize: 21,
-    fontFamily: "PlayfairDisplay-Bold",
-    fontWeight: "700",
-    color: "#0F382C",
-    letterSpacing: -0.3,
-  },
-  sectionSub: {
-    fontSize: 12,
-    fontFamily: "PlusJakartaSans-Regular",
-    color: "#7E827A",
-    marginTop: 2,
-  },
-  seeAllContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    paddingVertical: 4,
-  },
-  seeAllText: {
-    fontSize: 13,
-    fontFamily: "PlusJakartaSans-Bold",
-    fontWeight: "700",
-    color: "#0F382C",
-  },
-  horizontalProductsContent: {
-    paddingHorizontal: 20,
+  retryLabel: UI.label,
+  scrollContent: { paddingBottom: 16 },
+  banner: {
+    marginHorizontal: 16,
+    borderRadius: 18,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    paddingHorizontal: 18,
+    paddingVertical: 14,
     gap: 12,
-    paddingBottom: 16,
+    backgroundColor: COLORS.goldLight,
   },
-  productGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    paddingHorizontal: 20,
-    columnGap: 14,
-    rowGap: 16,
-    marginTop: 4,
-  },
+  headline: { fontFamily: FONT.display, letterSpacing: -0.65, color: COLORS.emeraldDark, maxWidth: '55%' },
+  cta: { ...UI.action, minHeight: 34, borderRadius: 18, paddingHorizontal: 14 },
+  ctaText: { ...UI.actionText, fontSize: 12 },
+  grid: { paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 });

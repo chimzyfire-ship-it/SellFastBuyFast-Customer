@@ -8,10 +8,9 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -44,8 +43,8 @@ export default function ReturnRequestScreen() {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Return Request</Text>
-        <View style={{ width: 22 }} />
+        <Text accessibilityRole="header" style={styles.headerTitle}>Return Request</Text>
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -110,34 +109,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justify: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-  },
-  backButton: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.emeraldPrimary,
-  },
+  header: UI.topBar,
+  backButton: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 20,
     gap: 16,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 16,
     color: COLORS.emeraldPrimary,
   },
   subTitle: {
-    fontSize: 12.5,
+    fontFamily: FONT.regular, fontSize: 12.5,
     color: COLORS.textSecondary,
     marginTop: -8,
     lineHeight: 18,
@@ -150,8 +134,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderLight,
   },
   cardLabel: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
     color: COLORS.emeraldPrimary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -169,8 +152,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   radioText: {
-    fontSize: 13.5,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 13.5,
     color: COLORS.textPrimary,
   },
   uploadBox: {
@@ -181,12 +163,12 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderStyle: 'dashed',
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 16,
   },
   uploadText: {
-    fontSize: 12,
+    fontFamily: FONT.regular, fontSize: 12,
     color: COLORS.textSecondary,
     textAlign: 'center',
   },
@@ -198,25 +180,24 @@ const styles = StyleSheet.create({
     padding: 12,
     color: COLORS.textPrimary,
     textAlignVertical: 'top',
-    fontSize: 13.5,
+    fontFamily: FONT.regular, fontSize: 13.5,
   },
   paymentBoundaryText: {
     color: COLORS.textSecondary,
-    fontSize: 12,
+    fontFamily: FONT.regular, fontSize: 12,
     lineHeight: 18,
     marginTop: 10,
   },
   submitBtn: {
     backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     marginTop: 10,
   },
   submitText: {
     color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 15,
   },
 });

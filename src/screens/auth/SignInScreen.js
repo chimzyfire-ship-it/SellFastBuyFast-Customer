@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import AuthLayout from '../../components/auth/AuthLayout';
@@ -52,8 +52,8 @@ export default function SignInScreen() {
   return (
     <AuthLayout
       activeTab="signin"
-      title="Welcome Back"
-      subtitle="Sign in to your account to continue"
+      title="Welcome back"
+      subtitle="Pick up where you left off."
     >
       <View style={styles.formContainer}>
         {/* Email or Phone Input */}
@@ -166,7 +166,7 @@ export default function SignInScreen() {
 
         {/* Primary CTA Button Pill */}
         <TouchableOpacity
-          style={styles.submitBtnPill}
+          accessibilityRole="button" style={styles.submitBtnPill}
           activeOpacity={0.88}
           onPress={handleSignIn}
           disabled={isLoading}
@@ -175,7 +175,7 @@ export default function SignInScreen() {
             <ActivityIndicator size="small" color={COLORS.white} />
           ) : (
             <View style={styles.btnContentRow}>
-              <Text style={styles.submitBtnText}>Sign In to Account</Text>
+              <Text style={styles.submitBtnText}>Sign in</Text>
               <View style={styles.btnIconBadge}>
                 <Ionicons name="arrow-forward" size={15} color={COLORS.emeraldPrimary} />
               </View>
@@ -187,7 +187,7 @@ export default function SignInScreen() {
         <View style={styles.cardFooter}>
           <Text style={styles.footerText}>New to SellFastBuyFast? </Text>
           <TouchableOpacity onPress={() => navigate('auth-signup')}>
-            <Text style={styles.signUpLink}>Create Account</Text>
+            <Text style={styles.signUpLink}>Create account</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -203,32 +203,21 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   labelRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   label: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
     color: COLORS.emeraldPrimary,
     letterSpacing: -0.1,
   },
   forgotText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 12.5,
     color: COLORS.goldDark,
   },
-  inputWrapper: {
-    height: 50,
-    backgroundColor: '#F7F5EE',
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    gap: 10,
-    borderWidth: 1.5,
-    borderColor: '#E6E1D4',
-  },
+  inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
   inputWrapperFocused: {
     borderColor: COLORS.emeraldPrimary,
     backgroundColor: '#FFFFFF',
@@ -249,9 +238,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 14.5,
+    fontFamily: FONT.medium, fontSize: 14.5,
     color: COLORS.textPrimary,
-    fontWeight: '500',
+
     includeFontPadding: false,
     paddingVertical: 0,
   },
@@ -265,39 +254,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   errorText: {
-    fontSize: 12,
+    fontFamily: FONT.semi, fontSize: 12,
     color: COLORS.badgeRed,
-    fontWeight: '600',
   },
-  submitBtnPill: {
-    backgroundColor: COLORS.emeraldPrimary,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(198, 155, 86, 0.35)',
-    shadowColor: '#0F382C',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 4,
-  },
+  submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
   btnContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
   },
-  submitBtnText: {
-    color: COLORS.white,
-    fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
+  submitBtnText: UI.actionText,
   btnIconBadge: {
     width: 26,
     height: 26,
@@ -306,23 +273,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 4,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: '#E6E1D4',
-  },
-  dividerText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-    paddingHorizontal: 12,
-  },
   cardFooter: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -332,13 +284,11 @@ const styles = StyleSheet.create({
     borderTopColor: '#EBE6DC',
   },
   footerText: {
-    fontSize: 13.5,
+    fontFamily: FONT.medium, fontSize: 13.5,
     color: COLORS.textSecondary,
-    fontWeight: '500',
   },
   signUpLink: {
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontFamily: FONT.heavy, fontSize: 13.5,
     color: COLORS.emeraldPrimary,
   },
 });

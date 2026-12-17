@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { supabase } from '../../lib/supabase';
@@ -78,7 +78,7 @@ export default function VerifyOTPScreen() {
   return (
     <AuthLayout
       activeTab={null}
-      title="Verify Email"
+      title="Verify your email"
       subtitle={email ? `Enter the code from your confirmation email: ${email}` : 'Return to sign up to request email confirmation'}
     >
       <View style={styles.formContainer}>
@@ -114,7 +114,7 @@ export default function VerifyOTPScreen() {
 
         {/* Verify CTA Button Pill */}
         <TouchableOpacity
-          style={styles.submitBtnPill}
+          accessibilityRole="button" style={styles.submitBtnPill}
           activeOpacity={0.88}
           onPress={handleVerify}
           disabled={isLoading}
@@ -161,8 +161,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   changePhoneText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 12.5,
     color: COLORS.goldDark,
   },
   otpRow: {
@@ -171,15 +170,14 @@ const styles = StyleSheet.create({
     marginVertical: 10,
   },
   otpBox: {
-    width: 44,
+    width: '15%',
     height: 52,
     borderRadius: 12,
-    backgroundColor: '#F7F5EE',
+    backgroundColor: COLORS.cardBg,
     borderWidth: 1.5,
-    borderColor: '#E6E1D4',
+    borderColor: COLORS.border,
     textAlign: 'center',
-    fontSize: 20,
-    fontWeight: '800',
+    fontFamily: FONT.heavy, fontSize: 20,
     color: COLORS.emeraldPrimary,
     includeFontPadding: false,
   },
@@ -196,35 +194,14 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  submitBtnPill: {
-    backgroundColor: COLORS.emeraldPrimary,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(198, 155, 86, 0.35)',
-    shadowColor: '#0F382C',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 4,
-  },
+  submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
   btnContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
   },
-  submitBtnText: {
-    color: COLORS.white,
-    fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
+  submitBtnText: UI.actionText,
   btnIconBadge: {
     width: 26,
     height: 26,
@@ -238,9 +215,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   resendTimer: {
-    fontSize: 13,
+    fontFamily: FONT.medium, fontSize: 13,
     color: COLORS.textSecondary,
-    fontWeight: '500',
   },
   timerCountdown: {
     fontWeight: '700',
@@ -251,8 +227,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   resendLink: {
-    fontSize: 13.5,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13.5,
     color: COLORS.goldDark,
   },
 });

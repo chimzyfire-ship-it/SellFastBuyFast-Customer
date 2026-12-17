@@ -1,3 +1,4 @@
+import CheckoutSteps from '../../components/CheckoutSteps';
 import React from 'react';
 import {
   StyleSheet,
@@ -8,7 +9,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -29,38 +30,13 @@ export default function CheckoutAddressScreen() {
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Delivery Address</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Delivery Address</Text>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {/* Centered Stepper Progress Indicator */}
-      <View style={styles.stepperContainer}>
-        <View style={styles.stepItem}>
-          <View style={[styles.stepCircle, styles.stepCircleActive]}>
-            <Text style={styles.stepNumActive}>1</Text>
-          </View>
-          <Text style={[styles.stepLabel, styles.stepLabelActive]}>Address</Text>
-        </View>
-
-        <View style={[styles.stepConnector, styles.stepConnectorInactive]} />
-
-        <View style={styles.stepItem}>
-          <View style={styles.stepCircle}>
-            <Text style={styles.stepNum}>2</Text>
-          </View>
-          <Text style={styles.stepLabel}>Delivery</Text>
-        </View>
-
-        <View style={[styles.stepConnector, styles.stepConnectorInactive]} />
-
-        <View style={styles.stepItem}>
-          <View style={styles.stepCircle}>
-            <Text style={styles.stepNum}>3</Text>
-          </View>
-          <Text style={styles.stepLabel}>Payment</Text>
-        </View>
-      </View>
+      <CheckoutSteps step={1}/>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -69,10 +45,14 @@ export default function CheckoutAddressScreen() {
         {/* Editorial Section Title */}
         <View style={styles.titleSection}>
           <Text style={styles.titleText}>Where should we deliver?</Text>
-          <Text style={styles.titleSub}>Select a destination address for your order shipment.</Text>
+          <Text style={styles.titleSub}>{addresses.length ? 'Choose a saved address or add a new one.' : 'Add an address to check delivery options and fees.'}</Text>
         </View>
 
-        {/* Address Cards List */}
+        {!addresses.length && <View style={{...UI.surface, alignItems:'center', padding:28, gap:12}}>
+          <Ionicons name="location-outline" size={36} color={COLORS.emeraldPrimary}/>
+          <Text style={UI.heading}>No saved addresses</Text>
+          <Text style={[UI.body,{textAlign:'center'}]}>Include your street, state, city or LGA and a nearby landmark to help the courier find you.</Text>
+        </View>}
         <View style={styles.addressesList}>
           {addresses.map((item) => {
             const isSelected = selectedAddressId === item.id;
@@ -121,17 +101,16 @@ export default function CheckoutAddressScreen() {
           })}
         </View>
 
-        {/* Add New Address Action */}
-        <TouchableOpacity
+        {addresses.length>0 && <TouchableOpacity
           style={styles.newAddressBtn}
           activeOpacity={0.8}
           onPress={() => navigate('account-addresses', { fromCheckout: true })}
         >
           <View style={styles.plusIconCircle}>
-            <Ionicons name="add" size={18} color="#0F382C" />
+            <Ionicons name="add" size={18} color={COLORS.emeraldPrimary} />
           </View>
-          <Text style={styles.newAddressText}>Add New Address to Address Book</Text>
-        </TouchableOpacity>
+          <Text style={styles.newAddressText}>Add delivery address</Text>
+        </TouchableOpacity>}
       </ScrollView>
 
       {/* Sticky Bottom Action */}
@@ -143,7 +122,7 @@ export default function CheckoutAddressScreen() {
         >
           <Text style={styles.continueBtnText}>{addresses.length ? 'Continue to delivery' : 'Add delivery address'}</Text>
           <View style={styles.btnIconBadge}>
-            <Ionicons name="arrow-forward" size={14} color="#0F382C" />
+            <Ionicons name="arrow-forward" size={14} color={COLORS.emeraldPrimary} />
           </View>
         </TouchableOpacity>
       </View>
@@ -156,88 +135,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  stepperContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  stepItem: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  stepCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-  },
-  stepCircleActive: {
-    backgroundColor: '#0F382C',
-    borderColor: '#0F382C',
-  },
-  stepNum: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#7E827A',
-  },
-  stepNumActive: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  stepLabel: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
-  },
-  stepLabelActive: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  stepConnector: {
-    width: 36,
-    height: 2,
-    marginHorizontal: 8,
-    marginTop: -16,
-  },
-  stepConnectorInactive: {
-    backgroundColor: '#ECE8E1',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 20,
     paddingBottom: 24,
@@ -248,14 +148,13 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 22,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     letterSpacing: -0.3,
   },
   titleSub: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
     marginTop: 3,
   },
   addressesList: {
@@ -266,7 +165,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -274,9 +173,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   addressCardSelected: {
-    borderColor: '#0F382C',
+    borderColor: COLORS.emeraldPrimary,
     borderWidth: 1.5,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOpacity: 0.08,
     shadowRadius: 10,
     elevation: 3,
@@ -302,22 +201,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioCircleActive: {
-    borderColor: '#0F382C',
+    borderColor: COLORS.emeraldPrimary,
   },
   radioDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
   },
   cardTitle: {
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   cardTitleActive: {
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   defaultPill: {
     backgroundColor: '#FAF7F0',
@@ -325,13 +223,12 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   defaultPillText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldDark,
     letterSpacing: 0.8,
   },
   cardBody: {
@@ -339,6 +236,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   recipientRow: {
+    flexWrap:'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -346,13 +244,12 @@ const styles = StyleSheet.create({
   recipientName: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-SemiBold',
-    fontWeight: '600',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   recipientPhone: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
+    color: COLORS.textSecondary,
   },
   locationRow: {
     flexDirection: 'row',
@@ -387,20 +284,19 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#F5F3ED',
+    backgroundColor: COLORS.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   newAddressText: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   bottomBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#ECE8E1',
+    borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
@@ -411,16 +307,16 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   continueBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -428,13 +324,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   btnIconBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
   },

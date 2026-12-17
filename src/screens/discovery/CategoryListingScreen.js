@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { fetchCatalogFilterOptions, fetchCategoryTaxonomy, fetchLiveProducts, fetchStorefrontContent } from '../../services/catalogService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
@@ -25,10 +25,10 @@ const RECOMMENDATION_PILLS = [
   { id: 'based-on-search', label: 'Based on your search' },
   { id: 'recently-viewed', label: 'Recently viewed' },
   { id: 'top-sellers', label: 'Top sellers' },
-  { id: 'holiday-deals', label: 'Holiday sales deals' },
-  { id: 'customer-saves', label: 'Customer saves' },
+  { id: 'holiday-deals', label: 'Holiday deals' },
+  { id: 'customer-saves', label: 'Saved items' },
   { id: 'new-arrivals', label: 'New arrivals' },
-  { id: 'top-selling', label: 'Top selling items' },
+  { id: 'top-selling', label: 'Best sellers' },
 ];
 
 export default function CategoryListingScreen({
@@ -53,11 +53,11 @@ export default function CategoryListingScreen({
   const [appliedSearch, setAppliedSearch] = useState(initialSnapshot?.appliedSearch ?? initialQuery?.trim() ?? '');
   const [selectedCategorySlug, setSelectedCategorySlug] = useState(initialSnapshot?.selectedCategorySlug || categorySlug || 'all');
   const [selectedSubCategory, setSelectedSubCategory] = useState(initialSnapshot?.selectedSubCategory || initialSubCategorySlug || 'all');
-  const [sortMode, setSortMode] = useState(initialSnapshot?.sortMode || 'recommended');
+  const [sortMode, setSortMode] = useState(initialSnapshot?.sortMode || currentRoute.params?.sort || 'recommended');
   const [discoveryMode, setDiscoveryMode] = useState(initialSnapshot
     ? initialSnapshot.discoveryMode ?? null
     : currentRoute.params?.discoveryMode || null);
-  const [filters, setFilters] = useState(initialSnapshot?.filters || EMPTY_FILTERS);
+  const [filters, setFilters] = useState(initialSnapshot?.filters || {...EMPTY_FILTERS,maxPriceNaira:currentRoute.params?.maxPriceNaira || ''});
   const [showSortSheet, setShowSortSheet] = useState(false);
   const [showFiltersSheet, setShowFiltersSheet] = useState(false);
   const [filterOptions, setFilterOptions] = useState(initialSnapshot?.filterOptions || { brands: [], colors: [], hasDiscount: false });
@@ -94,13 +94,14 @@ export default function CategoryListingScreen({
     'based-on-search': 'Based on your search',
     'recently-viewed': 'Recently viewed',
     'top-sellers': 'Top sellers',
-    'holiday-deals': 'Holiday sales deals',
-    'customer-saves': 'Customer saves',
+    'holiday-deals': 'Holiday deals',
+    'customer-saves': 'Saved items',
     'new-arrivals': 'New arrivals',
-    'top-selling': 'Top selling items',
+    'top-selling': 'Best sellers',
   })[discoveryMode];
-  const pageTitle = selectedSubCategoryName || sectionTitle || discoveryTitle || selectedCategoryName;
-  const collectionTitle = sectionTitle || discoveryTitle || (selectedCategorySlug === 'all' ? 'All products' : `All ${selectedCategoryName}`);
+  const pageTitle = selectedSubCategoryName || sectionTitle || discoveryTitle ||
+    (selectedCategorySlug === 'all' && filters.maxPriceNaira && !filters.minPriceNaira
+      ? 'Up to ₦' + Number(filters.maxPriceNaira).toLocaleString('en-NG') : selectedCategoryName);
   const effectiveSort = discoveryMode === 'new-arrivals' ? 'newest'
     : discoveryMode === 'top-sellers' ? 'top-sellers'
       : discoveryMode === 'top-selling' ? 'best-selling'
@@ -115,7 +116,6 @@ export default function CategoryListingScreen({
   ]);
   const after = request.key === queryKey ? request.after : null;
   const cardWidth = Math.floor((width - 38) / 2);
-  const featuredCardWidth = Math.min(190, Math.floor(width * 0.5));
   const activeFilterCount = Number(Boolean(filters.brand)) + Number(Boolean(filters.color))
     + Number(Boolean(filters.minPriceNaira || filters.maxPriceNaira))
     + Number(Boolean(effectiveDiscount)) + Number(filters.stock !== 'all')
@@ -253,7 +253,7 @@ export default function CategoryListingScreen({
   const handleSubCategorySelect = slug => {
     Keyboard.dismiss();
     setSelectedSubCategory(slug);
-    setDiscoveryMode(null);
+    if (!localMode) setDiscoveryMode(null);
   };
 
   const loadPage = cursor => {
@@ -314,12 +314,18 @@ export default function CategoryListingScreen({
   const orderedProducts = localMode ? localItems
     : discoveryMode === 'holiday-deals' ? products.filter(isHolidayDealProduct)
       : products;
-  const featuredProducts = orderedProducts.slice(0, 5);
   const sortModeLabel = ({
-    recommended: 'Recommended', newest: 'New arrivals', 'best-selling': 'Top selling items',
+    recommended: 'Recommended', newest: 'New arrivals', 'best-selling': 'Best sellers',
     'top-sellers': 'Top sellers', 'price-low': 'Price: low to high', 'price-high': 'Price: high to low',
-  })[sortMode] || 'Recommended';
-  const recommendationPills = RECOMMENDATION_PILLS;
+  })[effectiveSort] || 'Recommended';
+  const recommendationPills = RECOMMENDATION_PILLS.filter(({id}) => {
+    if (discoveryMode === id) return true;
+    if (id === 'recently-viewed') return recentlyViewed.length > 0;
+    if (id === 'customer-saves') return savedProducts.length > 0;
+    if (id === 'based-on-search') return !!lastSearchQuery;
+    if (id === 'holiday-deals') return filterOptions.hasDiscount && activeCampaigns.length > 0;
+    return id === 'new-arrivals' || filterOptions.hasSales;
+  });
   const categoryFilterOptions = selectedCategorySlug === 'all'
     ? [{ value: 'all', label: 'All categories' }, ...liveCategories.filter(item => (item.slug || item.id) !== 'all').map(item => ({ value: `category:${item.slug || item.id}`, label: item.name }))]
     : [
@@ -364,7 +370,7 @@ export default function CategoryListingScreen({
       discounted: Boolean(draft.discounted),
       stock: draft.stock || 'all',
     });
-    setDiscoveryMode(null);
+    if (!localMode) setDiscoveryMode(null);
     setRequest({ key: null, after: null });
     setShowFiltersSheet(false);
   };
@@ -406,7 +412,7 @@ export default function CategoryListingScreen({
       <View style={styles.topBar}>
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Go back to categories"
+          accessibilityLabel="Go back"
           onPress={goBack}
           style={styles.headerButton}
           activeOpacity={0.75}
@@ -459,6 +465,34 @@ export default function CategoryListingScreen({
         </TouchableOpacity>
       </View>
 
+      {!keyboardVisible && <View style={styles.bottomControls}>
+        {!localMode && <>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Sort products, currently ${sortModeLabel}`}
+          style={styles.bottomControlButton}
+          onPress={() => setShowSortSheet(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="swap-vertical" size={17} color={COLORS.white} />
+          <Text style={styles.bottomControlText} numberOfLines={1}>Sort · {sortModeLabel}</Text>
+        </TouchableOpacity>
+        <View style={styles.controlDivider} />
+        </>}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
+          accessibilityState={{ expanded: showFiltersSheet }}
+          style={styles.bottomControlButton}
+          onPress={() => setShowFiltersSheet(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="options-outline" size={17} color={COLORS.white} />
+          <Text style={styles.bottomControlText}>Filters</Text>
+          {activeFilterCount > 0 && <View style={styles.activeFilterBadge}><Text style={styles.activeFilterBadgeText}>{activeFilterCount}</Text></View>}
+        </TouchableOpacity>
+      </View>}
+
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
@@ -469,12 +503,11 @@ export default function CategoryListingScreen({
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.pageTitle}>{pageTitle}</Text>
-        <Text style={styles.collectionLabel}>
-          {appliedSearch ? `Matches in ${pageTitle}` : `Explore ${pageTitle}`}
-        </Text>
-
-        {recommendationPills.length > 0 && <View style={styles.recommendationsSection}>
+        <View style={styles.productsHeader}>
+          <Text accessibilityRole="header" style={[UI.title, {flex:1}]}>{pageTitle}</Text>
+          {status==='ready' && <Text style={styles.productsMeta}>{orderedProducts.length} shown</Text>}
+        </View>
+        {(discoveryMode || recommendationPills.length > 1) && <View style={styles.recommendationsSection}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recommendationRow}>
             {recommendationPills.map(item => {
               const active = discoveryMode === item.id;
@@ -496,9 +529,6 @@ export default function CategoryListingScreen({
 
         {(subcategories.length > 0 || (selectedCategorySlug === 'all' && liveCategories.length > 1)) && (
           <>
-            <View style={styles.filterHeader}>
-              <Text style={styles.filterTitle}>{selectedCategorySlug === 'all' ? 'Browse categories' : 'Browse by type'}</Text>
-            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -515,7 +545,7 @@ export default function CategoryListingScreen({
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.filterChipText, selectedCategorySlug === 'all' && selectedSubCategory === 'all' && styles.filterChipTextSelected]}>
+                <Text style={[styles.filterChipText, selectedSubCategory === 'all' && styles.filterChipTextSelected]}>
                   {selectedCategorySlug === 'all' ? 'All categories' : 'All types'}
                 </Text>
               </TouchableOpacity>
@@ -534,7 +564,7 @@ export default function CategoryListingScreen({
                       if (categoryMode) {
                         setSelectedCategorySlug(itemSlug);
                         setSelectedSubCategory('all');
-                        setDiscoveryMode(null);
+                        if (!localMode) setDiscoveryMode(null);
                       } else handleSubCategorySelect(itemSlug);
                     }}
                     activeOpacity={0.8}
@@ -548,39 +578,6 @@ export default function CategoryListingScreen({
             </ScrollView>
           </>
         )}
-
-        {!discoveryMode && featuredProducts.length > 0 && (
-          <View style={styles.featuredSection}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>From this collection</Text>
-              <Text style={styles.sectionCount}>{featuredProducts.length} items</Text>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.featuredRow}
-            >
-              {featuredProducts.map(product => (
-                <ProductCard
-                  key={`featured-${product.id}`}
-                  product={product}
-                  variant="category"
-                  cardWidth={featuredCardWidth}
-                  isWishlisted={wishlist.includes(product.id)}
-                  onToggleWishlist={toggleWishlist}
-                  onPress={openProduct}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        <View style={styles.productsHeader}>
-          <Text style={styles.productsTitle}>{selectedSubCategoryName || collectionTitle}</Text>
-          {status === 'ready' && <Text style={styles.productsMeta}>
-            {`${orderedProducts.length} shown · ${discoveryMode === 'new-arrivals' || discoveryMode === 'top-sellers' || discoveryMode === 'top-selling' ? ({ 'new-arrivals': 'New arrivals', 'top-sellers': 'Top sellers', 'top-selling': 'Top selling items' })[discoveryMode] : sortModeLabel}`}
-          </Text>}
-        </View>
 
         {(status === 'loading' || waitingForDiscoveryData) && orderedProducts.length === 0 && (
           <View style={styles.stateBox}>
@@ -607,7 +604,7 @@ export default function CategoryListingScreen({
         )}
 
         <View style={styles.productGrid}>
-          {(discoveryMode ? orderedProducts : orderedProducts.slice(featuredProducts.length)).map(product => (
+          {orderedProducts.map(product => (
             <ProductCard
               key={product.id}
               product={product}
@@ -616,7 +613,7 @@ export default function CategoryListingScreen({
               isWishlisted={wishlist.includes(product.id)}
               onToggleWishlist={toggleWishlist}
               onPress={openProduct}
-              onAddToBag={addProductToBag}
+              onAddToBag={localMode ? undefined : addProductToBag}
             />
           ))}
         </View>
@@ -635,32 +632,6 @@ export default function CategoryListingScreen({
           </TouchableOpacity>
         )}
       </ScrollView>
-
-      {!keyboardVisible && <View style={styles.bottomControls}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={`Sort products, currently ${sortModeLabel}`}
-          style={styles.bottomControlButton}
-          onPress={() => setShowSortSheet(true)}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="swap-vertical" size={17} color={COLORS.white} />
-          <Text style={styles.bottomControlText}>Sort</Text>
-        </TouchableOpacity>
-        <View style={styles.controlDivider} />
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
-          accessibilityState={{ expanded: showFiltersSheet }}
-          style={styles.bottomControlButton}
-          onPress={() => setShowFiltersSheet(true)}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="options-outline" size={17} color={COLORS.white} />
-          <Text style={styles.bottomControlText}>Filters</Text>
-          {activeFilterCount > 0 && <View style={styles.activeFilterBadge}><Text style={styles.activeFilterBadgeText}>{activeFilterCount}</Text></View>}
-        </TouchableOpacity>
-      </View>}
 
       <CategorySortSheet
         visible={showSortSheet}
@@ -756,25 +727,12 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: COLORS.background,
   },
   scrollContent: {
     paddingHorizontal: 14,
     paddingTop: 18,
-    paddingBottom: 168,
-  },
-  pageTitle: {
-    fontSize: 25,
-    lineHeight: 32,
-    fontFamily: 'PlusJakartaSans-Bold',
-    color: COLORS.textPrimary,
-  },
-  collectionLabel: {
-    marginTop: 4,
-    marginBottom: 12,
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: COLORS.textSecondary,
+    paddingBottom: 24,
   },
   recommendationsSection: {
     marginHorizontal: -14,
@@ -785,7 +743,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   recommendationChip: {
-    minHeight: 38,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 13,
@@ -799,58 +757,12 @@ const styles = StyleSheet.create({
     borderColor: COLORS.emeraldPrimary,
   },
   recommendationText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-SemiBold',
     color: COLORS.textPrimary,
   },
   recommendationTextActive: {
     color: COLORS.white,
-  },
-  featuredSection: {
-    paddingTop: 14,
-    paddingBottom: 16,
-    marginHorizontal: -14,
-    marginBottom: 12,
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#EEEEEC',
-  },
-  sectionHeader: {
-    minHeight: 38,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    color: COLORS.textPrimary,
-  },
-  sectionCount: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: COLORS.textSecondary,
-  },
-  featuredRow: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    gap: 12,
-  },
-  filterHeader: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  filterTitle: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans-Bold',
-    color: COLORS.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.65,
   },
   filterRow: {
     gap: 8,
@@ -886,15 +798,9 @@ const styles = StyleSheet.create({
     paddingTop: 3,
     paddingBottom: 12,
   },
-  productsTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    color: COLORS.textPrimary,
-  },
   productsMeta: {
     marginLeft: 10,
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
     color: COLORS.textSecondary,
   },
@@ -962,32 +868,20 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   bottomControls: {
-    position: 'absolute',
-    bottom: 80,
-    alignSelf: 'center',
-    width: 214,
-    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-    borderRadius: 23,
-    backgroundColor: COLORS.emeraldDark,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 12,
-    elevation: 7,
+    backgroundColor: COLORS.emeraldPrimary,
   },
   bottomControlButton: {
     flex: 1,
-    minHeight: 42,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   bottomControlText: {
+    flexShrink: 1,
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
     color: COLORS.white,

@@ -1,8 +1,8 @@
+import Modal from '../../components/AppModal';
 import React, { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -204,15 +204,15 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingBottom: 32 },
   section: { paddingTop: 21, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: '#EDEDEA' },
   sectionTitle: { fontSize: 15, fontFamily: 'PlusJakartaSans-Bold', color: COLORS.textPrimary, marginBottom: 11 },
-  hint: { fontSize: 11, fontFamily: 'PlusJakartaSans-Regular', color: COLORS.textSecondary, marginTop: -5, marginBottom: 10 },
+  hint: { fontSize: 12, fontFamily: 'PlusJakartaSans-Regular', color: COLORS.textSecondary, marginTop: -5, marginBottom: 10 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { minHeight: 40, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 8, backgroundColor: COLORS.white, borderWidth: 1, borderColor: '#E5E5E1' },
+  choice: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 8, backgroundColor: COLORS.white, borderWidth: 1, borderColor: '#E5E5E1' },
   choiceActive: { backgroundColor: '#EEF4F0', borderColor: COLORS.emeraldPrimary },
   choiceText: { maxWidth: 210, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium', color: COLORS.textPrimary },
   choiceTextActive: { color: COLORS.emeraldPrimary, fontFamily: 'PlusJakartaSans-Bold' },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   priceField: { flex: 1 },
-  priceLabel: { marginBottom: 6, fontSize: 11, fontFamily: 'PlusJakartaSans-Medium', color: COLORS.textSecondary },
+  priceLabel: { marginBottom: 6, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium', color: COLORS.textSecondary },
   priceInputWrap: { height: 46, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#DEDFDA', backgroundColor: COLORS.white },
   currency: { marginRight: 8, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold', color: COLORS.textSecondary },
   priceInput: { flex: 1, height: 44, padding: 0, fontSize: 14, fontFamily: 'PlusJakartaSans-Medium', color: COLORS.textPrimary },

@@ -1,3 +1,4 @@
+import CheckoutSteps from '../../components/CheckoutSteps';
 import { unitPriceMinor, bagSubtotalMinor } from '../../services/cartPricing';
 import React, { useEffect, useState } from 'react';
 import { getDeliveryQuote } from '../../services/checkoutService';
@@ -11,7 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -49,38 +50,13 @@ export default function CheckoutDeliveryScreen() {
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Delivery Method</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Delivery Method</Text>
 
-        <View style={{ width: 38 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {/* Centered Stepper Progress Indicator */}
-      <View style={styles.stepperContainer}>
-        <View style={styles.stepItem}>
-          <View style={[styles.stepCircle, styles.stepCircleCompleted]}>
-            <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-          </View>
-          <Text style={[styles.stepLabel, styles.stepLabelCompleted]}>Address</Text>
-        </View>
-
-        <View style={[styles.stepConnector, styles.stepConnectorActive]} />
-
-        <View style={styles.stepItem}>
-          <View style={[styles.stepCircle, styles.stepCircleActive]}>
-            <Text style={styles.stepNumActive}>2</Text>
-          </View>
-          <Text style={[styles.stepLabel, styles.stepLabelActive]}>Delivery</Text>
-        </View>
-
-        <View style={[styles.stepConnector, styles.stepConnectorInactive]} />
-
-        <View style={styles.stepItem}>
-          <View style={styles.stepCircle}>
-            <Text style={styles.stepNum}>3</Text>
-          </View>
-          <Text style={styles.stepLabel}>Payment</Text>
-        </View>
-      </View>
+      <CheckoutSteps step={2}/>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -123,7 +99,7 @@ export default function CheckoutDeliveryScreen() {
         >
           <Text style={styles.continueBtnText}>{changed ? 'Review bag' : quote ? 'Review order' : current?.error ? 'Retry quote' : 'Checking delivery…'}</Text>
           <View style={styles.btnIconBadge}>
-            <Ionicons name="arrow-forward" size={14} color="#0F382C" />
+            <Ionicons name="arrow-forward" size={14} color={COLORS.emeraldPrimary} />
           </View>
         </TouchableOpacity>
       </View>
@@ -137,100 +113,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  stepperContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  stepItem: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  stepCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#ECE8E1',
-  },
-  stepCircleActive: {
-    backgroundColor: '#0F382C',
-    borderColor: '#0F382C',
-  },
-  stepCircleCompleted: {
-    backgroundColor: '#157347',
-    borderColor: '#157347',
-  },
-  stepNum: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#7E827A',
-  },
-  stepNumActive: {
-    fontSize: 11.5,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  stepLabel: {
-    fontSize: 10.5,
-    fontFamily: 'PlusJakartaSans-Medium',
-    color: '#7E827A',
-  },
-  stepLabelActive: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
-  stepLabelCompleted: {
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#157347',
-  },
-  stepConnector: {
-    width: 36,
-    height: 2,
-    marginHorizontal: 8,
-    marginTop: -16,
-  },
-  stepConnectorActive: {
-    backgroundColor: '#157347',
-  },
-  stepConnectorInactive: {
-    backgroundColor: '#ECE8E1',
-  },
+  header: UI.topBar,
+  headerIconBtn: UI.iconButton,
+  headerTitle: UI.topTitle,
   scrollContent: {
     padding: 20,
     paddingBottom: 24,
@@ -238,8 +123,7 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 22,
     fontFamily: 'PlayfairDisplay-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     letterSpacing: -0.3,
   },
   deliveryCard: {
@@ -247,7 +131,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     marginBottom: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -258,14 +142,12 @@ const styles = StyleSheet.create({
   methodTitle: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   methodPrice: {
     fontSize: 16,
     fontFamily: 'PlusJakartaSans-ExtraBold',
-    fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   methodDesc: {
     fontSize: 12,
@@ -277,7 +159,7 @@ const styles = StyleSheet.create({
   bottomBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#ECE8E1',
+    borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
@@ -288,16 +170,16 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   continueBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.emeraldPrimary,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -305,13 +187,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
   },
   btnIconBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#C69B56',
+    backgroundColor: COLORS.goldAccent,
     alignItems: 'center',
     justifyContent: 'center',
   },

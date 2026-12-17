@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { COLORS, UI, FONT } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { supabase } from '../../lib/supabase';
 import AuthLayout from '../../components/auth/AuthLayout';
@@ -39,7 +39,7 @@ export default function PasswordRecoveryScreen() {
   return (
     <AuthLayout
       activeTab={null}
-      title={submitted ? 'Check Your Inbox' : 'Reset Password'}
+      title={submitted ? 'Check your inbox' : 'Reset password'}
       subtitle={
         submitted
           ? 'We sent reset instructions to your address'
@@ -88,7 +88,7 @@ export default function PasswordRecoveryScreen() {
           </View>
 
           <TouchableOpacity
-            style={styles.submitBtnPill}
+            accessibilityRole="button" style={styles.submitBtnPill}
             activeOpacity={0.88}
             onPress={handleSend}
             disabled={isLoading}
@@ -125,7 +125,7 @@ export default function PasswordRecoveryScreen() {
           </Text>
 
           <TouchableOpacity
-            style={styles.submitBtnPill}
+            accessibilityRole="button" style={styles.submitBtnPill}
             activeOpacity={0.88}
             onPress={() => navigate('auth-signin')}
           >
@@ -155,22 +155,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONT.bold, fontSize: 13,
     color: COLORS.emeraldPrimary,
     letterSpacing: -0.1,
   },
-  inputWrapper: {
-    height: 50,
-    backgroundColor: '#F7F5EE',
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    gap: 10,
-    borderWidth: 1.5,
-    borderColor: '#E6E1D4',
-  },
+  inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
   inputWrapperFocused: {
     borderColor: COLORS.emeraldPrimary,
     backgroundColor: '#FFFFFF',
@@ -191,9 +180,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 14.5,
+    fontFamily: FONT.medium, fontSize: 14.5,
     color: COLORS.textPrimary,
-    fontWeight: '500',
+
     includeFontPadding: false,
     paddingVertical: 0,
   },
@@ -204,40 +193,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   errorText: {
-    fontSize: 12,
+    fontFamily: FONT.semi, fontSize: 12,
     color: COLORS.badgeRed,
-    fontWeight: '600',
   },
-  submitBtnPill: {
-    backgroundColor: COLORS.emeraldPrimary,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(198, 155, 86, 0.35)',
-    shadowColor: '#0F382C',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 4,
-    width: '100%',
-  },
+  submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
   btnContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
   },
-  submitBtnText: {
-    color: COLORS.white,
-    fontSize: 15.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
+  submitBtnText: UI.actionText,
   btnIconBadge: {
     width: 26,
     height: 26,
@@ -247,6 +213,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardFooter: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -256,13 +223,11 @@ const styles = StyleSheet.create({
     borderTopColor: '#EBE6DC',
   },
   footerText: {
-    fontSize: 13.5,
+    fontFamily: FONT.medium, fontSize: 13.5,
     color: COLORS.textSecondary,
-    fontWeight: '500',
   },
   signInLink: {
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontFamily: FONT.heavy, fontSize: 13.5,
     color: COLORS.emeraldPrimary,
   },
   successContainer: {
@@ -273,7 +238,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   successSub: {
-    fontSize: 13.5,
+    fontFamily: FONT.regular, fontSize: 13.5,
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
@@ -290,8 +255,7 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   resendText: {
-    fontSize: 13.5,
-    fontWeight: '600',
+    fontFamily: FONT.semi, fontSize: 13.5,
     color: COLORS.goldDark,
   },
 });

@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+import { COLORS, UI } from '../theme/colors';
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function InvoiceViewerModal() {
@@ -46,7 +46,7 @@ export default function InvoiceViewerModal() {
       } else {
         await Print.printAsync({ html });
       }
-    } catch (error) {
+    } catch {
       setExportError('Could not open the document. Check that printing or sharing is available and try again.');
     } finally {
       setBusy(false);
@@ -99,32 +99,11 @@ export default function InvoiceViewerModal() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F6F0',
+    backgroundColor: COLORS.background,
   },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
-  },
-  headerIconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 19,
-    backgroundColor: '#F5F3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: '#0F382C',
-  },
+  header:UI.topBar,
+  headerIconBtn:UI.iconButton,
+  headerTitle:UI.topTitle,
   scrollContent: {
     padding: 18,
     paddingBottom: 110,
