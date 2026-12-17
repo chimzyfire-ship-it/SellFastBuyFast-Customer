@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import { requestAccountDeletion } from '../../services/customerCareService';
 import { createIdempotencyKey } from '../../services/apiClient';
 import React, { useRef } from 'react';
@@ -11,11 +12,13 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function PrivacyScreen() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { showToast, signOut } = useApp();
   const { goBack, navigate } = useNavigation();
   const deletionKey = useRef(createIdempotencyKey('account-deletion'));
@@ -83,16 +86,16 @@ export default function PrivacyScreen() {
             activeOpacity={0.8}
             onPress={handleRequestDeletion}
           >
-            <View style={[styles.actionIconCircle, { backgroundColor: '#FEECEC' }]}>
-              <Ionicons name="trash-outline" size={18} color="#D9383A" />
+            <View style={[styles.actionIconCircle, { backgroundColor: COLORS.warningSurface }]}>
+              <Ionicons name="trash-outline" size={18} color={COLORS.badgeRed} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.actionText, { color: '#D9383A' }]}>
+              <Text style={[styles.actionText, { color: COLORS.badgeRed }]}>
                 Request account deletion
               </Text>
               <Text style={styles.actionSub}>Submit a request for review. This signs you out.</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="#D9383A" />
+            <Ionicons name="chevron-forward" size={16} color={COLORS.badgeRed} />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -100,7 +103,7 @@ export default function PrivacyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -114,7 +117,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   bentoCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -137,7 +140,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FAF5EA',
+    backgroundColor: COLORS.warmSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -152,4 +155,4 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 2,
   },
-});
+}));

@@ -1,9 +1,12 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+
 
 export default function OfflineBanner({ isOffline }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   if (!isOffline) return null;
 
   return (
@@ -16,7 +19,7 @@ export default function OfflineBanner({ isOffline }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   banner: {
     backgroundColor: COLORS.emeraldDark,
     paddingVertical: 6,
@@ -32,4 +35,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import CheckoutSteps from '../../components/CheckoutSteps';
 import React from 'react';
 import {
@@ -10,11 +11,13 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutReviewScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { cart, addresses, selectedAddressId, user } = useApp();
   const { goBack, openModal, currentRoute, popTo } = useNavigation();
 
@@ -199,7 +202,7 @@ export default function CheckoutReviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -228,7 +231,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -275,7 +278,7 @@ const styles = StyleSheet.create({
   subDetailText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     marginTop: 2,
     lineHeight: 16,
   },
@@ -283,7 +286,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 10,
@@ -361,7 +364,7 @@ const styles = StyleSheet.create({
   priceLabel: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   priceVal: {
     fontSize: 13.5,
@@ -390,7 +393,7 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   bottomBar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
@@ -403,7 +406,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   payBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     flexDirection: 'row',
@@ -429,4 +432,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

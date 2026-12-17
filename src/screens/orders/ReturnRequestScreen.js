@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -10,11 +11,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function ReturnRequestScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { createReturnRequest } = useApp();
   const { currentRoute, goBack, navigate } = useNavigation();
 
@@ -104,7 +107,7 @@ export default function ReturnRequestScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -127,7 +130,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -189,7 +192,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   submitBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     alignItems: 'center',
@@ -200,4 +203,4 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontFamily: FONT.semi, fontSize: 15,
   },
-});
+}));

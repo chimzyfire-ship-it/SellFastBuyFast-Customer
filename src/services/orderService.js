@@ -44,6 +44,7 @@ export function formatOrder(order) {
       productId: line.productId,
       canRate: line.canRate,
       myRating: line.myRating,
+      myFeedback: line.myFeedback,
       name: line.productTitle,
       variant: line.variantTitle,
       lineTotalMinor: line.totalMinor,
@@ -78,8 +79,8 @@ export function cancelOrder(orderId, reason) {
   });
 }
 
-export function ratePurchase(orderId, lineId, stars) {
+export function ratePurchase(orderId, lineId, stars, feedback) {
   return apiRequest(`/v1/orders/${orderId}/lines/${lineId}/rating`, {
-    method: 'PUT', body: { stars },
+    method: 'PUT', body: { stars, feedback },
   });
 }

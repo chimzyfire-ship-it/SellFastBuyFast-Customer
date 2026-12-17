@@ -1,7 +1,9 @@
+import { themedSheet, useTheme } from '../theme/Theme';
+import PressFeedback from './PressFeedback';
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, UI } from '../theme/colors';
+import { FONT } from '../theme/colors';
 import WishlistIcon from './WishlistIcon';
 import { useNavigation } from '../navigation/NavigationContext';
 
@@ -21,6 +23,9 @@ export default function ProductCard({
 
   onAddToBag,
 }) {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
+  const [failed, setFailed] = React.useState(null);
   const { openModal } = useNavigation();
   const { width } = useWindowDimensions();
   const itemWidth = cardWidth || Math.floor((width - 44) / 2);
@@ -62,8 +67,8 @@ export default function ProductCard({
         style={{ flexGrow: 1 }}
       >
         <View style={styles.photo}>
-          {imageSource ? (
-            <Image source={imageSource} style={styles.image} resizeMode="contain" />
+          {imageSource && (!failed || failed !== product.image) ? (
+            <Image onError={() => setFailed(product.image)} source={imageSource} style={styles.image} resizeMode="contain" />
           ) : (
             <Ionicons name="image-outline" size={28} color={COLORS.textMuted} />
           )}
@@ -74,6 +79,8 @@ export default function ProductCard({
             {product.name}
           </Text>
           <Text style={styles.price}>{price}</Text>
+          {product.discountPercent > 0 && !isUnavailable && product.comparePriceMinor > product.priceMinor &&
+            <Text style={[styles.rating, {textDecorationLine: 'line-through'}]}>₦{(product.comparePriceMinor / 100).toLocaleString('en-NG')}</Text>}
           {!!rating && (
             <Text style={styles.rating}>
               <Ionicons name="star" size={13} color={COLORS.goldAccent} /> {rating}
@@ -96,7 +103,7 @@ export default function ProductCard({
         </View>
       </TouchableOpacity>
       {onAddToBag && !isUnavailable && (
-        <TouchableOpacity
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel={action + ', ' + product.name}
           style={styles.add}
@@ -108,13 +115,13 @@ export default function ProductCard({
             color={COLORS.emeraldPrimary}
           />
           <Text style={[UI.label, { flexShrink: 1, textAlign: 'center' }]}>{action}</Text>
-        </TouchableOpacity>
+        </PressFeedback>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   card: { ...UI.surface, overflow: 'hidden' },
   photo: {
     aspectRatio: 1,
@@ -162,4 +169,4 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     gap: 5,
   },
-});
+}));

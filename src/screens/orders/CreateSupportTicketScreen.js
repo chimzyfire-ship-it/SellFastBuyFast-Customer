@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -10,11 +11,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CreateSupportTicketScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { createSupportTicket, orders } = useApp();
   const { currentRoute, goBack, navigate } = useNavigation();
 
@@ -121,7 +124,7 @@ export default function CreateSupportTicketScreen() {
           <TextInput accessibilityLabel="Subject"
             style={styles.input}
             placeholder="e.g. Courier contact / Driver delivery time"
-            placeholderTextColor="#8F948B"
+            placeholderTextColor={COLORS.textMuted}
             value={subject}
             onChangeText={setSubject}
           />
@@ -135,7 +138,7 @@ export default function CreateSupportTicketScreen() {
             multiline
             numberOfLines={5}
             placeholder="Please provide details about your inquiry so we can resolve it immediately..."
-            placeholderTextColor="#8F948B"
+            placeholderTextColor={COLORS.textMuted}
             value={message}
             onChangeText={setMessage}
           />
@@ -169,7 +172,7 @@ export default function CreateSupportTicketScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -183,7 +186,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   orderCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     flexDirection: 'row',
@@ -201,7 +204,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -259,18 +262,18 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
   catPillActive: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderColor: COLORS.emeraldPrimary,
   },
   catText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   catTextActive: {
     color: '#FFFFFF',
@@ -279,7 +282,7 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 48,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
@@ -289,7 +292,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   textArea: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -301,7 +304,7 @@ const styles = StyleSheet.create({
     height: 120,
   },
   submitBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     flexDirection: 'row',
@@ -331,4 +334,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

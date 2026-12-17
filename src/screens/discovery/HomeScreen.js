@@ -1,20 +1,23 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
   Image,
   View,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   RefreshControl,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, UI } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 import DepartmentStrip, { SectionLink } from '../../components/DepartmentStrip';
+import StoreShelf from '../../components/StoreShelf';
+import { recommend, shoppable } from '../../services/recommendations';
 import ProductShelf from '../../components/ProductShelf';
 import DiscoveryPills from '../../components/DiscoveryPills';
 import { fetchStorefrontContent } from '../../services/catalogService';
@@ -23,6 +26,8 @@ import ProductCard from '../../components/ProductCard';
 import { ProductCardSkeleton } from '../../components/SkeletonLoader';
 
 export default function HomeScreen() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { width } = useWindowDimensions();
 
   const {
@@ -30,7 +35,7 @@ export default function HomeScreen() {
     recentlyViewed,
     addToCart,
     toggleWishlist,
-    liveProducts,
+    liveProducts, savedProducts, searches, collections, nextPage, loadNextPage, pageStatus,
     productLoadFailed,
     categoryLoadFailed,
     lastSearchQuery,
@@ -47,12 +52,13 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!restoreScrollY.current) return undefined;
     const frame = requestAnimationFrame(() =>
-      scrollRef.current?.scrollTo({ y: restoreScrollY.current, animated: false }),
+      scrollRef.current?.scrollToOffset({ offset: restoreScrollY.current, animated: false }),
     );
     restoreScrollY.current = 0;
     return () => cancelAnimationFrame(frame);
   }, []);
   useEffect(() => {
+    if (isLoadingCatalogue) return;
     let active = true;
     fetchStorefrontContent()
       .then((items) => {
@@ -87,7 +93,21 @@ export default function HomeScreen() {
     navigate(route, params);
   };
 
-  const productsToDisplay = [...liveProducts].sort((a, b) => Number(available(b)) - Number(available(a)));
+  const { deals = [], trending = [], budget = [], shops = [] } = collections;
+  const recommendations = recommend(liveProducts, savedProducts, recentlyViewed, searches);
+  const claimed = new Set();
+  const take = (items, limit = 8) => {
+    const batch = items.filter(p => !claimed.has(p.id)).slice(0, limit);
+    batch.forEach(p => claimed.add(p.id));
+    return batch;
+  };
+  const offers = take(deals.filter(p => p.discountPercent > 0));
+  const popular = take(trending);
+  const affordable = take(budget.filter(p => p.priceMinor < 2000000));
+  const personal = take(recommendations);
+  const productsToDisplay = take([...liveProducts].sort((a, b) => Number(shoppable(b)) - Number(shoppable(a))), liveProducts.length);
+  const firstRow = !offers.length && !popular.length && !affordable.length ? productsToDisplay.slice(0, 2) : [];
+  const remaining = productsToDisplay.slice(firstRow.length);
   const renderProduct = (product) => (
     <ProductCard
       key={product.id}
@@ -110,8 +130,17 @@ export default function HomeScreen() {
   };
 
   return (
-    <ScrollView
+    <FlatList
       ref={scrollRef}
+      data={remaining}
+      keyExtractor={item => item.id}
+      numColumns={2}
+      renderItem={({ item }) => renderProduct(item)}
+      columnWrapperStyle={styles.grid}
+      initialNumToRender={6}
+      windowSize={7}
+      onEndReachedThreshold={0.6}
+      onEndReached={() => { if (nextPage && pageStatus === 'ready') void loadNextPage(); }}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.scrollContent}
       onScroll={(event) => {
@@ -128,7 +157,7 @@ export default function HomeScreen() {
           colors={[COLORS.emeraldPrimary]}
         />
       }
-    >
+      ListHeaderComponent={<>
       {(productLoadFailed || categoryLoadFailed) && (
         <View style={styles.loadError}>
           <Text accessibilityLiveRegion="polite" style={styles.loadErrorText}>
@@ -170,24 +199,20 @@ export default function HomeScreen() {
           </View>
         </TouchableOpacity>
       )}
-      <ProductShelf
-        title="Recently viewed"
-        products={recentlyViewed}
-        onPress={handleSelectProduct}
-        onSeeAll={() => showAll('recently-viewed')}
-      />
-      <HeroCarousel
-        campaigns={campaigns.filter((c) => c.placement === 'home_collection')}
-        onCtaPress={campaignPress}
-      />
-      <SectionLink title="Explore products" action="View all" onPress={() => showAll()} />
-      <View style={styles.grid}>
-        {isLoadingCatalogue && !liveProducts.length
-          ? [1, 2, 3, 4].map((i) => <ProductCardSkeleton key={i} />)
-          : productsToDisplay.slice(0, 2).map(renderProduct)}
-      </View>
+      <ProductShelf title="Today’s deals" products={offers} onPress={handleSelectProduct}
+        onSeeAll={() => openHomeDestination('category', { view: 'listing', categorySlug: 'all', discounted: true, stock: 'in-stock' })} />
+      <ProductShelf title="Trending this week" products={popular} onPress={handleSelectProduct} />
+      <ProductShelf title="Under ₦20,000" products={affordable} onPress={handleSelectProduct}
+        onSeeAll={() => openHomeDestination('category', { view: 'listing', categorySlug: 'all', maxPriceNaira: '19999.99', stock: 'in-stock' })} />
+      {!!firstRow.length && <>
+        <SectionLink title="Explore products" action="View all" onPress={() => showAll()} />
+        <View style={styles.grid}>{firstRow.map(renderProduct)}</View>
+      </>}
+      {isLoadingCatalogue && !liveProducts.length && <View style={styles.grid}>
+        <ProductCardSkeleton/><ProductCardSkeleton/>
+      </View>}
       <DiscoveryPills
-        hasSales={liveProducts.some((p) => p.productUnitsSold > 0)}
+        hasSales={trending.length > 0}
         hasSearch={Boolean(lastSearchQuery)}
         onSelect={(mode) => {
           if (mode === 'based-on-search')
@@ -199,7 +224,18 @@ export default function HomeScreen() {
           else showAll(mode);
         }}
       />
-      <View style={styles.grid}>{productsToDisplay.slice(2).map(renderProduct)}</View>
+      <ProductShelf title="Continue browsing" products={recentlyViewed} onPress={handleSelectProduct}
+        onSeeAll={() => showAll('recently-viewed')} />
+      <HeroCarousel campaigns={campaigns.filter(c => c.placement === 'home_collection')} onCtaPress={campaignPress} />
+      <StoreShelf shops={shops} open={openHomeDestination}/>
+      <ProductShelf title="Picked for you" products={personal} onPress={handleSelectProduct} />
+      {!!remaining.length && <SectionLink title="More to explore" action="View all" onPress={() => showAll()} />}
+      </>}
+      ListFooterComponent={<>
+      {pageStatus === 'loading' && <View style={styles.grid}><ProductCardSkeleton/><ProductCardSkeleton/></View>}
+      {pageStatus === 'error' && <TouchableOpacity style={[UI.action,{margin:16}]} onPress={loadNextPage}>
+        <Text style={UI.actionText}>Retry loading more</Text>
+      </TouchableOpacity>}
       {!isLoadingCatalogue && !liveProducts.length && !productLoadFailed && (
         <Text style={[UI.body, { textAlign: 'center' }]}>No products available yet.</Text>
       )}
@@ -211,18 +247,15 @@ export default function HomeScreen() {
         <Text style={UI.actionText}>Browse all products</Text>
         <Ionicons name="arrow-forward" color={COLORS.white} size={18} />
       </TouchableOpacity>
-    </ScrollView>
+      </>}
+    />
   );
 }
 
-function available(product) {
-  return product.inStock && !product.merchantVacationMode;
-}
-
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   loadError: {
     margin: 12,
-    backgroundColor: '#F9EDDB',
+    backgroundColor: COLORS.warmSurface,
     borderRadius: 14,
     paddingHorizontal: 12,
     flexDirection: 'row',
@@ -246,5 +279,5 @@ const styles = StyleSheet.create({
   headline: { fontFamily: FONT.display, letterSpacing: -0.65, color: COLORS.emeraldDark, maxWidth: '55%' },
   cta: { ...UI.action, minHeight: 34, borderRadius: 18, paddingHorizontal: 14 },
   ctaText: { ...UI.actionText, fontSize: 12 },
-  grid: { paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-});
+  grid: { paddingHorizontal: 16, marginBottom: 12, flexDirection: 'row', gap: 12 },
+}));

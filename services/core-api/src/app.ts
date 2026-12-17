@@ -1,3 +1,4 @@
+import { shoppingRouter } from './modules/shopping/shopping.router.js';
 import { runNonPaymentMaintenance } from "./workers/workers.js";
 import {
   operationalHealth,
@@ -142,6 +143,7 @@ export function createApp(): Express {
 
   app.use("/v1/admin", adminRouter);
   app.use("/v1/catalog", catalogRouter);
+  app.use("/v1/shopping", shoppingRouter);
   app.use("/v1/orders", ordersRouter);
   app.use("/v1/payments", paymentsRouter);
   app.use("/v1/fulfilment", fulfilmentRouter);

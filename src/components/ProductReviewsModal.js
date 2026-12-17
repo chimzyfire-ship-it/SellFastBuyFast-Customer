@@ -1,3 +1,5 @@
+import { themedSheet, useTheme } from '../theme/Theme';
+import { feedbackLabels } from '../services/feedback';
 import AppModal from './AppModal';
 import React from 'react';
 import {
@@ -9,10 +11,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../theme/colors';
+
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function ProductReviewsModal() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { activeModal, closeModal } = useNavigation();
   const visible = activeModal?.name === 'product-reviews';
   const product = activeModal?.params?.product;
@@ -68,6 +72,7 @@ export default function ProductReviewsModal() {
                 </View>
               </View>
               {!!review.date && <Text style={styles.reviewDate}>{review.date}</Text>}
+              {!!feedbackLabels[review.feedback] && <Text style={styles.reviewBody}>{feedbackLabels[review.feedback]}</Text>}
               {!!review.text && <Text style={styles.reviewBody}>{review.text}</Text>}
             </View>
           ))}
@@ -77,25 +82,25 @@ export default function ProductReviewsModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   header: UI.topBar,
   closeBtn: UI.iconButton,
   headerTitle: UI.topTitle,
   scrollContent: { padding: 20, gap: 14 },
-  ratingSummaryCard: { backgroundColor: COLORS.white, borderRadius: 18, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 15, borderWidth: 1, borderColor: COLORS.borderLight },
+  ratingSummaryCard: { backgroundColor: COLORS.surface, borderRadius: 18, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 15, borderWidth: 1, borderColor: COLORS.borderLight },
   scoreBig: { fontSize: 34, fontFamily: 'PlayfairDisplay-Bold', fontWeight: '700', color: COLORS.emeraldPrimary },
   starsRow: { flexDirection: 'row', gap: 2, marginBottom: 4 },
   scoreSub: { fontSize: 12, color: COLORS.textSecondary },
-  emptyState: { backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1, borderColor: COLORS.borderLight, alignItems: 'center', padding: 24 },
-  emptyIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#F4E8D2', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  emptyState: { backgroundColor: COLORS.surface, borderRadius: 18, borderWidth: 1, borderColor: COLORS.borderLight, alignItems: 'center', padding: 24 },
+  emptyIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: COLORS.warmSurface, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: COLORS.emeraldPrimary, marginBottom: 5 },
   emptyCopy: { maxWidth: 280, textAlign: 'center', color: COLORS.textSecondary, fontSize: 12, lineHeight: 18 },
-  reviewCard: { backgroundColor: COLORS.white, borderRadius: 16, borderWidth: 1, borderColor: COLORS.borderLight, padding: 16 },
+  reviewCard: { backgroundColor: COLORS.surface, borderRadius: 16, borderWidth: 1, borderColor: COLORS.borderLight, padding: 16 },
   reviewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   reviewerInfo: { flex: 1 },
   reviewerName: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary },
   verifiedText: { fontSize: 10, color: COLORS.successGreen, fontWeight: '600', marginTop: 3 },
   reviewDate: { color: COLORS.textMuted, fontSize: 10, marginTop: 4 },
   reviewBody: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 10 },
-});
+}));

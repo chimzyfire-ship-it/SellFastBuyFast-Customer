@@ -1,14 +1,16 @@
+import { useTheme } from '../theme/Theme';
 import { bagLineKey } from '../services/cartPricing';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { AppState, Text } from 'react-native';
+import { AppState, Text, TouchableOpacity, View, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SessionPrompt, { SessionAction } from '../components/SessionPrompt';
-import { UI, COLORS } from '../theme/colors';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createShoppingStorage } from '../services/shoppingStorage';
+
+import * as Haptics from 'expo-haptics';
+import { createSync, recentSearch } from '../services/shopperState';
+import { openShopping, shoppingStorage, saveAccount } from '../services/accountShopping';
 import { PRODUCTS, CATEGORIES } from '../data/mockData';
 import { supabase } from '../lib/supabase';
-import { fetchLiveCategories, fetchLiveProducts } from '../services/catalogService';
+import { fetchLiveCategories, fetchLiveProducts, fetchCollections } from '../services/catalogService';
 import { cancelOrder as cancelOrderRequest, listOrders } from '../services/orderService';
 import {
   addSupportTicketMessage,
@@ -48,7 +50,9 @@ function mapAuthUser(authUser) {
   };
 }
 
-const shoppingStorage = createShoppingStorage(AsyncStorage);
+function feedback() {
+  if (Platform.OS !== 'web') void Haptics.selectionAsync().catch(() => {});
+}
 
 export function AppProvider({ children }) {
   const [authUser, setAuthUser] = useState(undefined);
@@ -64,10 +68,17 @@ export function AppProvider({ children }) {
 }
 
 function ShoppingSession({ children, authUser, handoff }) {
+  const { UI } = useTheme();
   const owner = authUser?.id;
   const [initial, setInitial] = useState(() => owner ? undefined : (handoff.current || {}));
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [generation, setGeneration] = useState(0);
+  const restoreAccount = useCallback(async () => {
+    const account = await openShopping(owner, true);
+    setInitial({ ...account, route: { name: 'account' } });
+    setGeneration(n => n + 1);
+  }, [owner]);
   useEffect(() => {
     if (!owner && initial && handoff.current === initial) handoff.current = null;
   }, [owner, initial, handoff]);
@@ -75,12 +86,13 @@ function ShoppingSession({ children, authUser, handoff }) {
     if (!owner) return;
     let current = true;
     setError('');
-    shoppingStorage.load(owner).then(stored => {
+    openShopping(owner).then(stored => {
       if (!current) return;
       const guest = handoff.current;
       handoff.current = null;
       setInitial({
         ...stored,
+        dirty: stored.dirty || !!guest?.cart?.length || !!guest?.savedProducts?.length,
         cart: stored?.cart?.length ? stored.cart : guest?.cart || [],
         guestCart: stored?.cart?.length && guest?.cart?.length ? guest.cart : null,
         savedProducts: [...new Map([...(stored?.savedProducts || []), ...(guest?.savedProducts || [])].map(p => [p.id, p])).values()],
@@ -106,78 +118,32 @@ function ShoppingSession({ children, authUser, handoff }) {
       <SessionAction secondary title={'Bag from this visit · ' + initial.guestCart[0].product.merchant} onPress={() => choose(initial.guestCart)} />
     </SessionPrompt>;
   }
-  return <ShopperProvider initial={initial} authUser={authUser} handoff={handoff}>{children}</ShopperProvider>;
+  return <ShopperProvider key={generation} restoreAccount={restoreAccount} initial={initial} authUser={authUser} handoff={handoff}>{children}</ShopperProvider>;
 }
 
-const ShopperProvider = ({ children, initial, authUser, handoff }) => {
-  const saveHistory = Boolean(authUser?.id && !initial.sessionOnly);
-  const recentStorageKey = saveHistory && `sellfastbuyfast:recently-viewed:v1:${authUser.id}`;
-  const searchStorageKey = saveHistory && `sellfastbuyfast:last-search:v1:${authUser.id}`;
-  const [recentlyViewed, setRecentlyViewed] = useState([]);
-  const [recentlyViewedLoaded, setRecentlyViewedLoaded] = useState(false);
-  const [lastSearchQuery, setLastSearchQuery] = useState('');
-  const [lastSearchLoaded, setLastSearchLoaded] = useState(false);
-  const pendingSearchQuery = useRef(null);
-  useEffect(() => {
-    let active = true;
-    setRecentlyViewedLoaded(false);
-    if (!recentStorageKey) return;
-    AsyncStorage.getItem(recentStorageKey).then(raw => {
-      if (!active) return;
-      let products = [];
-      try {
-        const parsed = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(parsed)) products = parsed.filter(item => item?.id && item?.name);
-      } catch {
-        products = [];
-      }
-      setRecentlyViewed(current => [
-        ...current,
-        ...products.filter(product => !current.some(item => item.id === product.id)),
-      ].slice(0, 20));
-      setRecentlyViewedLoaded(true);
-    }).catch(() => {
-      if (active) setRecentlyViewedLoaded(true);
-    });
-    return () => { active = false; };
-  }, [recentStorageKey]);
-  useEffect(() => {
-    if (recentStorageKey && recentlyViewedLoaded) {
-      AsyncStorage.setItem(recentStorageKey, JSON.stringify(recentlyViewed)).catch(() => {});
-    }
-  }, [recentStorageKey, recentlyViewed, recentlyViewedLoaded]);
+const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount }) => {
+  const { COLORS, UI } = useTheme();
+  const [recentlyViewed, setRecentlyViewed] = useState(initial.recentlyViewed || []);
+  const [searches, setSearches] = useState(initial.searches || []);
+  const lastSearchQuery = searches[0] || '';
   const recordRecentlyViewed = useCallback(product => {
     if (!product?.id || !product?.name) return;
     setRecentlyViewed(current => [product, ...current.filter(item => item.id !== product.id)].slice(0, 20));
   }, []);
-  useEffect(() => {
-    let active = true;
-    if (!searchStorageKey) return;
-    AsyncStorage.getItem(searchStorageKey).then(raw => {
-      if (!active) return;
-      setLastSearchQuery(pendingSearchQuery.current || (raw || '').trim().slice(0, 120));
-      setLastSearchLoaded(true);
-    }).catch(() => {
-      if (active) setLastSearchLoaded(true);
-    });
-    return () => { active = false; };
-  }, [searchStorageKey]);
-  useEffect(() => {
-    if (searchStorageKey && lastSearchLoaded && lastSearchQuery) {
-      AsyncStorage.setItem(searchStorageKey, lastSearchQuery).catch(() => {});
-    }
-  }, [lastSearchLoaded, lastSearchQuery, searchStorageKey]);
-  const recordSearchQuery = useCallback(query => {
-    const normalized = typeof query === 'string' ? query.trim().slice(0, 120) : '';
-    if (!normalized) return;
-    pendingSearchQuery.current = normalized;
-    setLastSearchQuery(normalized);
-  }, []);
+  const recordSearchQuery = useCallback(query => setSearches(current => recentSearch(current, query)), []);
+  const clearActivity = () => {
+    setRecentlyViewed([]);
+    setSearches([]);
+  };
 
   // Live Catalogue State
   const [liveCategories, setLiveCategories] = useState(MOCKS_ENABLED ? CATEGORIES : []);
   const [liveProducts, setLiveProducts] = useState(MOCKS_ENABLED ? PRODUCTS : []);
   const catalogueRequest = useRef(0);
+  const [collections, setCollections] = useState({});
+  const [nextPage, setNextPage] = useState(null);
+  const [pageStatus, setPageStatus] = useState('ready');
+  const loadingPage = useRef(false);
   const [productLoadFailed, setProductLoadFailed] = useState(false);
   const [categoryLoadFailed, setCategoryLoadFailed] = useState(false);
   const [isLoadingCatalogue, setIsLoadingCatalogue] = useState(false);
@@ -200,16 +166,31 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   // Saved Addresses
   const [addresses, setAddresses] = useState(initial.addresses || []);
   const [selectedAddressId, setSelectedAddressId] = useState(initial.selectedAddressId ?? addresses.find(a => a.isDefault)?.id ?? null);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [saveAttempt, setSaveAttempt] = useState(0);
+  const [syncStatus, setSyncStatus] = useState(initial.offline ? 'offline' : 'saved');
+  const sync = useRef(null);
+  const firstSave = useRef(true);
+  const retrySync = async () => {
+    if (sync.current?.dirty) return sync.current.retry();
+    try { await restoreAccount(); } catch { setSyncStatus('offline'); }
+  };
   useEffect(() => {
     if (!user.id || initial.sessionOnly) return;
-    let current = true;
-    shoppingStorage.save(user.id, { cart, savedProducts, addresses, selectedAddressId })
-      .then(() => { if (current) setSaveFailed(false); })
-      .catch(() => { if (current) setSaveFailed(true); });
-    return () => { current = false; };
-  }, [user.id, initial.sessionOnly, cart, savedProducts, addresses, selectedAddressId, saveAttempt]);
+    const owner = user.id;
+    const session = createSync({
+      revision: initial.revision || 0,
+      saveLocal: data => shoppingStorage.save(owner, data),
+      saveRemote: (revision, snapshot) => saveAccount(owner, revision, snapshot),
+      notify: setSyncStatus,
+    });
+    sync.current = session;
+    firstSave.current = true;
+    return () => { session.stop(); sync.current = null; };
+  }, [user.id, initial]);
+  useEffect(() => {
+    const changed = !firstSave.current || Boolean(initial.dirty);
+    firstSave.current = false;
+    sync.current?.update({ cart, savedProducts, addresses, selectedAddressId, recentlyViewed, searches }, changed);
+  }, [initial, cart, savedProducts, addresses, selectedAddressId, recentlyViewed, searches]);
 
   // Orders State
   const [orders, setOrders] = useState([]);
@@ -238,6 +219,9 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
   const loadCatalogueData = useCallback(async () => {
     const request = ++catalogueRequest.current;
     setIsLoadingCatalogue(true);
+    void fetchCollections().then(data => {
+      if (request === catalogueRequest.current) setCollections(data);
+    }).catch(() => { if (request === catalogueRequest.current) setCollections({}); });
     const [categories, products] = await Promise.allSettled([
       fetchLiveCategories(),
       fetchLiveProducts({ pageSize: 24, sortBy: 'recommended' }),
@@ -246,13 +230,37 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     setCategoryLoadFailed(categories.status === 'rejected');
     setProductLoadFailed(products.status === 'rejected');
     if (categories.status === 'fulfilled') setLiveCategories(categories.value);
-    if (products.status === 'fulfilled') setLiveProducts(products.value.items);
+    if (products.status === 'fulfilled') {
+      setLiveProducts(products.value.items);
+      setNextPage(products.value.nextCursor);
+      setPageStatus('ready');
+    }
     setIsLoadingCatalogue(false);
   }, []);
 
+  const loadNextPage = async () => {
+    if (!nextPage || loadingPage.current || isLoadingCatalogue) return;
+    const request = catalogueRequest.current;
+    loadingPage.current = true;
+    setPageStatus('loading');
+    try {
+      const page = await fetchLiveProducts({ pageSize: 24, sortBy: 'recommended', after: nextPage });
+      if (request !== catalogueRequest.current) return;
+      setLiveProducts(current => [...new Map([...current, ...page.items].map(p => [p.id, p])).values()]);
+      setNextPage(page.nextCursor);
+      setPageStatus('ready');
+    } catch {
+      if (request === catalogueRequest.current) setPageStatus('error');
+    } finally { loadingPage.current = false; }
+  };
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') void loadCatalogueData();
+      if (nextState === 'active') {
+        void loadCatalogueData();
+        void sync.current?.retry();
+        if (isAuthenticated) void refreshOrders().catch(() => {});
+      }
     });
     return () => subscription.remove();
   }, [loadCatalogueData]);
@@ -358,6 +366,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
 
   // Wishlist Methods
   const toggleWishlist = (product) => {
+    feedback();
     setSavedProducts(previous => previous.some(item => item.id === product.id)
       ? previous.filter(item => item.id !== product.id)
       : [...previous, product]);
@@ -382,6 +391,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
     setCart(previous => previous.some(item => bagLineKey(item) === key)
       ? previous.map(item => bagLineKey(item) === key ? { ...line, quantity: item.quantity + requestedQuantity } : item)
       : [...previous, line]);
+    feedback();
     if (notify) showToast(`Added "${product.name}" to Bag`, 'success');
     return true;
   };
@@ -587,6 +597,9 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         signOut,
         liveCategories,
         liveProducts,
+        collections, nextPage, pageStatus, loadNextPage,
+        searches, clearActivity,
+        isOffline: productLoadFailed && categoryLoadFailed,
         isLoadingCatalogue,
         categoryLoadFailed,
         productLoadFailed,
@@ -636,8 +649,18 @@ const ShopperProvider = ({ children, initial, authUser, handoff }) => {
         showToast,
       }}
     >
-      {saveFailed && <SafeAreaView edges={['top']} style={{backgroundColor:COLORS.goldLight,padding:12,gap:8}}><Text style={UI.label} accessibilityRole="alert">Changes are on this screen only. Saving to this device failed.</Text>
-        <SessionAction title="Retry saving" onPress={() => setSaveAttempt(n => n + 1)} /></SafeAreaView>}
+      {syncStatus !== 'saved' && <SafeAreaView edges={['top']} style={{backgroundColor:COLORS.goldLight}}>
+        <View style={{ flexDirection:'row', alignItems:'center', gap:8, paddingHorizontal:14 }}>
+          <Text style={{...UI.label,flex:1,color:COLORS.emeraldDark}} accessibilityRole="alert">
+            {syncStatus === 'conflict' ? 'Shopping changed elsewhere. Loading the account copy replaces local edits.' :
+              syncStatus === 'device' ? 'Could not save to this device.' : 'Account sync paused. Check your connection.'}
+          </Text>
+          <TouchableOpacity accessibilityRole="button" style={{paddingVertical:15}}
+            onPress={syncStatus === 'conflict' ? () => restoreAccount().catch(() => showToast('Could not load account. Try again.')) : retrySync}>
+            <Text style={{...UI.label,color:COLORS.emeraldDark}}>{syncStatus === 'conflict' ? 'Load account' : 'Retry'}</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>}
       {children}
     </AppContext.Provider>
   );

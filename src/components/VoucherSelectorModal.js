@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import AppModal from './AppModal';
 import React from 'react';
 import {
@@ -9,11 +10,13 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function VoucherSelectorModal() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { showToast } = useApp();
   const { activeModal, closeModal } = useNavigation();
   const visible = activeModal?.name === 'voucher-selector';
@@ -93,7 +96,7 @@ export default function VoucherSelectorModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -120,7 +123,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   voucherCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 20,
     borderWidth: 1,
@@ -134,7 +137,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   badgePill: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 10,
@@ -165,7 +168,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   applyBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 44,
     borderRadius: 22,
     alignItems: 'center',
@@ -176,4 +179,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-});
+}));

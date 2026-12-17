@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import AppModal from './AppModal';
 import React from 'react';
 import {
@@ -10,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SHADOWS } from '../theme/colors';
+import { SHADOWS } from '../theme/colors';
 
 export default function CartModal({
   visible,
@@ -20,6 +21,8 @@ export default function CartModal({
   onRemoveItem,
   onCheckoutPress,
 }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const subtotal = cartItems.reduce(
     (sum, item) => sum + item.product.price * item.quantity,
     0
@@ -132,7 +135,7 @@ export default function CartModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
@@ -198,7 +201,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   continueShoppingBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 20,
@@ -311,4 +314,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

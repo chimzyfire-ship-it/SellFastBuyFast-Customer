@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import AppModal from './AppModal';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -11,10 +12,12 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function ImageGalleryModal() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { activeModal, closeModal } = useNavigation();
   const visible = activeModal?.name === 'image-gallery';
   const imageUrl = activeModal?.params?.imageUrl;
@@ -22,10 +25,12 @@ export default function ImageGalleryModal() {
   const title = activeModal?.params?.title;
   const initialIndex = Math.max(0, Math.min(Number(activeModal?.params?.initialIndex || 0), images.length - 1));
   const { width, height } = useWindowDimensions();
+  const [zoom, setZoom] = useState(false);
   const galleryRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(initialIndex);
 
   useEffect(() => {
+    setZoom(false);
     setActiveIndex(initialIndex);
     galleryRef.current?.scrollTo({ x: initialIndex * width, animated: false });
   }, [activeModal?.name, activeModal?.params?.initialIndex, width]);
@@ -50,13 +55,17 @@ export default function ImageGalleryModal() {
           <Text style={styles.headerTitle} numberOfLines={1}>
             {title || 'High-Resolution View'}
           </Text>
-          <View style={styles.closeBtn} />
+          <TouchableOpacity style={styles.closeBtn} accessibilityLabel={zoom ? 'Zoom out' : 'Zoom in'}
+            accessibilityRole="button" onPress={() => setZoom(value => !value)}>
+            <Ionicons name={zoom ? 'contract-outline' : 'expand-outline'} size={22} color={COLORS.white}/>
+          </TouchableOpacity>
         </View>
 
         {/* Fullscreen Image Container */}
         <ScrollView
           ref={galleryRef}
           horizontal
+          scrollEnabled={!zoom}
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={(event) => setActiveIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
@@ -64,7 +73,11 @@ export default function ImageGalleryModal() {
         >
           {images.map((source, index) => (
             <View key={`${String(source)}-${index}`} style={{ width, height: height * 0.75 }}>
-              <Image source={imageSource(source)} style={styles.image} resizeMode="contain" />
+              {zoom && activeIndex === index ? <ScrollView nestedScrollEnabled>
+                <ScrollView horizontal nestedScrollEnabled>
+                  <Image source={imageSource(source)} style={{width:width * 2,height:height * 1.5}} resizeMode="contain"/>
+                </ScrollView>
+              </ScrollView> : <Image source={imageSource(source)} style={styles.image} resizeMode="contain" />}
             </View>
           ))}
         </ScrollView>
@@ -79,7 +92,7 @@ export default function ImageGalleryModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.emeraldDark,
@@ -123,4 +136,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
-});
+}));

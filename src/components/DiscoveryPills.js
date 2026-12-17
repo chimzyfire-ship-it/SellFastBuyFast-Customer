@@ -1,9 +1,12 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../theme/colors';
+
 
 export default function DiscoveryPills({ onSelect, hasSearch, hasSales }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const links = [
     { id: 'new-arrivals', label: 'New arrivals', icon: 'sparkles-outline' },
     { id: 'budget', label: 'Up to ₦20,000', icon: 'pricetag-outline' },
@@ -31,7 +34,7 @@ export default function DiscoveryPills({ onSelect, hasSearch, hasSales }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     marginTop: 14,
     marginBottom: 14,
@@ -49,11 +52,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: '#E3E1DA',
-    backgroundColor: '#FFFFFF',
+    borderColor: COLORS.borderLight,
+    backgroundColor: COLORS.surface,
   },
   pillPressed: {
-    backgroundColor: '#F0F5F1',
+    backgroundColor: COLORS.emeraldSubtle,
     borderColor: COLORS.emeraldPrimary,
   },
   label: {
@@ -61,4 +64,4 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-SemiBold',
     fontSize: 12,
   },
-});
+}));

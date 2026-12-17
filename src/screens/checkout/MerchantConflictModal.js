@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import AppModal from '../../components/AppModal';
 import React from 'react';
 import {
@@ -7,10 +8,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 
 export default function MerchantConflictModal() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const {
     isMerchantConflictOpen,
     pendingConflictProduct,
@@ -87,7 +90,7 @@ export default function MerchantConflictModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(7, 32, 25, 0.72)',
@@ -97,7 +100,7 @@ const styles = StyleSheet.create({
   },
   dialog: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 24,
     padding: 24,
     alignItems: 'center',
@@ -111,7 +114,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -134,7 +137,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   comparisonBox: {
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     borderRadius: 18,
     padding: 14,
     width: '100%',
@@ -146,7 +149,7 @@ const styles = StyleSheet.create({
   },
   merchantRowItem: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 14,
@@ -162,14 +165,14 @@ const styles = StyleSheet.create({
   currentMerchantText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
   switchArrowBadge: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
     alignItems: 'center',
@@ -184,7 +187,7 @@ const styles = StyleSheet.create({
   helperText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 17,
     marginBottom: 20,
@@ -195,7 +198,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   replaceBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 50,
     borderRadius: 25,
     flexDirection: 'row',
@@ -231,4 +234,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
   },
-});
+}));

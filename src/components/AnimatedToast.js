@@ -1,3 +1,4 @@
+import { themedSheet } from '../theme/Theme';
 import React, { useEffect } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
@@ -31,6 +32,7 @@ export default function AnimatedToast({ toast, onDismiss }) {
 }
 
 function ToastCard({ toast, top, onDismiss }) {
+  const styles = useStyles();
   const reduced = useReducedMotion();
   const success = toast.kind === 'success';
   return (
@@ -49,15 +51,15 @@ function ToastCard({ toast, top, onDismiss }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   overlay: { position: 'absolute', left: 12, right: 12, alignItems: 'center', zIndex: 50 },
   card: {
     width: '100%', maxWidth: 420, flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#0F382C', borderRadius: 18, paddingLeft: 14, paddingVertical: 4, gap: 10,
-    borderWidth: 1, borderColor: '#C69B56', elevation: 10,
+    backgroundColor: COLORS.brand, borderRadius: 18, paddingLeft: 14, paddingVertical: 4, gap: 10,
+    borderWidth: 1, borderColor: COLORS.goldAccent, elevation: 10,
   },
   icon: { alignItems: 'center', justifyContent: 'center', width: 32, height: 32 },
   confirm: Platform.OS === 'web' ? {} : { animationName: confirmPulse, animationDuration: 220, animationTimingFunction: 'ease-out' },
   message: { flex: 1, color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', paddingVertical: 8 },
   close: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import Modal from '../../components/AppModal';
 import React, { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { COLORS } from '../../theme/colors';
+
 
 const EMPTY_FILTERS = {
   categoryChoice: 'all',
@@ -33,6 +34,8 @@ export default function CategoryFiltersSheet({
   onClose,
   onApply,
 }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const [draft, setDraft] = useState(value || EMPTY_FILTERS);
 
   const categoryChoice = value?.categoryChoice;
@@ -140,6 +143,7 @@ export default function CategoryFiltersSheet({
 }
 
 function FilterSection({ title, hint, children }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -150,6 +154,8 @@ function FilterSection({ title, hint, children }) {
 }
 
 function ChoiceWrap({ items, selected, onSelect }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.choices}>
       {items.map(item => {
@@ -172,6 +178,7 @@ function ChoiceWrap({ items, selected, onSelect }) {
 }
 
 function PriceInput({ label, value, onChangeText }) {
+  const styles = useStyles();
   return (
     <View style={styles.priceField}>
       <Text style={styles.priceLabel}>{label}</Text>
@@ -192,32 +199,32 @@ function PriceInput({ label, value, onChangeText }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.white },
-  container: { flex: 1, backgroundColor: '#FBFBF9' },
-  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, backgroundColor: COLORS.white, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLORS.surface },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, backgroundColor: COLORS.surface, borderBottomWidth: 1, borderBottomColor: COLORS.borderLight },
   headerButton: { width: 44, height: 44, alignItems: 'flex-start', justifyContent: 'center' },
   title: { fontSize: 18, fontFamily: 'PlusJakartaSans-Bold', color: COLORS.textPrimary },
   resetButton: { minWidth: 52, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   resetText: { fontSize: 13, fontFamily: 'PlusJakartaSans-Bold', color: COLORS.emeraldPrimary },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 18, paddingBottom: 32 },
-  section: { paddingTop: 21, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: '#EDEDEA' },
+  section: { paddingTop: 21, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: COLORS.background },
   sectionTitle: { fontSize: 15, fontFamily: 'PlusJakartaSans-Bold', color: COLORS.textPrimary, marginBottom: 11 },
   hint: { fontSize: 12, fontFamily: 'PlusJakartaSans-Regular', color: COLORS.textSecondary, marginTop: -5, marginBottom: 10 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 8, backgroundColor: COLORS.white, borderWidth: 1, borderColor: '#E5E5E1' },
-  choiceActive: { backgroundColor: '#EEF4F0', borderColor: COLORS.emeraldPrimary },
+  choice: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 8, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.borderLight },
+  choiceActive: { backgroundColor: COLORS.emeraldSubtle, borderColor: COLORS.emeraldPrimary },
   choiceText: { maxWidth: 210, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium', color: COLORS.textPrimary },
   choiceTextActive: { color: COLORS.emeraldPrimary, fontFamily: 'PlusJakartaSans-Bold' },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   priceField: { flex: 1 },
   priceLabel: { marginBottom: 6, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium', color: COLORS.textSecondary },
-  priceInputWrap: { height: 46, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#DEDFDA', backgroundColor: COLORS.white },
+  priceInputWrap: { height: 46, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: COLORS.borderLight, backgroundColor: COLORS.surface },
   currency: { marginRight: 8, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold', color: COLORS.textSecondary },
   priceInput: { flex: 1, height: 44, padding: 0, fontSize: 14, fontFamily: 'PlusJakartaSans-Medium', color: COLORS.textPrimary },
   priceDash: { width: 12, height: 1, backgroundColor: '#B4B7B0', marginBottom: 22 },
-  footer: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: Platform.OS === 'ios' ? 8 : 12, borderTopWidth: 1, borderTopColor: COLORS.borderLight, backgroundColor: COLORS.white },
-  applyButton: { minHeight: 50, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.emeraldPrimary },
+  footer: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: Platform.OS === 'ios' ? 8 : 12, borderTopWidth: 1, borderTopColor: COLORS.borderLight, backgroundColor: COLORS.surface },
+  applyButton: { minHeight: 50, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.brand },
   applyLabel: { fontSize: 14, fontFamily: 'PlusJakartaSans-Bold', color: COLORS.white },
-});
+}));

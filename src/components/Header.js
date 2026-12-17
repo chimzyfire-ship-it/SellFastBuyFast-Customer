@@ -1,11 +1,17 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Image, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT } from '../theme/colors';
+import { FONT } from '../theme/colors';
+import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function Header({ notificationCount, onNotificationPress, isAuthenticated }) {
+  const { COLORS } = useTheme();
+  const s = useStyles();
   const { navigate } = useNavigation();
+  const { addresses, selectedAddressId } = useApp();
+  const address = addresses.find(a => a.id === selectedAddressId);
   return (
     <View style={s.header}>
       <View style={s.row}>
@@ -15,7 +21,11 @@ export default function Header({ notificationCount, onNotificationPress, isAuthe
           resizeMode="contain"
           accessibilityLabel="SellFastBuyFast"
         />
-        <View style={{ flex: 1 }} />
+        <TouchableOpacity style={s.location} accessibilityRole="button" accessibilityLabel="Delivery location"
+          onPress={() => navigate('account-addresses')}>
+          <Ionicons name="location-outline" size={16} color={COLORS.goldLight} />
+          <Text style={s.locationName} numberOfLines={1}>{address ? address.city + ', ' + address.state : 'Deliver to'}</Text>
+        </TouchableOpacity>
         {!isAuthenticated && (
           <TouchableOpacity
             accessibilityRole="button"
@@ -52,11 +62,13 @@ export default function Header({ notificationCount, onNotificationPress, isAuthe
     </View>
   );
 }
-const s = StyleSheet.create({
-  header: { backgroundColor: COLORS.emeraldPrimary, paddingHorizontal: 16, paddingBottom: 15, gap: 8 },
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
+  header: { backgroundColor: COLORS.brand, paddingHorizontal: 16, paddingBottom: 15, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 54 },
-  logo: { width: 126, height: 38 },
-  signIn: { paddingHorizontal: 10, minHeight: 44, justifyContent: 'center' },
+  location: { flex:1, minHeight:44, alignItems:'center', justifyContent:'center', flexDirection:'row', gap:3 },
+  locationName: { fontFamily:FONT.semi,fontSize:12,color:COLORS.white,flexShrink:1 },
+  logo: { width: 106, height: 38 },
+  signIn: { paddingHorizontal: 6, minHeight: 44, justifyContent: 'center' },
   link: { fontSize: 14, fontFamily: FONT.bold, color: COLORS.goldLight },
   bell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dot: {
@@ -73,7 +85,7 @@ const s = StyleSheet.create({
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 15,
     minHeight: 48,
     paddingLeft: 16,
@@ -88,4 +100,4 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
@@ -9,12 +10,14 @@ import {
   Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { getOrder } from '../../services/orderService';
 
 export default function OrderTrackingScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { orders, showToast } = useApp();
   const { currentRoute, goBack, navigate } = useNavigation();
 
@@ -211,7 +214,7 @@ export default function OrderTrackingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -234,7 +237,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   carrierCard: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -278,7 +281,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   etaBanner: {
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     borderRadius: 18,
     padding: 14,
     flexDirection: 'row',
@@ -307,7 +310,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   timelineCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -349,7 +352,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderLight,
   },
   dotDone: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderColor: COLORS.emeraldPrimary,
   },
   activeNodeContainer: {
@@ -364,7 +367,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#157347',
+    backgroundColor: COLORS.successGreen,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -375,7 +378,7 @@ const styles = StyleSheet.create({
     marginVertical: 3,
   },
   lineDone: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
   },
   stepContent: {
     flex: 1,
@@ -402,18 +405,18 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
   stepTimeActive: {
-    color: '#157347',
+    color: COLORS.successGreen,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
   },
   stepSub: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     marginTop: 2,
   },
   helpCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     flexDirection: 'row',
@@ -446,4 +449,4 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 2,
   },
-});
+}));

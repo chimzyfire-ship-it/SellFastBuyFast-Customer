@@ -1,15 +1,17 @@
+import { useTheme } from '../theme/Theme';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 import { fetchLiveProducts } from '../services/catalogService';
-import {COLORS,UI} from '../theme/colors';
+
 import ProductCard from './ProductCard';
 
 // Callers key the list by the search or store so a late page cannot replace a new query.
 export default function CatalogueResults({
   query,
+  onSelect,
   merchantId,
   emptyText,
   heading,
@@ -17,6 +19,7 @@ export default function CatalogueResults({
   bottomInset = 24,
   debounceMs = 300,
 }) {
+  const { COLORS, UI } = useTheme();
   const { wishlist, toggleWishlist } = useApp();
   const { navigate, currentRoute, updateCurrentParams } = useNavigation();
   const { width } = useWindowDimensions();
@@ -63,11 +66,12 @@ export default function CatalogueResults({
     setRequest({ after });
   }
   function openProduct(product) {
+    onSelect?.();
     updateCurrentParams({
       catalogueState: {
         query,
         merchantId,
-        items: items.slice(0, 64),
+        items,
         cursor,
         request,
         status: 'ready',
@@ -89,9 +93,9 @@ export default function CatalogueResults({
       isWishlisted={wishlist.includes(item.id)} onToggleWishlist={toggleWishlist}
       onPress={() => openProduct(item)} />}
     ListEmptyComponent={status === 'ready' ? <View style={{ alignItems: 'center', paddingHorizontal: 28, paddingVertical: 36 }}>
-      <Ionicons name="search-outline" size={28} color="#858A82" />
-      <Text style={{ marginTop: 10, color: '#1A1D1A', fontSize: 15, fontWeight: '700', textAlign: 'center' }}>No products yet</Text>
-      <Text style={{ marginTop: 5, color: '#73786F', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{emptyText}</Text>
+      <Ionicons name="search-outline" size={28} color={COLORS.textMuted} />
+      <Text style={{ marginTop: 10, color: COLORS.textPrimary, fontSize: 15, fontWeight: '700', textAlign: 'center' }}>No products yet</Text>
+      <Text style={{ marginTop: 5, color: COLORS.textSecondary, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{emptyText}</Text>
     </View> : null}
     ListFooterComponent={<View accessibilityLiveRegion="polite">
       {status === 'loading' && <ActivityIndicator accessibilityLabel="Loading products" />}

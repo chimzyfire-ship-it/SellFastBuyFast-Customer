@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,11 +11,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CreateDisputeScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { createDispute } = useApp();
   const { currentRoute, goBack } = useNavigation();
   const orderId = currentRoute.params?.orderId;
@@ -78,7 +81,7 @@ export default function CreateDisputeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
   header: UI.topBar,
   backButton: UI.iconButton,
@@ -95,7 +98,7 @@ const styles = StyleSheet.create({
   },
   infoTitle: { color: COLORS.emeraldPrimary, fontFamily: FONT.bold, fontSize: 14,  },
   infoBody: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12.5, lineHeight: 18, marginTop: 4 },
-  formCard: { backgroundColor: COLORS.white, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: COLORS.borderLight },
+  formCard: { backgroundColor: COLORS.surface, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: COLORS.borderLight },
   label: { color: COLORS.emeraldPrimary, fontFamily: FONT.bold, fontSize: 13,  marginBottom: 10 },
   input: {
     minHeight: 150,
@@ -108,7 +111,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT.regular, fontSize: 13.5,
   },
   counter: { color: COLORS.textMuted, fontFamily: FONT.regular, fontSize: 12, textAlign: 'right', marginTop: 6 },
-  submitButton: { minHeight: 52, borderRadius: 15, backgroundColor: COLORS.emeraldPrimary, alignItems: 'center', justifyContent: 'center' },
+  submitButton: { minHeight: 52, borderRadius: 15, backgroundColor: COLORS.brand, alignItems: 'center', justifyContent: 'center' },
   submitText: { color: COLORS.white, fontFamily: FONT.bold, fontSize: 14,  },
   disabled: { opacity: 0.5 },
-});
+}));

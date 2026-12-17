@@ -1,4 +1,5 @@
-import { COLORS, FONT } from '../../theme/colors';
+import { themedSheet, useTheme } from '../../theme/Theme';
+import { FONT } from '../../theme/colors';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ImageBackground, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,8 @@ export default function CheckoutProcessingScreen() {
 }
 
 function DemoCheckoutProcessing() {
+  const { COLORS } = useTheme();
+  const demoStyles = useDemoStyles();
   const { addDemoOrder, clearCart } = useApp();
   const { currentRoute, reset } = useNavigation();
   const { paymentRef, orderId, order } = currentRoute.params || {};
@@ -54,6 +57,8 @@ function DemoCheckoutProcessing() {
 }
 
 function LiveCheckoutProcessing() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { clearCart, refreshOrders } = useApp();
   const { currentRoute, reset } = useNavigation();
   const { paymentRef, orderId } = currentRoute.params || {};
@@ -127,29 +132,29 @@ function LiveCheckoutProcessing() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.emeraldDark },
   content: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 26 },
-  iconWrap: { width: 92, height: 92, borderRadius: 46, backgroundColor: COLORS.emeraldPrimary, borderWidth: 1, borderColor: COLORS.goldAccent, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+  iconWrap: { width: 92, height: 92, borderRadius: 46, backgroundColor: COLORS.brand, borderWidth: 1, borderColor: COLORS.goldAccent, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   title: { color: '#FFFFFF', fontSize: 25, fontFamily: 'PlayfairDisplay-Bold',  textAlign: 'center' },
   status: { color: 'rgba(255,255,255,0.78)', fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 9, minHeight: 40 },
-  referenceCard: { width: '100%', backgroundColor: COLORS.emeraldPrimary, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(198,155,86,0.35)', padding: 16, flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 24 },
+  referenceCard: { width: '100%', backgroundColor: COLORS.brand, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(198,155,86,0.35)', padding: 16, flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 24 },
   referenceCopy: { flex: 1 },
   referenceLabel: { color: COLORS.goldLight, fontSize: 12, letterSpacing: 1, fontFamily: 'PlusJakartaSans-ExtraBold' },
   referenceValue: { color: '#FFFFFF', fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginTop: 3 },
-  notice: { color: '#C8DBD2', fontFamily: FONT.regular, fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 18 },
-});
+  notice: { color: COLORS.borderLight, fontFamily: FONT.regular, fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 18 },
+}));
 
-const demoStyles = StyleSheet.create({
+const useDemoStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   background: { flex: 1, width: '100%', height: '100%', backgroundColor: COLORS.emeraldDark },
   container: { flex: 1, backgroundColor: 'rgba(7,26,20,0.82)' },
   content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 26 },
   pulseArea: { width: 140, height: 140, alignItems: 'center', justifyContent: 'center', marginBottom: 32 },
-  shield: { width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.emeraldPrimary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: COLORS.goldAccent, elevation: 8 },
+  shield: { width: 84, height: 84, borderRadius: 42, backgroundColor: COLORS.brand, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: COLORS.goldAccent, elevation: 8 },
   title: { color: '#FFFFFF', fontSize: 25, fontFamily: 'PlayfairDisplay-Bold',  textAlign: 'center' },
   status: { color: 'rgba(255,255,255,0.88)', fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 9, minHeight: 40 },
-  referenceCard: { width: '100%', backgroundColor: COLORS.emeraldPrimary, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(198,155,86,0.35)', padding: 16, flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 24 },
+  referenceCard: { width: '100%', backgroundColor: COLORS.brand, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(198,155,86,0.35)', padding: 16, flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 24 },
   referenceLabel: { color: COLORS.goldLight, fontSize: 12, letterSpacing: 1, fontFamily: 'PlusJakartaSans-ExtraBold' },
   referenceValue: { color: '#FFFFFF', fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginTop: 3 },
   notice: { color: 'rgba(255,255,255,0.65)', fontFamily: FONT.regular, fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 18 },
-});
+}));

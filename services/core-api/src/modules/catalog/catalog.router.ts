@@ -1,3 +1,4 @@
+import { discoveryRouter } from './discovery.js';
 import { storefrontContent } from '../admin/admin.workers.js';
 import { errors, sendError } from '../../lib/errors.js';
 import { Router, Request, Response } from 'express';
@@ -9,6 +10,7 @@ import { eq, and, or, gt, gte, lte, inArray, isNull, isNotNull, ilike, sql, getT
 import { categorySlugsForFilter, LEGACY_CATEGORY_ALIASES } from './catalog.categoryAliases.js';
 
 export const catalogRouter = Router();
+catalogRouter.use(discoveryRouter);
 
 const ratingFields = {
   ratingAverage: sql<number | null>`(select avg(r.stars)::float8 from product_ratings r where r.product_id = ${products.id})`,
@@ -187,6 +189,7 @@ const sectionSlugsQuery = z.string().max(1000)
   .optional();
 
 const pageQuery = z.object({
+  ids: z.string().max(1850).transform(s => s.split(',')).pipe(z.array(z.string().uuid()).min(1).max(50)).optional(),
   sectionSlugs: sectionSlugsQuery,
   pageSize: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).optional(),
   after: z.string().max(300).optional(),
@@ -294,7 +297,7 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
   try {
     const { categoryId, categorySlug, subCategorySlug, featured, search } = req.query;
     const {
-      pageSize, after, merchantId, q, sortBy, minPriceMinor, maxPriceMinor, sectionSlugs,
+      ids, pageSize, after, merchantId, q, sortBy, minPriceMinor, maxPriceMinor, sectionSlugs,
       brand, color, discounted, inStock,
     } = pageQuery.parse(req.query);
     if (after && !pageSize) throw errors.validation('A page size is required with a cursor.');
@@ -308,6 +311,7 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
       eq(products.status, 'published'),
       eq(merchants.status, 'active'),
     ];
+    if (ids) conditions.push(inArray(products.id, ids));
     if (categoryId && typeof categoryId === 'string') {
       conditions.push(eq(products.categoryId, categoryId));
     } else if (categorySlug && typeof categorySlug === 'string' && categorySlug !== 'all') {
@@ -345,9 +349,9 @@ catalogRouter.get('/products', async (req: Request, res: Response) => {
     )`);
     if (minPriceMinor !== undefined) conditions.push(gte(availablePriceMinor, minPriceMinor));
     if (maxPriceMinor !== undefined) conditions.push(lte(availablePriceMinor, maxPriceMinor));
-    if (discounted === 'true') conditions.push(sql`${products.comparePriceMinor} > ${products.basePriceMinor}`);
+    if (discounted === 'true') conditions.push(sql`${products.comparePriceMinor} > ${availablePriceMinor}`);
     if (discounted === 'false') conditions.push(or(isNull(products.comparePriceMinor), lte(products.comparePriceMinor, products.basePriceMinor))!);
-    if (inStock === 'true') conditions.push(sql`exists (
+    if (inStock === 'true') conditions.push(sql`${merchants.vacationMode} is not true`, sql`exists (
       select 1 from product_variants pv
       inner join inventory_levels il on il.variant_id = pv.id
       where pv.product_id = ${products.id} and il.available_quantity > 0
@@ -630,10 +634,13 @@ catalogRouter.get('/products/:id', async (req: Request, res: Response) => {
       .where(eq(productMedia.productId, id))
       .orderBy(productMedia.sortOrder);
 
+    const reviews = product.reviewCount ? await db.execute(sql`
+      select stars as rating, feedback, updated_at as "updatedAt" from product_ratings
+      where product_id = ${id} order by updated_at desc limit 12`) : [];
     res.json({
       success: true,
       data: {
-        ...product,
+        ...product, reviews,
         variants,
         media,
       }

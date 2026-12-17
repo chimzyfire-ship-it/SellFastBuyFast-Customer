@@ -1,12 +1,15 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+
 
 import { ScrollView } from 'react-native';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/mockData';
 
 export default function CategoryNav({ categories, activeCategoryId, onSelectCategory }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const displayList = [
     { id: 'all', name: 'All', icon: 'grid-outline' },
     ...((categories && categories.length > 0)
@@ -67,7 +70,7 @@ export default function CategoryNav({ categories, activeCategoryId, onSelectCate
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   outerContainer: {
     marginTop: 8,
     marginBottom: 10,
@@ -84,9 +87,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     minWidth: 70,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -95,9 +98,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   activeNavItem: {
-    backgroundColor: '#0F382C',
-    borderColor: '#0F382C',
-    shadowColor: '#0F382C',
+    backgroundColor: COLORS.brand,
+    borderColor: COLORS.emeraldPrimary,
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -118,7 +121,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   inactiveNavText: {
-    color: '#3E423B',
+    color: COLORS.textPrimary,
     fontWeight: '600',
   },
-});
+}));

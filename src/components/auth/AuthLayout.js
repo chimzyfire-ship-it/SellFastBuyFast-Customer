@@ -1,3 +1,5 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import React from 'react';
 import {
   StyleSheet,
@@ -11,12 +13,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, UI } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { useApp } from '../../context/AppContext';
 import AnimatedToast from '../AnimatedToast';
 
 export default function AuthLayout({ title, subtitle, activeTab, showBack = true, children }) {
+  const { COLORS, UI } = useTheme();
+  const s = useStyles();
   const { goBack, navigate, activeModal } = useNavigation();
   const { toast, dismissToast } = useApp();
   const insets = useSafeAreaInsets();
@@ -47,6 +51,7 @@ export default function AuthLayout({ title, subtitle, activeTab, showBack = true
               style={{ height: 38, width: 124 }}
             />
           </View>
+          <View style={s.detail}><View style={s.line}/><View style={[s.line,{width:8,opacity:0.6}]}/></View>
           <Text accessibilityRole="header" style={s.title}>
             {title}
           </Text>
@@ -76,7 +81,7 @@ export default function AuthLayout({ title, subtitle, activeTab, showBack = true
                 })}
               </View>
             )}
-            {children}
+            <Animated.View entering={FadeIn.duration(140).reduceMotion(ReduceMotion.System)}>{children}</Animated.View>
           </View>
         </View>
       </ScrollView>
@@ -84,11 +89,13 @@ export default function AuthLayout({ title, subtitle, activeTab, showBack = true
     </KeyboardAvoidingView>
   );
 }
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.emeraldPrimary },
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.brand },
   mast: { paddingHorizontal: 22, paddingBottom: 26, width: '100%', maxWidth: 540, alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 },
-  back: { ...UI.iconButton, backgroundColor: COLORS.emeraldLight },
+  back: { ...UI.iconButton, backgroundColor: 'rgba(255,255,255,0.14)' },
+  detail: {gap:5,flexDirection:'row',marginBottom:9},
+  line: {height:4,borderRadius:3,width:28,backgroundColor:COLORS.highlight},
   title: { fontFamily: FONT.display, fontSize: 33, letterSpacing: -0.7, color: COLORS.goldLight },
   body: { ...UI.body, color: '#E0EFE5', marginTop: 7 },
   sheet: {
@@ -106,5 +113,5 @@ const s = StyleSheet.create({
     marginBottom: 22,
   },
   tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 13 },
-  active: { backgroundColor: COLORS.emeraldPrimary },
-});
+  active: { backgroundColor: COLORS.brand },
+}));

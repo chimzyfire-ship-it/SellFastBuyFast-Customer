@@ -5,6 +5,11 @@ const paper = '#FAFAF6';
 
 export const COLORS = {
   emeraldPrimary: forest,
+  brand: forest,
+  surface: '#FFFFFF',
+  warmSurface: '#FAF7F0',
+  warningSurface: '#FDF2F2',
+  onGold: '#052E25',
   emeraldDark: '#052E25',
   emeraldLight: '#16654D',
   emeraldSubtle: '#E4F2E9',
@@ -37,16 +42,17 @@ export const FONT = {
   display: 'PlayfairDisplay-Bold',
 };
 
-export const UI = {
-  title: { fontFamily: FONT.heavy, fontSize: 24, letterSpacing: -0.8, color: ink },
-  heading: { fontFamily: FONT.heavy, fontSize: 19, letterSpacing: -0.55, color: ink },
-  label: { fontFamily: FONT.bold, fontSize: 13, color: forest },
+export function componentStyles(COLORS) {
+  return {
+  title: { fontFamily: FONT.heavy, fontSize: 24, letterSpacing: -0.8, color: COLORS.textPrimary },
+  heading: { fontFamily: FONT.heavy, fontSize: 19, letterSpacing: -0.55, color: COLORS.textPrimary },
+  label: { fontFamily: FONT.bold, fontSize: 13, color: COLORS.emeraldPrimary },
   body: { fontFamily: FONT.medium, fontSize: 14, lineHeight: 21, color: COLORS.textSecondary },
   action: {
     minHeight: 50,
     paddingHorizontal: 18,
     borderRadius: 15,
-    backgroundColor: forest,
+    backgroundColor: COLORS.brand,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -54,7 +60,7 @@ export const UI = {
   },
   actionText: { color: COLORS.white, fontFamily: FONT.bold, fontSize: 15, textAlign: 'center' },
   surface: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
@@ -62,7 +68,7 @@ export const UI = {
   topBar: {
     minHeight: 60,
     paddingHorizontal: 16,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderLight,
     flexDirection: 'row',
@@ -71,7 +77,7 @@ export const UI = {
     gap: 8,
   },
   topTitle: {
-    color: ink,
+    color: COLORS.textPrimary,
     fontSize: 17,
     fontFamily: FONT.heavy,
     letterSpacing: -0.4,
@@ -88,12 +94,38 @@ export const UI = {
   },
   field: {
     minHeight: 52,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+};
+
+}
+export const UI = componentStyles(COLORS);
+
+export const NIGHT = {
+  ...COLORS,
+  brand: '#125842',
+  emeraldPrimary: '#91EAC5',
+  emeraldLight: '#62D3AA',
+  emeraldSubtle: '#173D33',
+  background: '#091712',
+  surface: '#13251F',
+  cardBg: '#1F332B',
+  imageBg: '#20332B',
+  warmSurface: '#332C1F',
+  warningSurface: '#3D2223',
+  textPrimary: '#F3F8F4',
+  textSecondary: '#C0D3C9',
+  textMuted: '#A1B7AC',
+  goldAccent: '#F6BD54',
+  goldDark: '#FFDA91',
+  border: '#40584F',
+  borderLight: '#2A4138',
+  badgeRed: '#FF8E90',
+  successGreen: '#7CDFAB',
 };
 
 const shadow = (height, opacity, radius, elevation) => ({

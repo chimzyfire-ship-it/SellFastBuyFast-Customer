@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import AppModal from './AppModal';
 import React, { useState } from 'react';
 import * as Print from 'expo-print';
@@ -13,10 +14,12 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../theme/colors';
+
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function InvoiceViewerModal() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { activeModal, closeModal } = useNavigation();
   const visible = activeModal?.name === 'invoice-viewer';
   const order = activeModal?.params?.order;
@@ -96,7 +99,7 @@ export default function InvoiceViewerModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -110,11 +113,11 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   invoicePaper: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
@@ -125,7 +128,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: 'PlayfairDisplay-Bold',
     fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   metaTable: {
     marginVertical: 14,
@@ -139,7 +142,7 @@ const styles = StyleSheet.create({
   metaLabel: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   metaVal: {
     flexShrink: 1,
@@ -148,13 +151,13 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   sectionKicker: {
     fontSize: 10,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
-    color: '#C69B56',
+    color: COLORS.goldAccent,
     letterSpacing: 1,
     marginBottom: 10,
   },
@@ -162,11 +165,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     padding: 10,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
   },
   itemTextWrap: {
     flex: 1,
@@ -175,29 +178,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
   },
   itemQty: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textMuted,
     marginTop: 2,
   },
   itemTotal: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-ExtraBold',
     fontWeight: '800',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
   },
   downloadBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 26,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -209,4 +212,4 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
   },
-});
+}));

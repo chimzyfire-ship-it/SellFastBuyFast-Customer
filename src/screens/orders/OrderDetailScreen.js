@@ -1,3 +1,5 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
+import { feedbackLabels } from '../../services/feedback';
 import React, { useEffect, useState } from 'react';
 import { getOrder, ratePurchase } from '../../services/orderService';
 import {
@@ -10,12 +12,16 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 function PurchaseRating({ orderId, item }) {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { refreshOrders } = useApp();
+  const [feedback, setFeedback] = useState(item.myFeedback || null);
+  const [savedFeedback, setSavedFeedback] = useState(item.myFeedback || null);
   const [saved, setSaved] = useState(item.myRating);
   const [selected, setSelected] = useState(item.myRating);
   const [status, setStatus] = useState('');
@@ -24,8 +30,9 @@ function PurchaseRating({ orderId, item }) {
     if (!selected || busy) return;
     setStatus('Saving…');
     try {
-      const result = await ratePurchase(orderId, item.lineId, selected);
+      const result = await ratePurchase(orderId, item.lineId, selected, feedback);
       setSaved(result.stars);
+      setSavedFeedback(feedback);
       setStatus('Rating saved');
       void refreshOrders().catch(() => {});
     } catch {
@@ -44,8 +51,16 @@ function PurchaseRating({ orderId, item }) {
           </TouchableOpacity>
         ))}
       </View>
+      {!!selected && <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+        {Object.entries(feedbackLabels).map(([value,label]) => <TouchableOpacity key={value}
+          accessibilityRole="button" accessibilityState={{selected:feedback === value}} disabled={busy}
+          style={[UI.surface,{paddingHorizontal:12,minHeight:44,justifyContent:'center'},feedback === value && {backgroundColor:COLORS.emeraldSubtle,borderColor:COLORS.emeraldPrimary}]}
+          onPress={() => {setFeedback(feedback === value ? null : value); setStatus('');}}>
+          <Text style={UI.label}>{label}</Text>
+        </TouchableOpacity>)}
+      </View>}
       {!!status && <Text accessibilityLiveRegion="polite" style={styles.itemVariant}>{status}</Text>}
-      {!!selected && selected !== saved && <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={submit} style={styles.ratingTarget}>
+      {!!selected && (selected !== saved || feedback !== savedFeedback) && <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={submit} style={styles.ratingTarget}>
         <Text style={styles.invoiceActionText}>Save {selected}/5 rating</Text>
       </TouchableOpacity>}
     </View>
@@ -53,6 +68,8 @@ function PurchaseRating({ orderId, item }) {
 }
 
 export default function OrderDetailScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { orders, returnRequests } = useApp();
   const { currentRoute, goBack, navigate, openModal } = useNavigation();
 
@@ -89,15 +106,15 @@ export default function OrderDetailScreen() {
   const getStatusBadge = (status) => {
     switch (status) {
       case 'Delivered':
-        return { bg: '#EAF6EC', color: '#157347', icon: 'checkmark-circle' };
+        return { bg: COLORS.emeraldSubtle, color: COLORS.successGreen, icon: 'checkmark-circle' };
       case 'Shipped':
       case 'Out for Delivery':
-        return { bg: '#EBF4F6', color: COLORS.emeraldPrimary, icon: 'car-outline' };
+        return { bg: COLORS.emeraldSubtle, color: COLORS.emeraldPrimary, icon: 'car-outline' };
       case 'Cancelled':
       case 'Returned':
-        return { bg: '#FDF2F2', color: COLORS.badgeRed, icon: 'close-circle' };
+        return { bg: COLORS.warningSurface, color: COLORS.badgeRed, icon: 'close-circle' };
       default:
-        return { bg: '#FAF4E8', color: '#B58105', icon: 'time-outline' };
+        return { bg: COLORS.warmSurface, color: COLORS.goldDark, icon: 'time-outline' };
     }
   };
 
@@ -318,7 +335,7 @@ export default function OrderDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   starRow: { flexDirection: 'row', flexWrap: 'wrap' },
   ratingTarget: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
   container: {
@@ -334,7 +351,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   statusCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -384,7 +401,7 @@ const styles = StyleSheet.create({
   deliveryEtaText: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   deliveryEtaBold: {
     fontFamily: 'PlusJakartaSans-Bold',
@@ -392,7 +409,7 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   trackBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 48,
     borderRadius: 24,
     flexDirection: 'row',
@@ -420,7 +437,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   merchantCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -437,7 +454,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE4',
+    borderBottomColor: COLORS.borderLight,
   },
   merchantIconWrap: {
     width: 34,
@@ -463,7 +480,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 10,
@@ -488,7 +505,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -562,7 +579,7 @@ const styles = StyleSheet.create({
   qtyBadgeText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   priceRow: {
     flexDirection: 'row',
@@ -573,7 +590,7 @@ const styles = StyleSheet.create({
   priceLabel: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   priceVal: {
     fontSize: 13,
@@ -605,7 +622,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     padding: 10,
     borderRadius: 12,
     marginTop: 12,
@@ -615,7 +632,7 @@ const styles = StyleSheet.create({
   escrowNoticeText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     flex: 1,
   },
   actionsGrid: {
@@ -624,7 +641,7 @@ const styles = StyleSheet.create({
   },
   actionCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     alignItems: 'center',
@@ -639,7 +656,7 @@ const styles = StyleSheet.create({
   },
   disputeCard: {
     minHeight: 76,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     flexDirection: 'row',
@@ -669,4 +686,4 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textAlign: 'center',
   },
-});
+}));

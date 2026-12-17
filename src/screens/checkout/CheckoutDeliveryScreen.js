@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import CheckoutSteps from '../../components/CheckoutSteps';
 import { unitPriceMinor, bagSubtotalMinor } from '../../services/cartPricing';
 import React, { useEffect, useState } from 'react';
@@ -12,11 +13,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutDeliveryScreen() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { cart, user, addresses, selectedAddressId, acceptQuotedPrices } = useApp();
   const address = addresses.find(item => item.id === selectedAddressId);
   const [attempt, setAttempt] = useState(0);
@@ -62,6 +65,10 @@ export default function CheckoutDeliveryScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {!!address && <View style={[UI.surface, {padding:16,marginBottom:14,gap:6}]}>
+          <Text style={UI.label}>Deliver to {address.recipient}</Text>
+          <Text style={UI.body}>{[address.street,address.city,address.state].filter(Boolean).join(', ')}</Text>
+        </View>}
         <View style={styles.deliveryCard} accessibilityLiveRegion="polite">
           <Text style={styles.titleText}>Standard doorstep delivery</Text>
           {!current && <><ActivityIndicator color={COLORS.emeraldPrimary} /><Text style={styles.methodDesc}>Checking delivery to your address…</Text></>}
@@ -76,6 +83,13 @@ export default function CheckoutDeliveryScreen() {
           </>}
           {current?.error && <Text accessibilityRole="alert" style={styles.methodDesc}>{current.error}</Text>}
         </View>
+        {!!quote && <View style={[UI.surface,{gap:10, padding:16,marginTop:14}]}>
+          {[['Items',quote.subtotalMinor],['Delivery',quote.feeMinor],['Total',quote.subtotalMinor+quote.feeMinor]].map(([label,minor]) =>
+            <View key={label} style={{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap',gap:4}}>
+              <Text style={label === 'Total' ? UI.heading : UI.body}>{label}</Text>
+              <Text style={label === 'Total' ? UI.heading : UI.body}>₦{(minor / 100).toLocaleString('en-NG')}</Text>
+            </View>)}
+        </View>}
         <TouchableOpacity accessibilityRole="button" onPress={() => popTo('checkout-address')} style={styles.linkButton}>
           <Text style={styles.methodTitle}>Change address</Text>
         </TouchableOpacity>
@@ -107,7 +121,7 @@ export default function CheckoutDeliveryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   linkButton: { minHeight: 44, justifyContent: 'center' },
   container: {
     flex: 1,
@@ -127,7 +141,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   deliveryCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -152,12 +166,12 @@ const styles = StyleSheet.create({
   methodDesc: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     lineHeight: 17,
     marginTop: 6,
   },
   bottomBar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
@@ -170,7 +184,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   continueBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     flexDirection: 'row',
@@ -196,4 +210,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

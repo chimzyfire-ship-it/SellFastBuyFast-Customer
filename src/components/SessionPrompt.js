@@ -1,10 +1,13 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../theme/colors';
+
 
 export function SessionAction({ title, onPress, secondary }) {
+  const { UI } = useTheme();
+  const s = useStyles();
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -17,6 +20,8 @@ export function SessionAction({ title, onPress, secondary }) {
 }
 
 export default function SessionPrompt({ title, children, error }) {
+  const { COLORS } = useTheme();
+  const s = useStyles();
   return (
     <SafeAreaView style={s.screen}>
       <ScrollView contentContainerStyle={s.body}>
@@ -38,7 +43,7 @@ export default function SessionPrompt({ title, children, error }) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   body: {
     flexGrow: 1,
@@ -52,4 +57,4 @@ const s = StyleSheet.create({
   heading: { ...UI.heading, marginBottom: 8 },
   secondary: { backgroundColor: COLORS.emeraldSubtle },
   dark: { color: COLORS.emeraldPrimary },
-});
+}));

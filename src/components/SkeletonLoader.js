@@ -1,12 +1,21 @@
+import { themedSheet } from '../theme/Theme';
+import Animated from 'react-native-reanimated';
+import { useReducedMotion } from './AppModal';
 import React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { COLORS } from '../theme/colors';
+
 
 export function SkeletonItem({ style }) {
-  return <View style={[styles.skeleton, style]} accessible={false} />;
+  const styles = useStyles();
+  const reduced = useReducedMotion();
+  return <Animated.View style={[styles.skeleton, style, !reduced && {
+    animationName: { from: {opacity:0.55}, to: {opacity:1} }, animationDuration:850,
+    animationTimingFunction:'ease-in-out', animationDirection:'alternate', animationIterationCount:'infinite',
+  }]} accessible={false} />;
 }
 
 export function ProductCardSkeleton() {
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const cardWidth = (width - 56) / 2;
   return (
@@ -19,6 +28,7 @@ export function ProductCardSkeleton() {
 }
 
 export function HeroSkeleton() {
+  const styles = useStyles();
   return (
     <View style={styles.heroContainer}>
       <SkeletonItem style={styles.heroImage} />
@@ -27,6 +37,7 @@ export function HeroSkeleton() {
 }
 
 export function OrderCardSkeleton() {
+  const styles = useStyles();
   return (
     <View style={styles.orderCard}>
       <View style={styles.orderRow}>
@@ -42,12 +53,12 @@ export function OrderCardSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   skeleton: {
     backgroundColor: COLORS.border,
   },
   cardContainer: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 10,
     gap: 8,
@@ -81,7 +92,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   orderCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -93,4 +104,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-});
+}));

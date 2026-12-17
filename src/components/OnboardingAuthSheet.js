@@ -118,12 +118,12 @@ const styles = StyleSheet.create({
   },
   androidSheet: {
     width: '100%',
-    height: '94%',
+    height: '100%',
     maxHeight: 960,
     alignSelf: 'center',
     overflow: 'hidden',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+
+
     backgroundColor: '#071812',
   },
 });

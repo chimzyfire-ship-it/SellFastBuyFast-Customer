@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -12,11 +13,13 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function SupportTicketScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { tickets, addMessageToTicket, isLoadingCustomerCare, refreshCustomerCare } = useApp();
   const { currentRoute, goBack } = useNavigation();
 
@@ -151,7 +154,7 @@ export default function SupportTicketScreen() {
           <TextInput accessibilityLabel="Your reply"
             style={styles.textInput}
             placeholder="Write a reply…"
-            placeholderTextColor="#8F948B"
+            placeholderTextColor={COLORS.textMuted}
             value={input}
             onChangeText={setInput}
             multiline
@@ -175,7 +178,7 @@ export default function SupportTicketScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -193,7 +196,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   statusPill: {
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 12,
@@ -203,7 +206,7 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Bold',
-    color: '#157347',
+    color: COLORS.successGreen,
   },
   scrollContent: {
     padding: 18,
@@ -211,7 +214,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   topicCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -231,7 +234,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 20,
     borderRadius: 22,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 14,
@@ -270,7 +273,7 @@ const styles = StyleSheet.create({
   },
   userBubble: {
     alignSelf: 'flex-end',
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderBottomRightRadius: 4,
     shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 2 },
@@ -280,7 +283,7 @@ const styles = StyleSheet.create({
   },
   agentBubble: {
     alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderBottomLeftRadius: 4,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
@@ -300,7 +303,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -337,7 +340,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.borderLight,
     gap: 10,
@@ -360,7 +363,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: COLORS.emeraldPrimary,
@@ -372,4 +375,4 @@ const styles = StyleSheet.create({
   sendBtnDisabled: {
     opacity: 0.4,
   },
-});
+}));

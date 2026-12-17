@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import AppModal from './AppModal';
 import React, { useState } from 'react';
 import {
@@ -10,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SHADOWS } from '../theme/colors';
+import { SHADOWS } from '../theme/colors';
 
 export default function ProductModal({
   product,
@@ -20,6 +21,8 @@ export default function ProductModal({
   isWishlisted,
   onToggleWishlist,
 }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   if (!product) return null;
 
   const [selectedColor, setSelectedColor] = useState(product.colors ? product.colors[0] : null);
@@ -156,7 +159,7 @@ export default function ProductModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
@@ -274,7 +277,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   selectedSizePill: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderColor: COLORS.emeraldPrimary,
   },
   unselectedSizePill: {
@@ -326,7 +329,7 @@ const styles = StyleSheet.create({
   appleAddToCartButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     paddingVertical: 14,
     paddingHorizontal: 24,
     borderRadius: 24, // Apple pill style button
@@ -337,4 +340,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

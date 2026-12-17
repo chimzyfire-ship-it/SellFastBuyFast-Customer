@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -8,12 +9,14 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { supabase } from '../../lib/supabase';
 import AuthLayout from '../../components/auth/AuthLayout';
 
 export default function PasswordRecoveryScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { navigate } = useNavigation();
   const [email, setEmail] = useState('');
   const [focusedField, setFocusedField] = useState(null);
@@ -147,7 +150,7 @@ export default function PasswordRecoveryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   formContainer: {
     gap: 15,
   },
@@ -162,7 +165,7 @@ const styles = StyleSheet.create({
   inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
   inputWrapperFocused: {
     borderColor: COLORS.emeraldPrimary,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -171,7 +174,7 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: COLORS.badgeRed,
-    backgroundColor: '#FFF8F8',
+    backgroundColor: COLORS.warningSurface,
   },
   inputIconBox: {
     width: 24,
@@ -220,7 +223,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#EBE6DC',
+    borderTopColor: COLORS.borderLight,
   },
   footerText: {
     fontFamily: FONT.medium, fontSize: 13.5,
@@ -258,4 +261,4 @@ const styles = StyleSheet.create({
     fontFamily: FONT.semi, fontSize: 13.5,
     color: COLORS.goldDark,
   },
-});
+}));

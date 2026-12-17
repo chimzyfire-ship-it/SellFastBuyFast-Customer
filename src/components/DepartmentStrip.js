@@ -1,8 +1,9 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { categoryCovers } from '../data/categoryCovers';
-import { COLORS, FONT, UI } from '../theme/colors';
+import { FONT } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 
@@ -25,6 +26,8 @@ const covers = {
 };
 
 export function SectionLink({ title, action, onPress }) {
+  const { COLORS, UI } = useTheme();
+  const s = useStyles();
   return (
     <View style={s.row}>
       <Text accessibilityRole="header" style={[UI.heading, { flex: 1 }]}>
@@ -46,6 +49,8 @@ export function SectionLink({ title, action, onPress }) {
 }
 
 export default function DepartmentStrip({ onOpen }) {
+  const { COLORS } = useTheme();
+  const s = useStyles();
   const { liveCategories } = useApp();
   const { navigate } = useNavigation();
   const open = (slug) =>
@@ -89,19 +94,20 @@ export default function DepartmentStrip({ onOpen }) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8, minHeight: 50 },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   strip: { paddingHorizontal: 14, gap: 7, paddingBottom: 12 },
-  tile: { width: 76, alignItems: 'center', gap: 6 },
+  tile: { width: 84, alignItems: 'center', gap: 6 },
   picture: {
     ...UI.surface,
-    height: 68,
-    width: 68,
+    backgroundColor: COLORS.white,
+    height: 76,
+    width: 76,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
-  cover: { width: '94%', height: '94%' },
+  cover: { width: '100%', height: '100%' },
   name: { fontFamily: FONT.bold, fontSize: 12, textAlign: 'center', color: COLORS.textPrimary },
-});
+}));

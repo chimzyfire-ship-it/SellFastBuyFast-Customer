@@ -48,13 +48,14 @@ ordersRouter.put('/:id/lines/:lineId/rating', requireAuth,
   rateLimit({ windowMs: 60_000, max: 30, keyBy: req => req.user!.id }),
   async (req, res) => {
     try {
-      const input = z.object({ id: z.string().uuid(), lineId: z.string().uuid(), stars: z.number().int().min(1).max(5) })
-        .safeParse({ ...req.params, stars: req.body?.stars });
+      const input = z.object({ id: z.string().uuid(), lineId: z.string().uuid(), stars: z.number().int().min(1).max(5),
+        feedback: z.enum(['as_described', 'good_value', 'well_made', 'different', 'quality_issue']).nullish() })
+        .safeParse({ ...req.params, stars: req.body?.stars, feedback: req.body?.feedback });
       if (!input.success) throw errors.validation('Select a delivered item and a rating from 1 to 5.');
-      const { id, lineId, stars } = input.data;
+      const { id, lineId, stars, feedback } = input.data;
       const [saved] = await db.execute(sql`
-        insert into product_ratings (buyer_id, product_id, order_line_id, stars)
-        select o.buyer_id, v.product_id, l.id, ${stars}
+        insert into product_ratings (buyer_id, product_id, order_line_id, stars, feedback)
+        select o.buyer_id, v.product_id, l.id, ${stars}, ${feedback ?? null}
         from orders o
         join order_lines l on l.order_id = o.id
         join product_variants v on v.id = l.variant_id
@@ -63,7 +64,7 @@ ordersRouter.put('/:id/lines/:lineId/rating', requireAuth,
           and o.status in ('delivered', 'completed') and s.delivered_at is not null
           and not exists (select 1 from merchant_members mm where mm.merchant_id = o.merchant_id and mm.user_id = o.buyer_id)
         on conflict (product_id, buyer_id) do update
-          set stars = excluded.stars, order_line_id = excluded.order_line_id, updated_at = now()
+          set stars = excluded.stars, feedback = case when ${feedback === undefined} then product_ratings.feedback else excluded.feedback end, order_line_id = excluded.order_line_id, updated_at = now()
         returning stars`);
       if (!saved) throw errors.notFound('No eligible delivered item found.');
       res.json({ success: true, data: { stars: saved.stars } });
@@ -343,6 +344,8 @@ const buyerOrderFields = {
 
 const buyerLineFields = {
   productId: productVariants.productId,
+  myFeedback: sql<string | null>`(select r.feedback from product_ratings r
+    where r.product_id = ${productVariants.productId} and r.buyer_id = ${orders.buyerId})`,
   myRating: sql<number | null>`(select r.stars from product_ratings r
     where r.product_id = ${productVariants.productId} and r.buyer_id = ${orders.buyerId})`,
   canRate: sql<boolean>`(${orders.status} in ('delivered','completed')

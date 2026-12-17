@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import AppModal from './AppModal';
 import React, { useState } from 'react';
 import {
@@ -10,7 +11,7 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../theme/colors';
+import { FONT } from '../theme/colors';
 
 export const ALL_NIGERIAN_STATES = [
   { state: 'Abia State', lga: 'Aba Central / Umuahia' },
@@ -58,6 +59,8 @@ export const ALL_NIGERIAN_STATES = [
 ];
 
 export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const [query, setQuery] = useState('');
 
   if (!visible) return null;
@@ -118,7 +121,7 @@ export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -172,4 +175,4 @@ const styles = StyleSheet.create({
     fontFamily: FONT.semi,
     marginTop: 2,
   },
-});
+}));

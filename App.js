@@ -1,3 +1,4 @@
+import { themedSheet, useTheme, ThemeProvider } from './src/theme/Theme';
 import React from 'react';
 import {
   StyleSheet,
@@ -19,7 +20,7 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 
-import { COLORS, UI } from './src/theme/colors';
+
 import { AppProvider, useApp } from './src/context/AppContext';
 import { NavigationProvider, useNavigation } from './src/navigation/NavigationContext';
 
@@ -81,6 +82,8 @@ import SupportTicketScreen from './src/screens/orders/SupportTicketScreen';
 import CreateDisputeScreen from './src/screens/orders/CreateDisputeScreen';
 
 function AppContent() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { currentRoute, routeHistory, activeTab, selectTab, navigate, goBack, reset } = useNavigation();
   const { isAuthenticated, cart, wishlist = [], unreadNotifsCount, toast, dismissToast, isOffline } = useApp();
   const cartCount = Array.isArray(cart)
@@ -188,14 +191,15 @@ function AppContent() {
 
   const isStandalone = ['onboarding', 'auth-signin', 'auth-signup', 'auth-verify', 'auth-recover'].includes(currentRoute.name);
 
+  const { dark } = useTheme();
   const showTopHeader = ['home'].includes(currentRoute.name);
   const showBottomNav = ['home', 'search', 'category', 'account'].includes(currentRoute.name)
     || (['bag', 'saved'].includes(currentRoute.name) && routeHistory.length === 1);
 
   const mainContent = (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safeContainer}>
-      <SafeAreaView edges={['top']} style={{backgroundColor: showTopHeader ? COLORS.emeraldPrimary : COLORS.white}}/>
-      <StatusBar style={showTopHeader ? 'light' : 'dark'} backgroundColor="transparent" translucent />
+      <SafeAreaView edges={['top']} style={{backgroundColor: showTopHeader ? COLORS.brand : COLORS.surface}}/>
+      <StatusBar style={showTopHeader || dark ? 'light' : 'dark'} backgroundColor="transparent" translucent />
 
       {/* Offline Banner */}
       <OfflineBanner isOffline={isOffline} />
@@ -258,6 +262,8 @@ function AppContent() {
 }
 
 export default function App() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const [fontsLoaded, fontError] = useFonts({
     'PlayfairDisplay-Bold': PlayfairDisplay_700Bold,
     'PlayfairDisplay-SemiBold': PlayfairDisplay_600SemiBold,
@@ -279,18 +285,18 @@ export default function App() {
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <ReducedMotionProvider>
+      <ThemeProvider><ReducedMotionProvider>
         <AppProvider>
           <NavigationProvider>
             <AppContent />
           </NavigationProvider>
         </AppProvider>
-      </ReducedMotionProvider>
+      </ReducedMotionProvider></ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   startup: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: COLORS.background },
   startupLabel: UI.label,
   fullScreenEdgeToEdge: {
@@ -299,6 +305,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  safeContainer: { flex: 1, backgroundColor: COLORS.white },
+  safeContainer: { flex: 1, backgroundColor: COLORS.surface },
   screenWrapper: { flex: 1, backgroundColor: COLORS.background },
-});
+}));

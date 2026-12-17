@@ -1,13 +1,15 @@
+import { useTheme } from '../../theme/Theme';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import ProductCard from '../../components/ProductCard';
 import EmptyShopping from '../../components/EmptyShopping';
 
 export default function SavedScreen() {
+  const { COLORS, UI } = useTheme();
   const { savedProducts, toggleWishlist, isAuthenticated } = useApp();
   const { navigate, goBack, routeHistory } = useNavigation();
   return (
