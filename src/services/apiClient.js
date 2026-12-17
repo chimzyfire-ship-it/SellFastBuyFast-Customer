@@ -18,7 +18,10 @@ export function createIdempotencyKey(scope) {
 export async function apiRequest(path, options = {}) {
   if (!API_URL) throw new ApiError('API_NOT_CONFIGURED', 'EXPO_PUBLIC_API_URL is not configured.', 0);
 
-  const { data: { session } } = await supabase.auth.getSession();
+  const session = options.auth === false ? null : (await supabase.auth.getSession()).data.session;
+  if (options.owner && options.owner !== session?.user?.id) {
+    throw new ApiError('ACCOUNT_CHANGED', 'The signed-in account changed.', 401);
+  }
   if (options.auth !== false && !session?.access_token) {
     throw new ApiError('UNAUTHORIZED', 'Please sign in to continue.', 401);
   }

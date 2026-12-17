@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
@@ -8,13 +9,15 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { supabase } from '../../lib/supabase';
 import AuthLayout from '../../components/auth/AuthLayout';
 
 export default function VerifyOTPScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { intendedRoute, setIntendedRoute, showToast } = useApp();
   const { currentRoute, activeModal, goBack, reset } = useNavigation();
 
@@ -152,7 +155,7 @@ export default function VerifyOTPScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   formContainer: {
     gap: 14,
   },
@@ -183,11 +186,11 @@ const styles = StyleSheet.create({
   },
   otpBoxFilled: {
     borderColor: COLORS.emeraldLight,
-    backgroundColor: '#F0F6F3',
+    backgroundColor: COLORS.emeraldSubtle,
   },
   otpBoxFocused: {
     borderColor: COLORS.emeraldPrimary,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
@@ -230,4 +233,4 @@ const styles = StyleSheet.create({
     fontFamily: FONT.bold, fontSize: 13.5,
     color: COLORS.goldDark,
   },
-});
+}));

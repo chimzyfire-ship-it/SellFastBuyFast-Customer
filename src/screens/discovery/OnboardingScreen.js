@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useRef, useState } from 'react';
 import {
   Image,
@@ -13,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { useReducedMotion } from '../../components/AppModal';
-import { COLORS, FONT, UI } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 
 const slides = [
   {
@@ -37,6 +38,8 @@ const slides = [
 ];
 
 export default function OnboardingScreen() {
+  const { COLORS, UI } = useTheme();
+  const s = useStyles();
   const { reset, navigate } = useNavigation();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
@@ -127,7 +130,7 @@ export default function OnboardingScreen() {
     </ScrollView>
   );
 }
-const s = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.emeraldDark },
   header: {
     position: 'absolute',
@@ -142,9 +145,9 @@ const s = StyleSheet.create({
   copy: { marginTop: -25, paddingHorizontal: 22, width: '100%', maxWidth: 540, alignSelf: 'center' },
   pages: { flexDirection: 'row' },
   page: { width: 44, height: 44, justifyContent: 'center' },
-  line: { height: 4, width: 37, borderRadius: 2, backgroundColor: '#638176' },
+  line: { height: 4, width: 37, borderRadius: 2, backgroundColor: COLORS.textSecondary },
   title: { color: COLORS.white, fontFamily: FONT.display, letterSpacing: -0.7 },
-  body: { ...UI.body, color: '#DDEAE2', marginTop: 12, marginBottom: 22, fontSize: 15, lineHeight: 23 },
+  body: { ...UI.body, color: COLORS.textOnDark, marginTop: 12, marginBottom: 22, fontSize: 15, lineHeight: 23 },
   shop: { ...UI.action, backgroundColor: COLORS.highlight, minHeight: 54 },
   shopText: { ...UI.actionText, color: COLORS.emeraldDark, fontSize: 16 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
@@ -153,7 +156,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 6,
     flex: 1,
     borderWidth: 1,
-    borderColor: '#638176',
+    borderColor: COLORS.textSecondary,
     backgroundColor: 'transparent',
   },
-});
+}));

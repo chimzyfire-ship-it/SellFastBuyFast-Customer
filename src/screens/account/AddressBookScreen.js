@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import AppModal from '../../components/AppModal';
 import React, { useState } from 'react';
 import {
@@ -10,12 +11,14 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import StateLgaPicker from '../../components/StateLgaPicker';
 
 export default function AddressBookScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { addresses, setDefaultAddress, addAddress, setSelectedAddressId } = useApp();
   const { goBack, currentRoute } = useNavigation();
   const fromCheckout = Boolean(currentRoute.params?.fromCheckout);
@@ -33,7 +36,7 @@ export default function AddressBookScreen() {
   const [formError, setFormError] = useState('');
 
   const handleSave = () => {
-    if (street.trim().length < 5 || recipient.trim().length < 2 || phone.trim().length < 8 || !stateName || city.trim().length < 2) {
+    if (street.trim().length < 5 || recipient.trim().length < 2 || !/^(?:0|\+?234)[789]\d{9}$/.test(phone.replace(/[\s()-]/g, '')) || !stateName || city.trim().length < 2) {
       setFormError('Enter the recipient name, phone, street, city or LGA, and state.');
       return;
     }
@@ -41,7 +44,7 @@ export default function AddressBookScreen() {
     const id = addAddress({
       title: title || 'Home',
       recipient,
-      phone: phone.trim(),
+      phone: phone.replace(/[\s()-]/g, ''),
       landmark: landmark.trim(),
       street,
       city: city.trim(),
@@ -98,6 +101,7 @@ export default function AddressBookScreen() {
           return (
             <TouchableOpacity
               key={item.id}
+              accessibilityRole="radio" accessibilityState={{checked:isSelected}}
               style={[
                 styles.addressCard,
                 isSelected && styles.addressCardDefault,
@@ -127,7 +131,7 @@ export default function AddressBookScreen() {
 
               <View style={styles.cardBody}>
                 <View style={styles.recipientRow}>
-                  <Ionicons name="person-outline" size={14} color="#5C6057" />
+                  <Ionicons name="person-outline" size={14} color={COLORS.textSecondary} />
                   <Text style={styles.recipientText}>{item.recipient}</Text>
                   <Text style={styles.phoneText}>• {item.phone}</Text>
                 </View>
@@ -262,7 +266,7 @@ export default function AddressBookScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -282,7 +286,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   addressCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -296,7 +300,7 @@ const styles = StyleSheet.create({
   addressCardDefault: {
     borderColor: COLORS.emeraldPrimary,
     borderWidth: 1.5,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -314,7 +318,7 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: '#DCD7CC',
+    borderColor: COLORS.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -325,7 +329,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
   },
   addressTitle: {
     fontSize: 14.5,
@@ -333,7 +337,7 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   defaultBadge: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 8,
@@ -350,6 +354,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   recipientRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -373,7 +378,7 @@ const styles = StyleSheet.create({
   streetText: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     flex: 1,
     lineHeight: 18,
   },
@@ -394,7 +399,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#FAF5EA',
+    backgroundColor: COLORS.warmSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -429,7 +434,7 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 48,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
@@ -440,7 +445,7 @@ const styles = StyleSheet.create({
   },
   pickerTrigger: {
     height: 48,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
@@ -456,7 +461,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   saveSubmitBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     alignItems: 'center',
@@ -473,4 +478,4 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontFamily: 'PlusJakartaSans-Bold',
   },
-});
+}));

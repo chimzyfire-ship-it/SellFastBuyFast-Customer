@@ -1,4 +1,5 @@
-import { COLORS, FONT } from '../../theme/colors';
+import { themedSheet, useTheme } from '../../theme/Theme';
+import { FONT } from '../../theme/colors';
 import AppModal from '../../components/AppModal';
 import React, { useEffect, useState } from 'react';
 import {
@@ -20,6 +21,8 @@ WebBrowser.maybeCompleteAuthSession();
 const PAYMENTS_DEFERRED = process.env.EXPO_PUBLIC_PAYMENT_MODE !== 'paystack';
 
 export default function PaystackPaymentScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { user, cart, addresses, selectedAddressId } = useApp();
   const { activeModal, closeModal, navigate } = useNavigation();
   const visible = activeModal?.name === 'checkout-paystack' || activeModal?.name === 'paystack-gateway';
@@ -159,7 +162,7 @@ export default function PaystackPaymentScreen() {
           </View>
 
           <View style={styles.noteCard}>
-            <Ionicons name="calculator-outline" size={18} color="#B58105" />
+            <Ionicons name="calculator-outline" size={18} color={COLORS.goldDark} />
             <Text style={styles.noteText}>
               {PAYMENTS_DEFERRED
                 ? 'Demo orders are for testing only. Stores will not fulfil them.'
@@ -169,7 +172,7 @@ export default function PaystackPaymentScreen() {
 
           {!!error && (
             <View style={styles.errorCard}>
-              <Ionicons name="alert-circle-outline" size={18} color="#B42318" />
+              <Ionicons name="alert-circle-outline" size={18} color={COLORS.badgeRed} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           )}
@@ -205,29 +208,29 @@ export default function PaystackPaymentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   header: { height: 58, paddingHorizontal: 16, backgroundColor: COLORS.emeraldDark, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   closeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   headerTitle: { color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold',  },
   lockBadge: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(198,155,86,0.45)', alignItems: 'center', justifyContent: 'center' },
   content: { flexGrow: 1, padding: 20, gap: 14, justifyContent: 'center' },
-  amountCard: { backgroundColor: COLORS.emeraldPrimary, borderRadius: 24, padding: 24, alignItems: 'center' },
+  amountCard: { backgroundColor: COLORS.brand, borderRadius: 24, padding: 24, alignItems: 'center' },
   eyebrow: { color: COLORS.goldLight, fontSize: 12, letterSpacing: 1.2, fontFamily: 'PlusJakartaSans-ExtraBold' },
   amount: { color: '#FFFFFF', fontSize: 32, fontFamily: 'PlusJakartaSans-ExtraBold',  marginVertical: 6 },
   email: { color: 'rgba(255,255,255,0.75)', fontFamily: FONT.regular, fontSize: 12 },
-  providerCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, borderWidth: 1, borderColor: '#E8E2D8', flexDirection: 'row', gap: 14 },
-  providerIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#F3EFE7', alignItems: 'center', justifyContent: 'center' },
+  providerCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: COLORS.borderLight, flexDirection: 'row', gap: 14 },
+  providerIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center' },
   providerCopy: { flex: 1 },
   providerTitle: { color: COLORS.emeraldPrimary, fontSize: 15, fontFamily: 'PlusJakartaSans-Bold',  marginBottom: 5 },
-  providerText: { color: '#5C6057', fontFamily: FONT.regular, fontSize: 12, lineHeight: 18 },
-  noteCard: { backgroundColor: '#FFF9E9', borderRadius: 16, padding: 14, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: '#F0DFC0' },
-  noteText: { flex: 1, color: '#6B5316', fontFamily: FONT.regular, fontSize: 12, lineHeight: 17 },
-  errorCard: { backgroundColor: '#FEF3F2', borderRadius: 14, padding: 12, flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: '#FECACA' },
-  errorText: { flex: 1, color: '#B42318', fontFamily: FONT.regular, fontSize: 12, lineHeight: 17 },
-  payButton: { height: 54, borderRadius: 15, backgroundColor: COLORS.emeraldPrimary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  providerText: { color: COLORS.textSecondary, fontFamily: FONT.regular, fontSize: 12, lineHeight: 18 },
+  noteCard: { backgroundColor: COLORS.warmSurface, borderRadius: 16, padding: 14, flexDirection: 'row', gap: 10, borderWidth: 1, borderColor: '#F0DFC0' },
+  noteText: { flex: 1, color: COLORS.goldDark, fontFamily: FONT.regular, fontSize: 12, lineHeight: 17 },
+  errorCard: { backgroundColor: COLORS.warningSurface, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: '#FECACA' },
+  errorText: { flex: 1, color: COLORS.badgeRed, fontFamily: FONT.regular, fontSize: 12, lineHeight: 17 },
+  payButton: { height: 54, borderRadius: 15, backgroundColor: COLORS.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   disabled: { opacity: 0.65 },
   payButtonText: { color: '#FFFFFF', fontSize: 14, fontFamily: 'PlusJakartaSans-Bold',  },
   verifyButton: { height: 48, borderRadius: 24, borderWidth: 1, borderColor: COLORS.emeraldPrimary, alignItems: 'center', justifyContent: 'center' },
   verifyButtonText: { color: COLORS.emeraldPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold',  },
-});
+}));

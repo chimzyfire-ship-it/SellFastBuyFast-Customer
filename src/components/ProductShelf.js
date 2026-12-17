@@ -6,7 +6,7 @@ import ProductCard from './ProductCard';
 import { SectionLink } from './DepartmentStrip';
 
 export default function ProductShelf({ title, products, onPress, onSeeAll }) {
-  const { wishlist, toggleWishlist } = useApp();
+  const { wishlist, toggleWishlist, addToCart } = useApp();
   const { navigate } = useNavigation();
   if (!products.length) return null;
   return (
@@ -21,7 +21,8 @@ export default function ProductShelf({ title, products, onPress, onSeeAll }) {
           <ProductCard
             key={product.id}
             product={product}
-            cardWidth={152}
+            cardWidth={158}
+            onAddToBag={item => addToCart(item)}
             isWishlisted={wishlist.includes(product.id)}
             onToggleWishlist={toggleWishlist}
             onPress={onPress || ((item) => navigate('product-detail', { productId: item.id, product: item }))}

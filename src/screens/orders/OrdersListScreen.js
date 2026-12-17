@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
@@ -9,7 +10,7 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -21,6 +22,8 @@ const PRODUCT_ARCH_IMAGES = {
 };
 
 export default function OrdersListScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { orders } = useApp();
   const { navigate, goBack, currentRoute, updateCurrentParams } = useNavigation();
 
@@ -51,27 +54,27 @@ export default function OrdersListScreen() {
     switch (status) {
       case 'Delivered':
         return {
-          bg: '#EAF6EC',
-          color: '#157347',
+          bg: COLORS.emeraldSubtle,
+          color: COLORS.successGreen,
           icon: 'checkmark-circle',
         };
       case 'Shipped':
       case 'Out for Delivery':
         return {
-          bg: '#EBF4F6',
+          bg: COLORS.emeraldSubtle,
           color: COLORS.emeraldPrimary,
           icon: 'car-outline',
         };
       case 'Cancelled':
         return {
-          bg: '#FDF2F2',
+          bg: COLORS.warningSurface,
           color: COLORS.badgeRed,
           icon: 'close-circle',
         };
       default:
         return {
-          bg: '#FAF4E8',
-          color: '#B58105',
+          bg: COLORS.warmSurface,
+          color: COLORS.goldDark,
           icon: 'time-outline',
         };
     }
@@ -228,7 +231,7 @@ export default function OrdersListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -238,7 +241,7 @@ const styles = StyleSheet.create({
   headerTitle: UI.topTitle,
   tabsContainer: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderLight,
@@ -269,7 +272,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   orderCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -286,7 +289,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0ECE4',
+    borderBottomColor: COLORS.borderLight,
   },
   merchantRow: {
     flexDirection: 'row',
@@ -357,7 +360,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F0ECE4',
+    borderTopColor: COLORS.borderLight,
   },
   amountLabel: {
     fontSize: 12,
@@ -419,7 +422,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     paddingVertical: 12,
     paddingHorizontal: 22,
     borderRadius: 24,
@@ -429,4 +432,4 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
   },
-});
+}));

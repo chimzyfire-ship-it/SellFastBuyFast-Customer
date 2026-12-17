@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React from 'react';
 import {
   StyleSheet,
@@ -8,10 +9,12 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutFailedScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { currentRoute, navigate } = useNavigation();
   const reason = currentRoute.params?.reason || 'Transaction was canceled or could not be authorized by your issuing bank.';
 
@@ -69,7 +72,7 @@ export default function CheckoutFailedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -84,13 +87,13 @@ const styles = StyleSheet.create({
     width: 86,
     height: 86,
     borderRadius: 43,
-    backgroundColor: '#FDF2F2',
+    backgroundColor: COLORS.warningSurface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
     borderWidth: 2,
-    borderColor: '#E53E3E',
-    shadowColor: '#E53E3E',
+    borderColor: COLORS.badgeRed,
+    shadowColor: COLORS.badgeRed,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.1,
     shadowRadius: 10,
@@ -100,7 +103,7 @@ const styles = StyleSheet.create({
     width: 66,
     height: 66,
     borderRadius: 33,
-    backgroundColor: '#E53E3E',
+    backgroundColor: COLORS.badgeRed,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -118,13 +121,13 @@ const styles = StyleSheet.create({
   subtitleText: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     paddingHorizontal: 12,
   },
   reasonCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     width: '100%',
@@ -152,7 +155,7 @@ const styles = StyleSheet.create({
   reasonText: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#4A4E46',
+    color: COLORS.textSecondary,
     lineHeight: 18,
   },
   actionsColumn: {
@@ -160,7 +163,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   retryBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     flexDirection: 'row',
@@ -188,7 +191,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   bagBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     height: 48,
     borderRadius: 24,
     alignItems: 'center',
@@ -201,4 +204,4 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Bold',
   },
-});
+}));

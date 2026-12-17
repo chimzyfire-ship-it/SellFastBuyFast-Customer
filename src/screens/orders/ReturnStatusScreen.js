@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useEffect } from 'react';
 import {
   StyleSheet,
@@ -9,11 +10,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function ReturnStatusScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { returnRequests, isLoadingCustomerCare, refreshCustomerCare } = useApp();
   const { currentRoute, goBack, navigate } = useNavigation();
 
@@ -145,7 +148,7 @@ export default function ReturnStatusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -158,7 +161,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   statusBanner: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderRadius: 18,
     padding: 16,
     flexDirection: 'row',
@@ -175,7 +178,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   timelineCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -204,7 +207,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   refundBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 50,
     borderRadius: 25,
     flexDirection: 'row',
@@ -235,7 +238,7 @@ const styles = StyleSheet.create({
   },
   returnCard: {
     minHeight: 76,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -253,9 +256,9 @@ const styles = StyleSheet.create({
   listRefreshButton: {
     minHeight: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React from 'react';
 import {
   StyleSheet,
@@ -9,10 +10,12 @@ import {
 } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function OrderConfirmationScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { currentRoute, navigate, reset } = useNavigation();
 
 
@@ -131,7 +134,7 @@ export default function OrderConfirmationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -146,13 +149,13 @@ const styles = StyleSheet.create({
     width: 86,
     height: 86,
     borderRadius: 43,
-    backgroundColor: '#EAF6EC',
+    backgroundColor: COLORS.emeraldSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 18,
     borderWidth: 2,
-    borderColor: '#157347',
-    shadowColor: '#157347',
+    borderColor: COLORS.successGreen,
+    shadowColor: COLORS.successGreen,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.1,
     shadowRadius: 10,
@@ -162,7 +165,7 @@ const styles = StyleSheet.create({
     width: 66,
     height: 66,
     borderRadius: 33,
-    backgroundColor: '#157347',
+    backgroundColor: COLORS.successGreen,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -181,7 +184,7 @@ const styles = StyleSheet.create({
   subtitleText: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     paddingHorizontal: 12,
@@ -193,7 +196,7 @@ const styles = StyleSheet.create({
   },
   orderRefBox: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -236,7 +239,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
@@ -279,7 +282,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
@@ -293,14 +296,14 @@ const styles = StyleSheet.create({
   },
   cardDivider: {
     height: 1,
-    backgroundColor: '#F0ECE4',
+    backgroundColor: COLORS.borderLight,
     marginVertical: 12,
   },
   protectionBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     borderRadius: 14,
     paddingVertical: 10,
     paddingHorizontal: 14,
@@ -313,7 +316,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     lineHeight: 16,
   },
   actionsColumn: {
@@ -321,7 +324,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   trackBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     flexDirection: 'row',
@@ -349,7 +352,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   detailBtn: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     height: 48,
     borderRadius: 24,
     alignItems: 'center',
@@ -371,4 +374,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-SemiBold',
   },
-});
+}));

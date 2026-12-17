@@ -1,9 +1,12 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+
 
 export default function TrustStrip() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       {/* 1. Verified Merchants */}
@@ -40,12 +43,12 @@ export default function TrustStrip() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     marginHorizontal: 20,
     marginTop: 4,
     marginBottom: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 12,
@@ -53,7 +56,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -77,20 +80,20 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#0F382C',
+    color: COLORS.emeraldPrimary,
     includeFontPadding: false,
   },
   subtitle: {
     fontSize: 9,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#7E827A',
+    color: COLORS.textMuted,
     marginTop: 1,
     includeFontPadding: false,
   },
   divider: {
     width: 1,
     height: 24,
-    backgroundColor: '#ECE8E1',
+    backgroundColor: COLORS.borderLight,
     marginHorizontal: 4,
   },
-});
+}));

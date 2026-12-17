@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React from 'react';
 import {
   StyleSheet,
@@ -7,11 +8,13 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import CatalogueResults from '../../components/CatalogueResults';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function MerchantStoreScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { currentRoute, goBack } = useNavigation();
   const { merchantId, merchantName } = currentRoute.params || {};
   return (
@@ -30,7 +33,7 @@ export default function MerchantStoreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -43,4 +46,4 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     paddingBottom: 16,
   },
-});
+}));

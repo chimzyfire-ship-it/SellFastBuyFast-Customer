@@ -1,9 +1,11 @@
+import { themedSheet } from '../../theme/Theme';
 import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Platform } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+
 
 export default function SocialAuthButtons({ onGooglePress, onApplePress }) {
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       {/* Official Google Pill Button */}
@@ -37,7 +39,7 @@ export default function SocialAuthButtons({ onGooglePress, onApplePress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     gap: 10,
     width: '100%',
@@ -45,7 +47,7 @@ const styles = StyleSheet.create({
   googleBtn: {
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: '#747775', // Google official border spec
     flexDirection: 'row',
@@ -93,4 +95,4 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
-});
+}));

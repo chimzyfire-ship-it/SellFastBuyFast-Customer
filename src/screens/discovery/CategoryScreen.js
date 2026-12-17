@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -20,7 +21,7 @@ import Animated, {
   ReduceMotion,
 } from 'react-native-reanimated';
 import { categoryCovers } from '../../data/categoryCovers';
-import { COLORS, UI } from '../../theme/colors';
+
 import { fetchCategoryTaxonomy } from '../../services/catalogService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
@@ -37,6 +38,8 @@ const CATEGORY_LABEL_ENTERING = FadeIn.duration(140).reduceMotion(ReduceMotion.S
 const CATEGORY_LABEL_EXITING = FadeOut.duration(100).reduceMotion(ReduceMotion.System);
 
 export default function CategoryScreen() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { liveCategories, loadCatalogueData, isLoadingCatalogue, categoryLoadFailed } = useApp();
   const { currentRoute, navigate, updateCurrentParams, routeHistory, goBack } = useNavigation();
   const { width: screenWidth } = useWindowDimensions();
@@ -118,6 +121,8 @@ export default function CategoryScreen() {
   const sectionsToDisplay = taxonomyData?.sections || [];
 
   // Active category display name
+  const spotlight = sectionsToDisplay.flatMap(section => section.subcategories)
+    .find(item => item.coverImageUrl || categoryCovers[item.slug]);
   const activeCategoryObj = primaryCategories.find(
     (c) => c.id === activeCategorySlug || c.slug === activeCategorySlug
   );
@@ -165,11 +170,11 @@ export default function CategoryScreen() {
             />
           </TouchableOpacity>
           <View style={styles.searchBox}>
-            <Ionicons name="search" size={19} color="#7E827A" style={styles.searchIcon} />
+            <Ionicons name="search" size={19} color={COLORS.textMuted} style={styles.searchIcon} />
             <TextInput accessibilityLabel="Search all products"
               style={styles.searchInput}
               placeholder="Search all products"
-              placeholderTextColor="#8F928B"
+              placeholderTextColor={COLORS.textMuted}
               maxLength={120}
               value={searchQuery}
               onChangeText={value => {
@@ -320,7 +325,21 @@ export default function CategoryScreen() {
                       </View>
                     )}
 
+                    {spotlight && <TouchableOpacity accessibilityRole="link"
+                      accessibilityLabel={'Explore ' + spotlight.name}
+                      style={styles.feature} onPress={() => openCategoryListing({subCategory: spotlight})}>
+                      <View style={{flex:1,gap:5}}>
+                        <Text style={styles.featureLabel}>SPOTLIGHT</Text>
+                        <Text numberOfLines={3} style={styles.featureTitle}>{spotlight.name}</Text>
+                        <Ionicons name="arrow-forward" color={COLORS.goldLight} size={18}/>
+                      </View>
+                      <View style={styles.featurePhoto}>
+                        <CategoryCover uri={spotlight.coverImageUrl} bundledSource={categoryCovers[spotlight.slug]} icon="grid-outline" />
+                      </View>
+                    </TouchableOpacity>}
                     {sectionsToDisplay.map(section => {
+                      const remaining = section.subcategories.filter(item => item !== spotlight);
+                      if (!remaining.length) return null;
                       const columns = screenWidth - sidebarWidth >= 430 ? 3 : 2;
 
                       return (
@@ -341,7 +360,7 @@ export default function CategoryScreen() {
                           </View>
 
                           <View style={styles.subcatGrid}>
-                            {section.subcategories.map(sub => {
+                            {remaining.map(sub => {
                               const icon = Object.hasOwn(CATEGORY_ICONS, sub.icon) ? sub.icon : 'grid-outline';
                               return (
                                 <TouchableOpacity
@@ -380,6 +399,8 @@ export default function CategoryScreen() {
 }
 
 function CategoryCover({ uri, bundledSource, icon }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const [failedUri, setFailedUri] = useState(null);
   const showRemote = Boolean(uri && failedUri !== uri);
   return (
@@ -395,12 +416,12 @@ function CategoryCover({ uri, bundledSource, icon }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   safeContainer: {
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  titleRow: {flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingTop:6,backgroundColor:COLORS.white},
+  titleRow: {flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingTop:6,backgroundColor:COLORS.surface},
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -408,7 +429,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 4,
     paddingBottom: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: COLORS.border,
   },
@@ -438,7 +459,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     paddingVertical: 0,
   },
   splitLayout: {
@@ -448,7 +469,7 @@ const styles = StyleSheet.create({
   sidebar: {
     backgroundColor: COLORS.cardBg,
     borderRightWidth: 1,
-    borderRightColor: '#EBE7DF',
+    borderRightColor: COLORS.borderLight,
   },
   sidebarContent: {
     paddingBottom: 24,
@@ -461,7 +482,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'transparent',
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
+    borderBottomColor: COLORS.borderLight,
     minHeight: 61,
   },
   sidebarItemCollapsed: {
@@ -470,7 +491,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   sidebarItemActive: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
   },
   sidebarItemContent: {
     width: '100%',
@@ -494,7 +515,7 @@ const styles = StyleSheet.create({
   sidebarItemText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#656860',
+    color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 16,
   },
@@ -560,13 +581,17 @@ const styles = StyleSheet.create({
     columnGap: '3%',
     rowGap: 14,
   },
+  feature: {flexDirection:'row',alignItems:'center',gap:8,padding:13,marginBottom:16,backgroundColor:COLORS.brand,borderRadius:18},
+  featureTitle: {...UI.actionText,textAlign:'left'},
+  featureLabel: {...UI.label,color:COLORS.goldLight,letterSpacing:1,fontSize:10},
+  featurePhoto: {width:'42%',aspectRatio:1,overflow:'hidden',borderRadius:12,backgroundColor:COLORS.white},
   subcatCard: {
     minHeight: 48,
   },
   subcatImageContainer: {
     width: '100%',
     ...UI.surface,
-    aspectRatio: 1.14,
+    aspectRatio: 1.04,
     backgroundColor: COLORS.white,
     borderRadius: 14,
     overflow: 'hidden',
@@ -605,21 +630,21 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
     paddingHorizontal: 16,
     alignItems: 'center',
-    backgroundColor: '#FAF8F4',
+    backgroundColor: COLORS.background,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     marginTop: 6,
   },
   emptyTitle: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     marginBottom: 4,
   },
   exploreAllBtn: {
-    backgroundColor: '#0F382C',
+    backgroundColor: COLORS.brand,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 20,
@@ -630,4 +655,4 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Bold',
     fontWeight: '700',
   },
-});
+}));

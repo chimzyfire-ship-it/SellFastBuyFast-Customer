@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React, { useState, useRef } from "react";
 import {
   View,
@@ -9,13 +10,15 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../theme/colors";
+
 
 import { useReducedMotion } from "./AppModal";
 
 const CARD_GAP = 12;
 
 export default function HeroCarousel({ onCtaPress, campaigns = [] }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const cardWidth = Math.max(1, width - 40);
   const step = cardWidth + CARD_GAP;
@@ -121,7 +124,7 @@ export default function HeroCarousel({ onCtaPress, campaigns = [] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   outerContainer: {
     marginVertical: 4,
   },
@@ -131,13 +134,13 @@ const styles = StyleSheet.create({
   },
   card: {
     minHeight: 200,
-    backgroundColor: "#EBE7DF",
+    backgroundColor: COLORS.borderLight,
     borderRadius: 24,
     flexDirection: "row",
     overflow: "hidden",
     position: "relative",
     borderWidth: 1,
-    borderColor: "#E2DDD3",
+    borderColor: COLORS.borderLight,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
@@ -156,7 +159,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     fontFamily: "PlusJakartaSans-ExtraBold",
-    color: "#C69B56",
+    color: COLORS.goldAccent,
     letterSpacing: 1.2,
     textTransform: "uppercase",
     marginBottom: 4,
@@ -166,7 +169,7 @@ const styles = StyleSheet.create({
     lineHeight: 27,
     fontFamily: "PlayfairDisplay-Bold",
     fontWeight: "700",
-    color: "#0F382C",
+    color: COLORS.emeraldPrimary,
     marginBottom: 6,
     letterSpacing: -0.3,
   },
@@ -174,11 +177,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     fontFamily: "PlusJakartaSans-Medium",
-    color: "#5C6057",
+    color: COLORS.textSecondary,
     marginBottom: 12,
   },
   ctaButtonPill: {
-    backgroundColor: "#0F382C",
+    backgroundColor: COLORS.brand,
     minHeight: 48,
     paddingVertical: 6,
     paddingLeft: 14,
@@ -188,7 +191,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     alignSelf: "flex-start",
-    shadowColor: "#0F382C",
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -207,7 +210,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: "#C69B56",
+    backgroundColor: COLORS.goldAccent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -228,7 +231,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     gap: 6,
   },
-  pageButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: "#F5F3ED" },
+  pageButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: COLORS.background },
   pageCount: { color: COLORS.emeraldPrimary, paddingHorizontal: 8 },
   disabled: { opacity: 0.4 },
-});
+}));

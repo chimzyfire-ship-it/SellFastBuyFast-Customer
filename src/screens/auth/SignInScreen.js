@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -8,12 +9,14 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import AuthLayout from '../../components/auth/AuthLayout';
 
 export default function SignInScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { signIn } = useApp();
   const { navigate } = useNavigation();
 
@@ -24,17 +27,20 @@ export default function SignInScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const validateForm = () => {
+  const validateForm = (field) => {
     const newErrors = {};
     if (!email.trim()) {
       newErrors.email = 'Email address is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      newErrors.email = 'Enter a valid email address';
     }
     if (!password) {
       newErrors.password = 'Password is required';
     } else if (password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
-    setErrors(newErrors);
+    if (field) setErrors(previous => ({ ...previous, [field]: newErrors[field] }));
+    else setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -43,7 +49,8 @@ export default function SignInScreen() {
     setIsLoading(true);
 
     try {
-      await signIn(email.trim(), password);
+      const response = await signIn(email.trim(), password);
+      if (!response.success) setErrors({ password: response.error || 'Check your email and password.' });
     } finally {
       setIsLoading(false);
     }
@@ -79,7 +86,7 @@ export default function SignInScreen() {
               placeholderTextColor={COLORS.textMuted}
               value={email}
               onFocus={() => setFocusedField('email')}
-              onBlur={() => setFocusedField(null)}
+              onBlur={() => { setFocusedField(null); validateForm('email'); }}
               onChangeText={(val) => {
                 setEmail(val);
                 if (errors.email) setErrors({ ...errors, email: null });
@@ -100,7 +107,7 @@ export default function SignInScreen() {
           {errors.email && (
             <View style={styles.errorRow}>
               <Ionicons name="alert-circle" size={13} color={COLORS.badgeRed} />
-              <Text style={styles.errorText}>{errors.email}</Text>
+              <Text accessibilityRole="alert" style={styles.errorText}>{errors.email}</Text>
             </View>
           )}
         </View>
@@ -136,7 +143,7 @@ export default function SignInScreen() {
               placeholderTextColor={COLORS.textMuted}
               value={password}
               onFocus={() => setFocusedField('password')}
-              onBlur={() => setFocusedField(null)}
+              onBlur={() => { setFocusedField(null); validateForm('password'); }}
               onChangeText={(val) => {
                 setPassword(val);
                 if (errors.password) setErrors({ ...errors, password: null });
@@ -159,7 +166,7 @@ export default function SignInScreen() {
           {errors.password && (
             <View style={styles.errorRow}>
               <Ionicons name="alert-circle" size={13} color={COLORS.badgeRed} />
-              <Text style={styles.errorText}>{errors.password}</Text>
+              <Text accessibilityRole="alert" style={styles.errorText}>{errors.password}</Text>
             </View>
           )}
         </View>
@@ -195,7 +202,7 @@ export default function SignInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   formContainer: {
     gap: 15,
   },
@@ -220,7 +227,7 @@ const styles = StyleSheet.create({
   inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
   inputWrapperFocused: {
     borderColor: COLORS.emeraldPrimary,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -229,7 +236,7 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: COLORS.badgeRed,
-    backgroundColor: '#FFF8F8',
+    backgroundColor: COLORS.warningSurface,
   },
   inputIconBox: {
     width: 24,
@@ -281,7 +288,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#EBE6DC',
+    borderTopColor: COLORS.borderLight,
   },
   footerText: {
     fontFamily: FONT.medium, fontSize: 13.5,
@@ -291,4 +298,4 @@ const styles = StyleSheet.create({
     fontFamily: FONT.heavy, fontSize: 13.5,
     color: COLORS.emeraldPrimary,
   },
-});
+}));

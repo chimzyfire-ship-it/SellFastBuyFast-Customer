@@ -1,24 +1,27 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
-import { View, TextInput, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, TextInput, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../theme/colors';
+
 
 export default function SearchBar({ value, onChangeText, onScanPress, onFilterPress, showFilterButton = true }) {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       <View style={styles.inputWrapper}>
-        <Ionicons name="search-outline" size={19} color="#7E827A" style={styles.searchIcon} />
+        <Ionicons name="search-outline" size={19} color={COLORS.textMuted} style={styles.searchIcon} />
         <TextInput accessibilityLabel="Search products"
           style={styles.input}
           placeholder="Search authentic luxury, designers, tech..."
-          placeholderTextColor="#8F948B"
+          placeholderTextColor={COLORS.textMuted}
           value={value}
           onChangeText={onChangeText}
           returnKeyType="search"
         />
         {value?.length > 0 && (
           <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => onChangeText('')} style={styles.clearButton}>
-            <Ionicons name="close-circle" size={17} color="#8F948B" />
+            <Ionicons name="close-circle" size={17} color={COLORS.textMuted} />
           </TouchableOpacity>
         )}
       </View>
@@ -35,7 +38,7 @@ export default function SearchBar({ value, onChangeText, onScanPress, onFilterPr
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -48,12 +51,12 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 25,
     height: 50,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#ECE8E1',
+    borderColor: COLORS.borderLight,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -78,13 +81,13 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F382C',
+    shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 3,
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React from 'react';
 import {
   StyleSheet,
@@ -8,10 +9,12 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function RefundStatusScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { currentRoute, goBack, navigate } = useNavigation();
 
   const refundId = currentRoute.params?.refundId;
@@ -50,7 +53,7 @@ export default function RefundStatusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -63,7 +66,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   card: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',
@@ -88,7 +91,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   detailsCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -115,7 +118,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   btn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 50,
     borderRadius: 25,
     alignItems: 'center',
@@ -126,4 +129,4 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontFamily: FONT.semi, fontSize: 14,
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import AppModal from '../../components/AppModal';
 import React, { useState } from 'react';
 import {
@@ -9,11 +10,13 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+
 import { CATEGORIES } from '../../data/mockData';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function SearchFiltersModal() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { activeModal, closeModal } = useNavigation();
   const visible = activeModal?.name === 'search-filters';
 
@@ -156,7 +159,7 @@ export default function SearchFiltersModal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -211,7 +214,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   optionPillActive: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderColor: COLORS.emeraldPrimary,
   },
   optionText: {
@@ -242,7 +245,7 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.borderLight,
   },
   applyButton: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     alignItems: 'center',
@@ -253,4 +256,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-});
+}));

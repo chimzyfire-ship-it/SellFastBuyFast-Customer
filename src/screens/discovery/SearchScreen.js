@@ -1,6 +1,8 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useEffect, useState } from 'react';
 import {
   Keyboard,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -9,14 +11,19 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
+import { fetchSuggestions } from '../../services/catalogService';
+
 import CatalogueResults from '../../components/CatalogueResults';
 import { useNavigation } from '../../navigation/NavigationContext';
 import { useApp } from '../../context/AppContext';
 
 export default function SearchScreen() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { goBack, currentRoute, updateCurrentParams, navigate } = useNavigation();
-  const { recordSearchQuery } = useApp();
+  const { recordSearchQuery, searches, liveCategories } = useApp();
+  const [hits, setHits] = useState([]);
+  const [editing, setEditing] = useState(true);
   const [query, setQuery] = useState(currentRoute.params?.query || '');
   const term = query.trim();
   const basedOnSearch = currentRoute.params?.discoveryMode === 'based-on-search';
@@ -26,10 +33,30 @@ export default function SearchScreen() {
   }, [currentRoute.params?.query]);
 
   useEffect(() => {
-    if (!term) return undefined;
-    const timer = setTimeout(() => recordSearchQuery(term), 400);
-    return () => clearTimeout(timer);
-  }, [term, recordSearchQuery]);
+    setHits([]);
+    if (term.length < 2 || !editing) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      fetchSuggestions(term).then(rows => { if (active) setHits(rows); }).catch(() => {});
+    }, 230);
+    return () => { active = false; clearTimeout(timer); };
+  }, [term, editing]);
+
+  const choose = ({ label, kind, target }) => {
+    Keyboard.dismiss();
+    setEditing(false);
+    recordSearchQuery(label);
+    if (kind === 'store') return navigate('merchant-store', { merchantId: target, merchantName: label });
+    if (kind === 'category') return navigate('category', { categorySlug: target });
+    setQuery(label);
+    updateCurrentParams({ query: label, discoveryMode: null });
+  };
+  const suggestions = term ? hits.slice(0, 3) : [];
+  const localCategories = liveCategories.filter(c => c.name.toLowerCase().startsWith(term.toLowerCase()));
+  if (term && editing && localCategories.length && !suggestions.some(hit => hit.kind === 'category')) {
+    const c = localCategories[0];
+    suggestions.unshift({ label: c.name, kind: 'category', target: c.slug || c.id });
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -45,24 +72,22 @@ export default function SearchScreen() {
         </TouchableOpacity>
 
         <View style={styles.inputWrapper}>
-          <Ionicons name="search-outline" size={18} color="#7E827A" style={styles.searchIcon} />
+          <Ionicons name="search-outline" size={18} color={COLORS.textMuted} style={styles.searchIcon} />
           <TextInput
             autoFocus={!basedOnSearch}
             style={styles.input}
             placeholder="Search products or stores"
-            placeholderTextColor="#8F948B"
+            placeholderTextColor={COLORS.textMuted}
             maxLength={120}
             accessibilityLabel="Search products or stores"
             value={query}
             onChangeText={value => {
+              setEditing(true);
               setQuery(value);
               updateCurrentParams({ query: value });
             }}
             returnKeyType="search"
-            onSubmitEditing={() => {
-              Keyboard.dismiss();
-              recordSearchQuery(term);
-            }}
+            onSubmitEditing={() => choose({label: term})}
             autoCapitalize="none"
           />
           {query.length > 0 && (
@@ -73,7 +98,7 @@ export default function SearchScreen() {
                 updateCurrentParams({ query: '', discoveryMode: null });
               }}
             >
-              <Ionicons name="close-circle" size={18} color="#8F948B" />
+              <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>
           )}
         </View>
@@ -86,15 +111,28 @@ export default function SearchScreen() {
           <Ionicons name="chevron-forward" size={15} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
       </View>
+      {!term && searches.length > 0 && <ScrollView horizontal keyboardShouldPersistTaps="handled"
+        style={{flexGrow:0, maxHeight:62}} contentContainerStyle={styles.recent} showsHorizontalScrollIndicator={false}>
+        {searches.map(label => <TouchableOpacity key={label} style={styles.pill} accessibilityRole="button" onPress={() => choose({label})}>
+          <Ionicons name="time-outline" color={COLORS.textSecondary} size={16}/>
+          <Text numberOfLines={1} style={[UI.label, {maxWidth:190}]}>{label}</Text>
+        </TouchableOpacity>)}
+      </ScrollView>}
+      {suggestions.map(({kind,label,target}) => <TouchableOpacity
+        key={kind+label+target} accessibilityRole="button" onPress={() => choose({kind,label,target})} style={styles.hit}>
+        <Ionicons name={kind === 'store' ? 'storefront-outline' : kind === 'category' ? 'grid-outline' : 'search-outline'} color={COLORS.emeraldPrimary} size={18}/>
+        <Text style={[UI.label,{flex:1}]} numberOfLines={1}>{label}</Text>
+        <Text style={styles.browseHint}>{kind === 'category' ? 'Category' : kind === 'store' ? 'Store' : 'Search'}</Text>
+      </TouchableOpacity>)}
       {basedOnSearch && !term ? (
         <View style={styles.emptySearch}>
-          <Ionicons name="search-outline" size={30} color="#858A82" />
+          <Ionicons name="search-outline" size={30} color={COLORS.textMuted} />
           <Text style={styles.emptyTitle}>No products yet</Text>
           <Text style={styles.emptyCopy}>Search for a product and we’ll show matching items here.</Text>
         </View>
       ) : (
         <CatalogueResults key={term} query={term || undefined}
-          bottomInset={24}
+          onSelect={() => recordSearchQuery(term)} bottomInset={24}
           heading={basedOnSearch && term ? 'Based on your search' : term ? 'Search results' : 'Browse products'}
           emptyText={term ? 'Try another search or browse categories.' : 'Products will appear here when they are available.'} />
       )}
@@ -102,20 +140,23 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
   },
+  recent: {gap: 8, paddingHorizontal:16, paddingVertical:8},
+  pill: {...UI.surface, borderRadius:22, gap:6, flexDirection:'row', alignItems:'center', paddingHorizontal:12, minHeight:44},
+  hit: {backgroundColor:COLORS.surface, minHeight:46, gap:12, flexDirection:'row', alignItems:'center', paddingHorizontal:18, borderBottomWidth:1, borderColor:COLORS.borderLight},
   searchHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
+    borderBottomColor: COLORS.borderLight,
   },
   browseRow: {
     minHeight: 44,
@@ -123,9 +164,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE8E1',
+    borderBottomColor: COLORS.borderLight,
   },
   browseHint: {
     color: COLORS.textSecondary,
@@ -181,7 +222,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: 14,
     borderWidth: 1,
-    borderColor: '#E8E4DA',
+    borderColor: COLORS.borderLight,
   },
   clearButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   searchIcon: {
@@ -193,7 +234,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#1A1D1A',
+    color: COLORS.textPrimary,
     paddingVertical: 0,
   },
-});
+}));

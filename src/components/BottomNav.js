@@ -1,7 +1,9 @@
+import { themedSheet, useTheme } from '../theme/Theme';
+import Animated, { ZoomIn, ReduceMotion } from 'react-native-reanimated';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT } from '../theme/colors';
+import { FONT } from '../theme/colors';
 
 const tabs = [
   ['home', 'Home', 'home'],
@@ -12,6 +14,8 @@ const tabs = [
 ];
 
 export default function BottomNav({ activeTab, onSelectTab, wishlistCount, cartCount }) {
+  const { COLORS } = useTheme();
+  const s = useStyles();
   return (
     <View accessibilityRole="tablist" style={s.bar}>
       {tabs.map(([id, name, icon]) => {
@@ -33,7 +37,8 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount, cartC
                 size={21}
                 color={selected ? COLORS.white : color}
               />
-              {count > 0 && <Text style={s.badge}>{count > 99 ? '99+' : count}</Text>}
+              {count > 0 && <Animated.Text key={count} entering={ZoomIn.duration(140).reduceMotion(ReduceMotion.System)}
+                style={s.badge}>{count > 99 ? '99+' : count}</Animated.Text>}
             </View>
             <Text style={[s.name, { color }, selected && { fontFamily: FONT.heavy }]}>{name}</Text>
           </Pressable>
@@ -43,17 +48,17 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount, cartC
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderColor: COLORS.borderLight,
     paddingVertical: 5,
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54 },
   icon: { height: 31, width: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  active: { backgroundColor: COLORS.emeraldPrimary },
+  active: { backgroundColor: COLORS.brand },
   name: { fontSize: 11, fontFamily: FONT.semi, textAlign: 'center' },
   badge: {
     position: 'absolute',
@@ -69,4 +74,4 @@ const s = StyleSheet.create({
     lineHeight: 18,
     fontFamily: FONT.heavy,
   },
-});
+}));

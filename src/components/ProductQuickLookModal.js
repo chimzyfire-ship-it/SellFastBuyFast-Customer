@@ -1,14 +1,17 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { Image, Pressable, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AppModal from './AppModal';
 import WishlistIcon from './WishlistIcon';
-import { COLORS, UI } from '../theme/colors';
+
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 
 export default function ProductQuickLookModal() {
+  const { COLORS, UI } = useTheme();
+  const s = useStyles();
   const { wishlist, toggleWishlist, addToCart, showToast } = useApp();
   const { activeModal, closeModal, navigate } = useNavigation();
   const { bottom } = useSafeAreaInsets();
@@ -95,7 +98,7 @@ export default function ProductQuickLookModal() {
     </AppModal>
   );
 }
-const s = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -108,8 +111,8 @@ const s = StyleSheet.create({
     maxHeight: '90%',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
   },
   top: { flexDirection: 'row', gap: 8, padding: 14 },
   photo: { height: 210, width: '100%' },
-});
+}));

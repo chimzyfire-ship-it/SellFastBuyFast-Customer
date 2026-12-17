@@ -182,6 +182,41 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       });
       return { status: response.status, body: (await response.json()) as any };
     }
+    await t.test("Shopping is private to each buyer, retryable and revision protected", async () => {
+      const route = "/v1/shopping/me";
+      const snapshot = {
+        cart: [{productId: product, variantId: variant, priceMinor: 10000, quantity: 2,
+          name: "Lifecycle product", merchantId: merchant, merchant: "Lifecycle Store"}],
+        saved: [product], recent: [product], searches: ["private query"],
+        addresses: [{id: "home", title: "Home", recipient: "Test", phone: "08000000000",
+          state: "Lagos", city: "Ikeja", street: "Test street", isDefault: true}],
+        selectedAddressId: "home",
+      };
+      const first = { revision: 0, snapshot };
+      assert.equal((await request(route, null)).status, 401);
+      assert.equal((await request(route, outsider, "PUT", {...first, buyerId: buyer})).status, 400);
+      assert.equal((await request(route, buyer, "PUT", first)).body.data.revision, 1);
+      assert.equal((await request(route, buyer, "PUT", first)).body.data.revision, 1);
+      assert.equal((await request(route, outsider)).body.data.snapshot, null);
+      assert.equal((await request(route, outsider, "PUT", {...first, revision: 1})).status, 409);
+      assert.deepEqual((await request(route, buyer)).body.data.snapshot, snapshot);
+      const changed = {...snapshot, searches: [], recent: []};
+      assert.equal((await request(route, buyer, "PUT", {revision: 1, snapshot: changed})).body.data.revision, 2);
+      assert.equal((await request(route, buyer, "PUT", {...first, revision: 1})).status, 409);
+      assert.deepEqual((await request(route, buyer)).body.data.snapshot, changed);
+      const [access] = await db.execute(sql`select has_table_privilege('authenticated', 'shopper_state', 'select') as allowed`);
+      assert.equal(access.allowed, false);
+    });
+    await t.test("Live collections, batched products and spelling suggestions use published listings", async () => {
+      const shelves = await request("/v1/catalog/collections", null);
+      assert.equal(shelves.status, 200, JSON.stringify(shelves.body));
+      assert.ok(shelves.body.data.budget.includes(product));
+      assert.ok(!shelves.body.data.trending.includes(product));
+      const suggestions = await request("/v1/catalog/suggestions?q=Lifeccyle", null);
+      assert.ok(suggestions.body.data.some((hit: any) => hit.label === "Lifecycle product"));
+      const batch = await request("/v1/catalog/products?pageSize=50&ids=" + id(), null);
+      assert.deepEqual(batch.body.data.items, []);
+    });
     await t.test(
       "A confirmed identity without a merchant receives an onboarding contract",
       async () => {
@@ -515,8 +550,15 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
         assert.equal((await rateItem(6)).status, 400);
         assert.equal((await rateItem(5)).status, 200);
         assert.equal((await rateItem(4)).status, 200);
+        const ratingPath = '/v1/orders/' + deliveredOrder + '/lines/' + ratedLine + '/rating';
+        assert.equal((await request(ratingPath, outsider, 'PUT', {stars:4, feedback:'as_described'})).status, 404);
+        assert.equal((await request(ratingPath, buyer, 'PUT', {stars:4, feedback:'private data'})).status, 400);
+        assert.equal((await request(ratingPath, buyer, 'PUT', {stars:4, feedback:'as_described'})).status, 200);
         const rated = (await request('/v1/catalog/products/' + product, null)).body.data;
         assert.equal(rated.reviewCount, 1);
+        assert.equal(rated.reviews[0].feedback, 'as_described');
+        assert.deepEqual(Object.keys(rated.reviews[0]).sort(), ['feedback','rating','updatedAt']);
+        assert.ok((await request('/v1/catalog/collections', null)).body.data.trending.includes(product));
         assert.equal(rated.ratingAverage, 4);
         assert.equal(rated.buyerId, undefined);
         const own = (await request('/v1/orders/' + deliveredOrder)).body.data.lines[0];

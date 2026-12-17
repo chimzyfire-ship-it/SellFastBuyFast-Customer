@@ -1,13 +1,16 @@
+import { themedSheet, useTheme } from '../theme/Theme';
 import React from 'react';
 import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../theme/colors';
+
 import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 import ProductShelf from './ProductShelf';
 import DepartmentStrip from './DepartmentStrip';
 
 export default function EmptyShopping({ saved = false }) {
+  const { COLORS, UI } = useTheme();
+  const s = useStyles();
   const { recentlyViewed, liveProducts } = useApp();
   const { navigate } = useNavigation();
   return (
@@ -46,12 +49,12 @@ export default function EmptyShopping({ saved = false }) {
     </>
   );
 }
-const s = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   message: {
     alignItems: 'center',
     padding: 24,
     gap: 9,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderColor: COLORS.borderLight,
   },
@@ -65,4 +68,4 @@ const s = StyleSheet.create({
     marginBottom: 5,
   },
   action: { ...UI.action, marginTop: 10 },
-});
+}));

@@ -139,6 +139,10 @@ function formatProduct(product) {
     dimensionsCm: product.dimensionsCm,
     returnPolicy: product.returnPolicy,
     warranty: product.warranty,
+    reviews: (product.reviews || []).map((review, i) => ({
+      id: String(i), verified: true, rating: review.rating, feedback: review.feedback,
+      date: new Date(review.updatedAt).toLocaleDateString('en-GB'),
+    })),
     ratingAverage: product.ratingAverage ?? null,
     reviewCount: Number(product.reviewCount || 0),
     colors: variant?.optionColor ? [variant.optionColor] : (product.variants?.length ? [] : (product.colors || [])),
@@ -153,13 +157,13 @@ function formatProduct(product) {
 export async function fetchLiveProducts(filterInput) {
   const options = typeof filterInput === 'string' ? { categorySlug: filterInput } : (filterInput || {});
   const {
-    categorySlug, subCategorySlug, sectionSlugs, search, merchantId, q, pageSize, after,
+    ids, categorySlug, subCategorySlug, sectionSlugs, search, merchantId, q, pageSize, after,
     sortBy, minPriceMinor, maxPriceMinor, brand, color, discounted, inStock,
   } = options;
   const params = new URLSearchParams();
   if (categorySlug && categorySlug !== 'all') params.set('categorySlug', categorySlug);
   for (const [key, value] of Object.entries({
-    subCategorySlug, sectionSlugs, search, merchantId, q, pageSize, after, sortBy,
+    ids, subCategorySlug, sectionSlugs, search, merchantId, q, pageSize, after, sortBy,
     minPriceMinor, maxPriceMinor, brand, color,
     discounted: discounted ? 'true' : undefined,
     inStock: inStock === undefined ? undefined : String(inStock),
@@ -230,4 +234,28 @@ export async function fetchProduct(id) {
     if (error.status === 404) return null;
     throw error;
   }
+}
+
+export async function fetchByIds(ids) {
+  const unique = [...new Set(ids.filter(Boolean))];
+  const products = [];
+  for (let i = 0; i < unique.length; i += 50) {
+    const batch = unique.slice(i, i + 50);
+    const page = await fetchLiveProducts({ ids: batch.join(','), pageSize: 50 });
+    products.push(...page.items.filter(p => batch.includes(p.id)));
+  }
+  const byId = new Map(products.map(p => [p.id, p]));
+  return unique.map(id => byId.get(id)).filter(Boolean);
+}
+
+export async function fetchCollections() {
+  const groups = await apiRequest('/v1/catalog/collections', { auth: false });
+  const items = await fetchByIds(Object.values(groups).flat());
+  const byId = new Map(items.filter(p => p.inStock && !p.merchantVacationMode).map(p => [p.id, p]));
+  return Object.fromEntries(Object.entries(groups).map(([name, ids]) =>
+    [name, ids.map(id => byId.get(id)).filter(Boolean)]));
+}
+
+export function fetchSuggestions(term) {
+  return apiRequest('/v1/catalog/suggestions?q=' + encodeURIComponent(term), { auth: false, timeoutMs: 4500 });
 }

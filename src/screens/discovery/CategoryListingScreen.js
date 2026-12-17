@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,7 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { fetchCatalogFilterOptions, fetchCategoryTaxonomy, fetchLiveProducts, fetchStorefrontContent } from '../../services/catalogService';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
@@ -39,6 +40,8 @@ export default function CategoryListingScreen({
   initialSubCategoryName,
   initialQuery,
 }) {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { width } = useWindowDimensions();
   const { goBack, navigate, currentRoute, updateCurrentParams } = useNavigation();
   const initialSnapshot = currentRoute.params?.listingState;
@@ -57,7 +60,7 @@ export default function CategoryListingScreen({
   const [discoveryMode, setDiscoveryMode] = useState(initialSnapshot
     ? initialSnapshot.discoveryMode ?? null
     : currentRoute.params?.discoveryMode || null);
-  const [filters, setFilters] = useState(initialSnapshot?.filters || {...EMPTY_FILTERS,maxPriceNaira:currentRoute.params?.maxPriceNaira || ''});
+  const [filters, setFilters] = useState(initialSnapshot?.filters || {...EMPTY_FILTERS,discounted: !!currentRoute.params?.discounted,stock:currentRoute.params?.stock || 'all',maxPriceNaira:currentRoute.params?.maxPriceNaira || ''});
   const [showSortSheet, setShowSortSheet] = useState(false);
   const [showFiltersSheet, setShowFiltersSheet] = useState(false);
   const [filterOptions, setFilterOptions] = useState(initialSnapshot?.filterOptions || { brands: [], colors: [], hasDiscount: false });
@@ -100,6 +103,8 @@ export default function CategoryListingScreen({
     'top-selling': 'Best sellers',
   })[discoveryMode];
   const pageTitle = selectedSubCategoryName || sectionTitle || discoveryTitle ||
+    (selectedCategorySlug === 'all' && filters.discounted && 'Today’s deals') ||
+    (selectedCategorySlug === 'all' && filters.maxPriceNaira === '19999.99' && 'Under ₦20,000') ||
     (selectedCategorySlug === 'all' && filters.maxPriceNaira && !filters.minPriceNaira
       ? 'Up to ₦' + Number(filters.maxPriceNaira).toLocaleString('en-NG') : selectedCategoryName);
   const effectiveSort = discoveryMode === 'new-arrivals' ? 'newest'
@@ -657,10 +662,10 @@ export default function CategoryListingScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
   },
   topBar: {
     flexDirection: 'row',
@@ -668,9 +673,9 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE9E2',
+    borderBottomColor: COLORS.borderLight,
   },
   headerButton: {
     width: 44,
@@ -688,7 +693,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 13,
     borderRadius: 13,
-    backgroundColor: '#F1F1F1',
+    backgroundColor: COLORS.background,
   },
   searchIcon: {
     marginRight: 9,
@@ -749,11 +754,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#DCDDD8',
-    backgroundColor: COLORS.white,
+    borderColor: COLORS.borderLight,
+    backgroundColor: COLORS.surface,
   },
   recommendationChipActive: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderColor: COLORS.emeraldPrimary,
   },
   recommendationText: {
@@ -774,12 +779,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 15,
     borderRadius: 9,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E6E5E1',
+    borderColor: COLORS.borderLight,
   },
   filterChipSelected: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderColor: COLORS.emeraldPrimary,
   },
   filterChipText: {
@@ -816,9 +821,9 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E9E8E5',
+    borderColor: COLORS.borderLight,
     borderRadius: 12,
     gap: 10,
   },
@@ -842,7 +847,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 9,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
   },
   retryButtonText: {
     fontSize: 12,
@@ -858,9 +863,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E4E2DC',
+    borderColor: COLORS.borderLight,
   },
   loadMoreText: {
     fontSize: 13,
@@ -870,7 +875,7 @@ const styles = StyleSheet.create({
   bottomControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
   },
   bottomControlButton: {
     flex: 1,
@@ -904,4 +909,4 @@ const styles = StyleSheet.create({
     height: 28,
     backgroundColor: 'rgba(255,255,255,0.24)',
   },
-});
+}));

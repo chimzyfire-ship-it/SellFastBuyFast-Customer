@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React from 'react';
 import {
   StyleSheet,
@@ -9,11 +10,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function NotificationsScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { notifications, markNotificationRead, isLoadingCustomerCare, refreshCustomerCare } = useApp();
   const { goBack, navigate } = useNavigation();
 
@@ -118,7 +121,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -139,7 +142,7 @@ const styles = StyleSheet.create({
   },
   notifCard: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     gap: 12,
@@ -153,7 +156,7 @@ const styles = StyleSheet.create({
   },
   notifCardUnread: {
     borderColor: COLORS.goldAccent,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderLeftWidth: 4,
     borderLeftColor: COLORS.emeraldPrimary,
   },
@@ -166,7 +169,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconCircleUnread: {
-    backgroundColor: '#FAF5EA',
+    backgroundColor: COLORS.warmSurface,
   },
   textWrap: {
     flex: 1,
@@ -179,7 +182,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 13.5,
     fontFamily: 'PlusJakartaSans-SemiBold',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   titleUnread: {
     fontFamily: 'PlusJakartaSans-Bold',
@@ -195,7 +198,7 @@ const styles = StyleSheet.create({
   body: {
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     marginTop: 3,
     lineHeight: 18,
   },
@@ -206,7 +209,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   emptyState: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 22,
     padding: 28,
     alignItems: 'center',
@@ -225,7 +228,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 20,
     borderRadius: 22,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -237,7 +240,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#FAF5EA',
+    backgroundColor: COLORS.warmSurface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
@@ -255,4 +258,4 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginTop: 6,
   },
-});
+}));

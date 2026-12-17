@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import EmptyShopping from '../../components/EmptyShopping';
 import React from 'react';
 import { bagSubtotalMinor, bagLineKey } from '../../services/cartPricing';
@@ -11,7 +12,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
@@ -20,9 +21,12 @@ function variantLabel(item) {
 }
 
 export default function BagScreen() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { cart, updateCartQuantity, removeFromCart } = useApp();
   const { navigate, goBack } = useNavigation();
 
+  const unavailable = cart.some(line => line.product.inStock === false || line.product.merchantVacationMode);
   const subtotal = bagSubtotalMinor(cart) / 100;
   const currentMerchantName = cart[0]?.product?.merchant || 'Store';
 
@@ -76,6 +80,7 @@ export default function BagScreen() {
                   </View>
 
                   <View style={styles.itemDetailsCol}>
+                    {(item.product.inStock === false || item.product.merchantVacationMode) && <Text style={{...UI.label,color:COLORS.badgeRed}}>Unavailable</Text>}
                     <Text style={styles.itemName} numberOfLines={2}>
                       {item.product.name}
                     </Text>
@@ -151,12 +156,14 @@ export default function BagScreen() {
       {cart.length > 0 && (
         <View style={styles.bottomCheckoutBar}>
           <TouchableOpacity
-            style={styles.checkoutBtn}
+            accessibilityRole="button"
+            disabled={unavailable}
+            style={[styles.checkoutBtn,unavailable && {backgroundColor:COLORS.textSecondary}]}
             activeOpacity={0.88}
             onPress={() => navigate('checkout-address')}
           >
             <Text style={styles.checkoutBtnText}>
-              Proceed to Checkout
+              {unavailable ? 'Remove unavailable items' : 'Proceed to Checkout'}
             </Text>
             <View style={styles.checkoutIconBadge}>
               <Ionicons name="arrow-forward" size={14} color={COLORS.emeraldPrimary} />
@@ -168,7 +175,7 @@ export default function BagScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -181,7 +188,7 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   merchantCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 16,
     padding: 12,
     flexDirection: 'row',
@@ -221,7 +228,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -238,7 +245,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   cartItemCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 12,
     flexDirection: 'row',
@@ -304,7 +311,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -324,7 +331,7 @@ const styles = StyleSheet.create({
     ...UI.iconButton, backgroundColor:'transparent',
   },
   cardContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -351,7 +358,7 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans-Medium',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
   },
   summaryValue: {
     fontSize: 13.5,
@@ -380,7 +387,7 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   bottomCheckoutBar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
@@ -393,7 +400,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   checkoutBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     flexDirection: 'row',
@@ -419,4 +426,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

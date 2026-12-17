@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
+import { themedSheet, useTheme } from '../../theme/Theme';
+import React, { useState, useEffect } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT, UI } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
+import { purchaseIds, shoppable } from '../../services/recommendations';
+import { fetchByIds } from '../../services/catalogService';
 import ProductShelf from '../../components/ProductShelf';
 
 function ProfileRow({ icon, title, onPress, detail }) {
+  const { COLORS } = useTheme();
+  const s = useStyles();
   return (
     <TouchableOpacity accessibilityRole="button" onPress={onPress} style={s.row}>
       <View style={s.symbol}>
@@ -20,10 +25,24 @@ function ProfileRow({ icon, title, onPress, detail }) {
 }
 
 export default function AccountScreen() {
-  const { user, isAuthenticated, signOut, orders, wishlist, unreadNotifsCount, recentlyViewed } = useApp();
+  const { COLORS, UI } = useTheme();
+  const s = useStyles();
+  const { user, isAuthenticated, signOut, orders, wishlist, unreadNotifsCount, recentlyViewed, searches, clearActivity, showToast } = useApp();
   const { navigate } = useNavigation();
   const [failed, setFailed] = useState(false);
   const [info, setInfo] = useState(false);
+  const [buyAgain, setBuyAgain] = useState([]);
+  const activeOrders = orders.filter(o => ['payment_confirmed','processing','in_transit'].includes(o.apiStatus));
+  const purchased = purchaseIds(orders).join(',');
+  useEffect(() => {
+    let current = true;
+    setBuyAgain([]);
+    if (purchased) fetchByIds(purchased.split(',')).then(items => {
+      if (current) setBuyAgain(items.filter(shoppable));
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [purchased]);
+  const { mode, changeMode } = useTheme();
   const initials = user.name
     .trim()
     .split(/\s+/)
@@ -63,10 +82,10 @@ export default function AccountScreen() {
                   style={StyleSheet.absoluteFill}
                 />
               ) : (
-                <Text style={UI.heading}>{initials}</Text>
+                <Text style={[UI.heading,{color: COLORS.onGold}]}>{initials}</Text>
               )
             ) : (
-              <Ionicons name="person-outline" size={28} color={COLORS.emeraldPrimary} />
+              <Ionicons name="person-outline" size={28} color={COLORS.onGold} />
             )}
           </View>
           <View style={{ flex: 1, gap: 4 }}>
@@ -122,6 +141,20 @@ export default function AccountScreen() {
           </TouchableOpacity>
         ))}
       </View>
+      {!isAuthenticated && <Text style={[UI.body,{marginHorizontal:18}]}>
+        Guest searches and recently viewed items stay in this session. Signing in carries over your bag and saved items.
+      </Text>}
+      {activeOrders.length > 0 && <Text style={s.group}>Active orders</Text>}
+      {activeOrders.slice(0, 3).map(order => <TouchableOpacity key={order.id} accessibilityRole="button"
+        style={s.delivery} onPress={() => navigate('order-tracking', {orderId: order.id})}>
+        <Ionicons name="cube-outline" size={24} color={COLORS.emeraldPrimary}/>
+        <View style={{flex:1}}>
+          <Text style={UI.label}>{order.status} · {order.merchantName}</Text>
+          <Text numberOfLines={1} style={UI.body}>{order.items.map(item => item.name).join(', ')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={COLORS.emeraldPrimary}/>
+      </TouchableOpacity>)}
+      <ProductShelf title="Buy again" products={buyAgain}/>
       <ProductShelf
         title="Recently viewed"
         products={recentlyViewed}
@@ -129,6 +162,11 @@ export default function AccountScreen() {
           navigate('category', { categorySlug: 'all', view: 'listing', discoveryMode: 'recently-viewed' })
         }
       />
+      {(recentlyViewed.length > 0 || searches.length > 0) && <TouchableOpacity
+        accessibilityRole="button" style={{padding:16, alignSelf:'flex-start'}}
+        onPress={() => { clearActivity(); showToast('Searches and recently viewed items cleared'); }}>
+        <Text style={UI.label}>Clear browsing activity</Text>
+      </TouchableOpacity>}
       <Text style={s.group}>Your account</Text>
       <View style={s.list}>
         <ProfileRow
@@ -147,6 +185,14 @@ export default function AccountScreen() {
           title="Privacy & security"
           onPress={() => navigate('account-privacy')}
         />
+      </View>
+      <Text style={s.group}>Appearance on this device</Text>
+      <View style={s.appearance}>
+        {['system','light','dark'].map(value => <TouchableOpacity key={value} accessibilityRole="radio"
+          accessibilityState={{checked: mode === value}} style={[s.mode, mode === value && {backgroundColor:COLORS.brand}]}
+          onPress={() => changeMode(value)}>
+          <Text style={mode === value ? UI.actionText : UI.label}>{value[0].toUpperCase()+value.slice(1)}</Text>
+        </TouchableOpacity>)}
       </View>
       <Text style={s.group}>Help & support</Text>
       <View style={s.list}>
@@ -185,7 +231,7 @@ export default function AccountScreen() {
     </ScrollView>
   );
 }
-const s = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   head: {
     paddingHorizontal: 16,
     minHeight: 64,
@@ -203,7 +249,7 @@ const s = StyleSheet.create({
     backgroundColor: COLORS.badgeRed,
   },
   hero: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     marginHorizontal: 16,
     borderRadius: 22,
     padding: 18,
@@ -220,7 +266,7 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   name: { fontFamily: FONT.heavy, color: COLORS.white, fontSize: 19, letterSpacing: -0.5 },
-  meta: { ...UI.body, fontSize: 13, lineHeight: 19, color: '#DFEEE6' },
+  meta: { ...UI.body, fontSize: 13, lineHeight: 19, color: COLORS.textOnDark },
   actions: { flexDirection: 'row', gap: 10 },
   signIn: { ...UI.action, flex: 1, minHeight: 46, paddingHorizontal: 4, backgroundColor: COLORS.highlight },
   register: {
@@ -231,6 +277,9 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#72998C',
   },
+  appearance: {...UI.surface,marginHorizontal:16,padding:4,flexDirection:'row'},
+  mode: {flex:1,minHeight:46,justifyContent:'center',alignItems:'center',borderRadius:14},
+  delivery: {...UI.surface,padding:15,flexDirection:'row',marginHorizontal:16,marginBottom:8,alignItems:'center',gap:12},
   shortcuts: { flexDirection: 'row', gap: 9, margin: 16 },
   shortcut: { ...UI.surface, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 86 },
   group: { ...UI.heading, marginHorizontal: 16, marginTop: 9, marginBottom: 12, fontSize: 17 },
@@ -240,4 +289,4 @@ const s = StyleSheet.create({
   rowTitle: { ...UI.label, color: COLORS.textPrimary, fontSize: 14, flex: 1 },
   detail: { ...UI.label, color: COLORS.goldDark },
   logout: { ...UI.action, backgroundColor: 'transparent' },
-});
+}));

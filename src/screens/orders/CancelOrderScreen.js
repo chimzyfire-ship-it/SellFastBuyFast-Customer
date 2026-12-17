@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,11 +11,13 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CancelOrderScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { cancelOrder } = useApp();
   const { currentRoute, goBack } = useNavigation();
 
@@ -99,7 +102,7 @@ export default function CancelOrderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -125,7 +128,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     padding: 16,
     borderRadius: 14,
     marginBottom: 10,
@@ -149,7 +152,7 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   textArea: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.surface,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -171,4 +174,4 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontFamily: FONT.semi, fontSize: 15,
   },
-});
+}));

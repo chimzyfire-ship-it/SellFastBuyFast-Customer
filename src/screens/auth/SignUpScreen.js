@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -8,12 +9,14 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI, FONT } from '../../theme/colors';
+import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 import AuthLayout from '../../components/auth/AuthLayout';
 
 export default function SignUpScreen() {
+  const { COLORS } = useTheme();
+  const styles = useStyles();
   const { signUp } = useApp();
   const { navigate } = useNavigation();
 
@@ -29,14 +32,14 @@ export default function SignUpScreen() {
 
   const getPasswordStrength = () => {
     if (!password) return null;
-    if (password.length < 6) return { level: 'Weak', color: '#D9453B', width: '33%' };
+    if (password.length < 6) return { level: 'Weak', color: COLORS.badgeRed, width: '33%' };
     if (password.length < 8 || !/\d/.test(password)) return { level: 'Fair', color: COLORS.goldDark, width: '66%' };
-    return { level: 'Strong', color: '#2D8A68', width: '100%' };
+    return { level: 'Strong', color: COLORS.successGreen, width: '100%' };
   };
 
   const strength = getPasswordStrength();
 
-  const validateForm = () => {
+  const validateForm = (field) => {
     const newErrors = {};
 
     if (!name.trim()) {
@@ -70,7 +73,8 @@ export default function SignUpScreen() {
       newErrors.agreed = 'Please accept Terms & Privacy Policy';
     }
 
-    setErrors(newErrors);
+    if (field) setErrors(previous => ({ ...previous, [field]: newErrors[field] }));
+    else setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -80,7 +84,8 @@ export default function SignUpScreen() {
 
     try {
       const res = await signUp(name, email, phone, password);
-      if (res?.success !== false) {
+      if (!res?.success) setErrors({email: res?.error || 'Could not create your account.'});
+      else {
         navigate(res.requiresEmailConfirmation ? 'auth-signin' : 'home');
       }
     } finally {
@@ -118,7 +123,7 @@ export default function SignUpScreen() {
               placeholderTextColor={COLORS.textMuted}
               value={name}
               onFocus={() => setFocusedField('name')}
-              onBlur={() => setFocusedField(null)}
+              onBlur={() => { setFocusedField(null); validateForm('name'); }}
               onChangeText={(val) => {
                 setName(val);
                 if (errors.name) setErrors({ ...errors, name: null });
@@ -129,7 +134,7 @@ export default function SignUpScreen() {
           {errors.name && (
             <View style={styles.errorRow}>
               <Ionicons name="alert-circle" size={13} color={COLORS.badgeRed} />
-              <Text style={styles.errorText}>{errors.name}</Text>
+              <Text accessibilityRole="alert" style={styles.errorText}>{errors.name}</Text>
             </View>
           )}
         </View>
@@ -157,7 +162,7 @@ export default function SignUpScreen() {
               placeholderTextColor={COLORS.textMuted}
               value={email}
               onFocus={() => setFocusedField('email')}
-              onBlur={() => setFocusedField(null)}
+              onBlur={() => { setFocusedField(null); validateForm('email'); }}
               onChangeText={(val) => {
                 setEmail(val);
                 if (errors.email) setErrors({ ...errors, email: null });
@@ -169,7 +174,7 @@ export default function SignUpScreen() {
           {errors.email && (
             <View style={styles.errorRow}>
               <Ionicons name="alert-circle" size={13} color={COLORS.badgeRed} />
-              <Text style={styles.errorText}>{errors.email}</Text>
+              <Text accessibilityRole="alert" style={styles.errorText}>{errors.email}</Text>
             </View>
           )}
         </View>
@@ -197,7 +202,7 @@ export default function SignUpScreen() {
               placeholderTextColor={COLORS.textMuted}
               value={phone}
               onFocus={() => setFocusedField('phone')}
-              onBlur={() => setFocusedField(null)}
+              onBlur={() => { setFocusedField(null); validateForm('phone'); }}
               onChangeText={(val) => {
                 setPhone(val);
                 if (errors.phone) setErrors({ ...errors, phone: null });
@@ -208,7 +213,7 @@ export default function SignUpScreen() {
           {errors.phone && (
             <View style={styles.errorRow}>
               <Ionicons name="alert-circle" size={13} color={COLORS.badgeRed} />
-              <Text style={styles.errorText}>{errors.phone}</Text>
+              <Text accessibilityRole="alert" style={styles.errorText}>{errors.phone}</Text>
             </View>
           )}
         </View>
@@ -236,7 +241,7 @@ export default function SignUpScreen() {
               placeholderTextColor={COLORS.textMuted}
               value={password}
               onFocus={() => setFocusedField('password')}
-              onBlur={() => setFocusedField(null)}
+              onBlur={() => { setFocusedField(null); validateForm('password'); }}
               onChangeText={(val) => {
                 setPassword(val);
                 if (errors.password) setErrors({ ...errors, password: null });
@@ -270,7 +275,7 @@ export default function SignUpScreen() {
           {errors.password && (
             <View style={styles.errorRow}>
               <Ionicons name="alert-circle" size={13} color={COLORS.badgeRed} />
-              <Text style={styles.errorText}>{errors.password}</Text>
+              <Text accessibilityRole="alert" style={styles.errorText}>{errors.password}</Text>
             </View>
           )}
         </View>
@@ -296,7 +301,7 @@ export default function SignUpScreen() {
           {errors.agreed && (
             <View style={styles.errorRow}>
               <Ionicons name="alert-circle" size={13} color={COLORS.badgeRed} />
-              <Text style={styles.errorText}>{errors.agreed}</Text>
+              <Text accessibilityRole="alert" style={styles.errorText}>{errors.agreed}</Text>
             </View>
           )}
         </View>
@@ -332,7 +337,7 @@ export default function SignUpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   formContainer: {
     gap: 13,
   },
@@ -347,7 +352,7 @@ const styles = StyleSheet.create({
   inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
   inputWrapperFocused: {
     borderColor: COLORS.emeraldPrimary,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     shadowColor: COLORS.emeraldPrimary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -356,7 +361,7 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: COLORS.badgeRed,
-    backgroundColor: '#FFF8F8',
+    backgroundColor: COLORS.warningSurface,
   },
   inputIconBox: {
     width: 24,
@@ -384,7 +389,7 @@ const styles = StyleSheet.create({
   strengthBarBg: {
     flex: 1,
     height: 4,
-    backgroundColor: '#EBE7DD',
+    backgroundColor: COLORS.borderLight,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -419,13 +424,13 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 1.5,
     borderColor: '#C7C2B6',
-    backgroundColor: '#FAF9F5',
+    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
   },
   checkboxActive: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     borderColor: COLORS.emeraldPrimary,
   },
   checkboxError: {
@@ -465,7 +470,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#EBE6DC',
+    borderTopColor: COLORS.borderLight,
   },
   footerText: {
     fontFamily: FONT.medium, fontSize: 13.5,
@@ -475,4 +480,4 @@ const styles = StyleSheet.create({
     fontFamily: FONT.heavy, fontSize: 13.5,
     color: COLORS.emeraldPrimary,
   },
-});
+}));

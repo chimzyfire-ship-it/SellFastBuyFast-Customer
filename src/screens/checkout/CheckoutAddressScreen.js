@@ -1,3 +1,4 @@
+import { themedSheet, useTheme } from '../../theme/Theme';
 import CheckoutSteps from '../../components/CheckoutSteps';
 import React from 'react';
 import {
@@ -9,11 +10,13 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, UI } from '../../theme/colors';
+
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
 
 export default function CheckoutAddressScreen() {
+  const { COLORS, UI } = useTheme();
+  const styles = useStyles();
   const { addresses, selectedAddressId, setSelectedAddressId } = useApp();
   const { navigate, goBack } = useNavigation();
 
@@ -60,6 +63,8 @@ export default function CheckoutAddressScreen() {
             return (
               <TouchableOpacity
                 key={item.id}
+                accessibilityRole="radio"
+                accessibilityState={{checked: isSelected}}
                 style={[
                   styles.addressCard,
                   isSelected && styles.addressCardSelected,
@@ -86,13 +91,13 @@ export default function CheckoutAddressScreen() {
 
                 <View style={styles.cardBody}>
                   <View style={styles.recipientRow}>
-                    <Ionicons name="person-outline" size={14} color="#5C6057" />
+                    <Ionicons name="person-outline" size={14} color={COLORS.textSecondary} />
                     <Text style={styles.recipientName}>{item.recipient}</Text>
                     <Text style={styles.recipientPhone}>• {item.phone}</Text>
                   </View>
 
                   <View style={styles.locationRow}>
-                    <Ionicons name="location-outline" size={14} color="#5C6057" style={styles.locIcon} />
+                    <Ionicons name="location-outline" size={14} color={COLORS.textSecondary} style={styles.locIcon} />
                     <Text style={styles.addressStreet}>{item.street}, {item.city}, {item.state}</Text>
                   </View>
                 </View>
@@ -130,7 +135,7 @@ export default function CheckoutAddressScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -161,7 +166,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   addressCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -207,7 +212,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
   },
   cardTitle: {
     fontSize: 14.5,
@@ -218,7 +223,7 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   defaultPill: {
-    backgroundColor: '#FAF7F0',
+    backgroundColor: COLORS.warmSurface,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
@@ -236,7 +241,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   recipientRow: {
-    flexWrap:'wrap',
+    flexWrap: 'wrap',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -264,7 +269,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontFamily: 'PlusJakartaSans-Regular',
-    color: '#5C6057',
+    color: COLORS.textSecondary,
     lineHeight: 18,
   },
   newAddressBtn: {
@@ -272,11 +277,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1.5,
-    borderColor: '#D8D4CA',
+    borderColor: COLORS.borderLight,
     borderStyle: 'dashed',
     marginTop: 14,
   },
@@ -294,7 +299,7 @@ const styles = StyleSheet.create({
     color: COLORS.emeraldPrimary,
   },
   bottomBar: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.borderLight,
     paddingHorizontal: 20,
@@ -307,7 +312,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   continueBtn: {
-    backgroundColor: COLORS.emeraldPrimary,
+    backgroundColor: COLORS.brand,
     height: 52,
     borderRadius: 15,
     flexDirection: 'row',
@@ -333,4 +338,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));
