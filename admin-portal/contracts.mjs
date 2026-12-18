@@ -15,14 +15,14 @@ export const SECTIONS = {
     title: "Overview",
     group: "Workspace",
     icon: "grid",
-    description: "The marketplace at a glance. The work that matters next.",
+    description: "Check daily orders and review outstanding work.",
   },
   merchants: {
     title: "Merchants",
     group: "Marketplace",
     icon: "store",
     roles: [...ops, "security_admin"],
-    description: "Review business identity and manage selling eligibility.",
+    description: "Verify applications, review store details and manage selling access.",
     statuses: ["in_review", "registered", "not_registered", "suspended"],
   },
   catalogue: {
@@ -30,7 +30,7 @@ export const SECTIONS = {
     group: "Marketplace",
     icon: "box",
     roles: [...ops, "catalogue_moderator"],
-    description: "Review every detail before a listing reaches shoppers.",
+    description: "Review product submissions, check stock and manage published listings.",
     statuses: [
       "pending_approval",
       "published",
@@ -44,7 +44,7 @@ export const SECTIONS = {
     group: "Marketplace",
     icon: "truck",
     roles: care,
-    description: "Follow the order journey and resolve delivery exceptions.",
+    description: "Track payments, packing and delivery. Open an order to investigate a delay.",
     statuses: [
       "pending_payment",
       "payment_confirmed",
@@ -62,7 +62,7 @@ export const SECTIONS = {
     group: "Customer care",
     icon: "users",
     roles: care,
-    description: "The customer context behind each order and conversation.",
+    description: "Find a shopper’s orders, support requests and account status.",
     statuses: ["active", "restricted", "deletion_requested"],
   },
   returns: {
@@ -70,7 +70,7 @@ export const SECTIONS = {
     group: "Customer care",
     icon: "return",
     roles: care,
-    description: "Evidence, merchant response, and a clear next step.",
+    description: "Review evidence, record decisions and confirm returned items.",
     statuses: [
       "requested",
       "approved",
@@ -85,7 +85,7 @@ export const SECTIONS = {
     group: "Customer care",
     icon: "shield",
     roles: care,
-    description: "Bring both sides together for a documented decision.",
+    description: "Compare evidence from the shopper and merchant before recording a decision.",
     statuses: [
       "open",
       "under_review",
@@ -99,7 +99,7 @@ export const SECTIONS = {
     group: "Customer care",
     icon: "message",
     roles: care,
-    description: "Every conversation, connected to its customer and order.",
+    description: "Reply to shoppers, assign tickets and review linked orders.",
     statuses: ["open", "pending", "resolved", "closed"],
   },
   refunds: {
@@ -107,7 +107,7 @@ export const SECTIONS = {
     group: "Finance",
     icon: "return",
     roles: finance,
-    description: "Review adjustments and track provider-confirmed outcomes.",
+    description: "Check refund requests and payment provider updates.",
     statuses: ["review_required", "initialized", "successful", "failed"],
   },
   payouts: {
@@ -115,7 +115,7 @@ export const SECTIONS = {
     group: "Finance",
     icon: "wallet",
     roles: finance,
-    description: "Review eligible balances with separation of duties.",
+    description: "Review merchant balances and track transfer requests.",
     statuses: [
       "pending_approval",
       "approved",
@@ -132,13 +132,13 @@ export const SECTIONS = {
     icon: "scale",
     roles: finance,
     description:
-      "Investigate differences between provider events and the ledger.",
+      "Match payment provider records with ledger entries and investigate differences.",
     statuses: ["unmatched", "investigating", "recheck_pending", "matched"],
   },
   content: {
     title: "Storefront content",
     group: "Platform",
-    icon: "grid",
+    icon: "image",
     roles: ops,
     description:
       "Manage campaigns and category placements for the customer app.",
@@ -149,21 +149,21 @@ export const SECTIONS = {
     group: "Platform",
     icon: "key",
     roles: ["security_admin"],
-    description: "Give each operator the access their work requires.",
-    statuses: ["invited", "active", "revoked"],
+    description: "Invite staff, change roles and revoke access.",
+    statuses: ["invited", "active", "expired", "revoked"],
   },
   audit: {
     title: "Audit trail",
     group: "Platform",
     icon: "list",
     roles: [...ops, "security_admin"],
-    description: "Read the history behind every operational decision.",
+    description: "Find who changed a record, what changed and when.",
   },
   settings: {
     title: "Workspace settings",
     group: "Platform",
     icon: "settings",
-    description: "Your preferences, session security, and service connections.",
+    description: "Manage your session, display preferences and service connections.",
   },
 };
 const command = (
@@ -450,7 +450,7 @@ export function canAct(key, record, viewer) {
 }
 export const human = (v) =>
   String(v ?? "")
-    .replaceAll("_", " ")
+    .replace(/[_.]+/g, " ")
     .replace(/^./, (c) => c.toUpperCase());
 export function money(value) {
   if (value === null || value === undefined || value === "") return "—";

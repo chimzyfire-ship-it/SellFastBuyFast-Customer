@@ -13,7 +13,7 @@ cp config.example.js config.local.js
 npm start
 ```
 
-Open `http://127.0.0.1:4174`. There is no dependency installation or build step. The Supabase browser client is vendored from the workspace's installed `@supabase/supabase-js` 2.109.0 package, with its license in `lib/`. The identity client is served locally; Google Fonts is optional and has system-font fallbacks.
+Open `http://127.0.0.1:4174`. There is no dependency installation or build step. The Supabase browser client is vendored from the workspace's installed `@supabase/supabase-js` 2.109.0 package, with its license in `lib/`. The portal serves its identity client and Plus Jakarta Sans fonts locally. See the [font license](assets/fonts/LICENSE_FONT).
 
 A configured Supabase account alone does **not** open the workspace: `GET /v1/admin/me` must return verified staff roles. The Core API implements the `/v1/admin` router. Apply the admin database migrations and configure the API and worker before connecting the portal. See [backend delivery and rollout](../docs/operations/admin-operations-integration.md).
 
@@ -32,8 +32,13 @@ npm run check
 npm test
 ```
 
-Tests cover contracts, role boundaries, safe formatting, API headers and failures, all workspace rendering paths, decision dialogs, and retry/conflict handling. Isolated test harnesses are confined to `tests/` and are not loaded by the product. Browser rendering and authenticated end-to-end testing require an available browser and the real admin endpoints; neither is represented as passing by these tests.
+Tests cover contracts, role boundaries, safe formatting, API headers and failures, all workspace rendering paths, decision dialogs, and retry/conflict handling. Isolated test harnesses are confined to `tests/` and are not loaded by the product. For a browser walkthrough, use the [shared checkout sandbox](../README.md#shared-checkout-sandbox). It provides simulated sign-in, payment and delivery rates with an isolated database.
 
-Implementation verification on 2026-09-05: 55 automated checks passed, JavaScript syntax checks passed, and `git diff --check` passed. The browser runtime reported no available browser, so visual/responsive and live authenticated acceptance checks remain outstanding. The Vercel deployment excludes tests, handoff documents, and local configuration files.
+1. Complete the shopper checkout and accept the order in the merchant portal.
+2. In the admin overview, check the order total and open the recent order. Check Items & delivery, the linked listing, the merchant and the customer.
+3. Add an internal note and assign the order. Open a support ticket from the shopper account and verify that only the public reply reaches the shopper.
+4. Check the work queue, search with Ctrl or Command + K, and filter and export the orders page. Overview counts follow the current staff permissions. Times and calendar days use West Africa Time.
+
+The Vercel deployment excludes tests, handoff documents, and local configuration files.
 
 Production deployment (2026-09-06): https://sell-fast-buy-fast-admin.vercel.app. The Core API and migrations are deployed and scheduled maintenance is healthy. [Current release status](../docs/operations/nonpayment-release.md) identifies the owner-admin setup status and remaining email-provider and carrier configuration.

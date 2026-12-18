@@ -24,7 +24,7 @@ function adapt(database: any): Database {
 
 export async function isolatedDatabase() {
   const pg = new PGlite({ extensions: { citext, pgcrypto, uuid_ossp } });
-  await pg.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;
+  await pg.exec(`SET TIME ZONE 'UTC'; CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;
  CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}');
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS
  $$SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;

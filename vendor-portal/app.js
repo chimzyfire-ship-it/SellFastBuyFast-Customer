@@ -833,16 +833,12 @@ function renderSplashHtml() {
 }
 
 function dismissSplash() {
+  // Sign-in can redraw the workspace while the previous splash is fading.
+  state.splashActive = false;
   const splashEl = document.getElementById('app-splash');
-  if (splashEl) {
-    splashEl.classList.add('fade-out');
-    setTimeout(() => {
-      splashEl.remove();
-      state.splashActive = false;
-    }, 500);
-  } else {
-    state.splashActive = false;
-  }
+  if (!splashEl) return;
+  splashEl.classList.add('fade-out');
+  setTimeout(() => splashEl.remove(), 500);
 }
 
 /* ==========================================================================

@@ -197,7 +197,9 @@ export async function listRecords(
   if (input.q) {
     const term = "%" + input.q.replace(/[\\%_]/g, "\\$&") + "%";
     conditions.push(
-      sql`concat_ws(' ',w.id::text,w.record->>'name',w.record->>'title',w.record->>'subject',w.record->>'reference',w.record->>'email',w.record->>'merchantName',w.record->>'customerName',w.record->>'actorName') ilike ${term}`,
+      sql`concat_ws(' ',w.id::text,w.record->>'name',w.record->>'title',w.record->>'subject',w.record->>'reference',w.record->>'email',w.record->>'merchantName',w.record->>'customerName',w.record->>'actorName',
+        w.record->>'sku',w.record->>'storeSlug',w.record->>'providerReference',w.record->>'trackingNumber',
+        w.record->>'merchantId',w.record->>'customerId',w.record->>'orderId',w.record->>'resourceId') ilike ${term}`,
     );
   }
   if (cursor)
@@ -275,7 +277,10 @@ export async function detailRecord(section: string, id: string, actor: Actor) {
       pricing_policy_version as "policyVersion" from orders where id=${id}`);
     data.pricing = pricing;
     data.items = await query(
-      sql`select id,product_title as name,variant_title as "variantName",quantity,total_minor::text as "totalMinor" from order_lines where order_id=${id} order by created_at,id`,
+      sql`select l.id,v.product_id as "productId",l.product_title as name,l.variant_title as "variantName",
+        l.quantity,l.total_minor::text as "totalMinor"
+        from order_lines l join product_variants v on v.id=l.variant_id
+        where l.order_id=${id} order by l.created_at,l.id`,
     );
     data.tracking = await query(
       sql`select e.id,e.status as title,e.note,e.occurred_at as "createdAt" from shipment_events e join shipments s on s.id=e.shipment_id where s.order_id=${id} order by e.occurred_at,e.id`,
