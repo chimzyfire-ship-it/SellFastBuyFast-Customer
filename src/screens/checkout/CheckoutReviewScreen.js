@@ -1,3 +1,4 @@
+import { sharedSandbox } from '../../services/checkoutService';
 import { themedSheet, useTheme } from '../../theme/Theme';
 import CheckoutSteps from '../../components/CheckoutSteps';
 import React from 'react';
@@ -192,7 +193,7 @@ export default function CheckoutReviewScreen() {
           onPress={handlePayPress}
         >
           <Ionicons name="construct-outline" size={16} color={COLORS.goldAccent} />
-          <Text style={styles.payBtnText}>{process.env.EXPO_PUBLIC_PAYMENT_MODE === 'paystack' ? 'Pay' : 'Payment demo'} ₦ {total.toLocaleString()}</Text>
+          <Text style={styles.payBtnText}>{sharedSandbox ? 'Test payment' : process.env.EXPO_PUBLIC_PAYMENT_MODE === 'paystack' ? 'Pay' : 'Payment demo'} ₦ {total.toLocaleString()}</Text>
           <View style={styles.btnIconBadge}>
             <Ionicons name="arrow-forward" size={14} color={COLORS.emeraldPrimary} />
           </View>

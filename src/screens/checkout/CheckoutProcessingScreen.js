@@ -1,3 +1,4 @@
+import { sharedSandbox } from '../../services/checkoutService';
 import { themedSheet, useTheme } from '../../theme/Theme';
 import { FONT } from '../../theme/colors';
 import React, { useEffect, useState } from 'react';
@@ -62,7 +63,7 @@ function LiveCheckoutProcessing() {
   const { clearCart, refreshOrders } = useApp();
   const { currentRoute, reset } = useNavigation();
   const { paymentRef, orderId } = currentRoute.params || {};
-  const [statusText, setStatusText] = useState('Confirming payment with Paystack...');
+  const [statusText, setStatusText] = useState(sharedSandbox ? 'Confirming test order…' : 'Confirming payment with Paystack...');
 
   useEffect(() => {
     let cancelled = false;

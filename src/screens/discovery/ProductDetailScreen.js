@@ -133,7 +133,7 @@ function ProductDetails({ listing, stale }) {
   const galleryWidth = Math.min(Math.max(width - 32, 280), 560);
   const galleryHeight = Math.min(Math.max(width * 0.82, 265), 430);
   const galleryRef = useRef(null);
-  const { wishlist, toggleWishlist, addToCart, user, addresses, selectedAddressId, recordRecentlyViewed } = useApp();
+  const { wishlist, toggleWishlist, cart, addToCart, user, addresses, selectedAddressId, recordRecentlyViewed } = useApp();
   const { goBack, navigate, openModal } = useNavigation();
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
   const [variantId, setVariantId] = useState(listing.defaultVariantId || variants[0]?.id || null);
@@ -225,7 +225,9 @@ function ProductDetails({ listing, stale }) {
 
   const handleAddToBag = () => addToCart(product, selectedColor, selectedSize, false, effectiveQuantity);
   const handleBuyNow = () => {
-    if (addToCart(product, selectedColor, selectedSize, false, effectiveQuantity, {notify:false})) navigate('bag');
+    if (!addToCart(product, selectedColor, selectedSize, false, effectiveQuantity, { notify: false })) return;
+    // Review existing items before including them in this purchase.
+    navigate(cart.length ? 'bag' : 'checkout-address');
   };
 
   const handleShare = async () => {
@@ -250,6 +252,7 @@ function ProductDetails({ listing, stale }) {
   return (
     <View style={styles.screen}>
         <ScrollView
+          style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
@@ -453,6 +456,9 @@ function ProductDetails({ listing, stale }) {
                 <Text style={styles.helperText}>Item subtotal</Text>
                 <Text style={styles.subtotalValue}>{formatNaira(subtotalMinor)}</Text>
               </View>
+              <TouchableOpacity accessibilityRole="button" onPress={handleBuyNow} style={UI.action}>
+                <Text style={UI.actionText}>Buy now · {formatNaira(subtotalMinor)}</Text>
+              </TouchableOpacity>
             </View>}
 
             {!isUnavailable && <View style={styles.card}>

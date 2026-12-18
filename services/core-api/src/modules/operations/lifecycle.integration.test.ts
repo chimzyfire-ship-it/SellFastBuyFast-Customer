@@ -1,14 +1,8 @@
+import { isolatedDatabase } from "./isolatedDatabase.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import express from "express";
-import { readFile, readdir } from "node:fs/promises";
-import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
-import { citext } from "@electric-sql/pglite/contrib/citext";
-import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
-import { drizzle } from "drizzle-orm/pglite";
 import { sql } from "drizzle-orm";
 import { db, withDatabase, Database, closeDatabase } from "../../db/client.js";
 import { createApp } from "../../app.js";
@@ -24,51 +18,16 @@ import {
 } from "../../workers/workers.js";
 import { leasedJob, validRunnerSecret } from "./runtime.js";
 const id = () => crypto.randomUUID();
-function adapt(database: any): Database {
-  return new Proxy(database, {
-    get(target, key) {
-      if (key === "execute")
-        return async (statement: any) => (await target.execute(statement)).rows;
-      if (key === "transaction")
-        return async (fn: any) =>
-          target.transaction((tx: any) => fn(adapt(tx)));
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  }) as Database;
-}
-
 test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
-  const pg = new PGlite({ extensions: { citext, pgcrypto, uuid_ossp } });
+  const { pg, database, existingFashion } = await isolatedDatabase();
   t.after(async () => {
     await pg.close();
     await closeDatabase();
   });
-  await pg.exec(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;
- CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}');
- CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS
- $$SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
- GRANT USAGE ON SCHEMA auth TO authenticated;
- ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon, authenticated;
- CREATE SCHEMA storage;CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
-  const migrations = path.resolve(
-    __dirname,
-    "../../../../../supabase/migrations",
-  );
-  const existingFashion = id();
-  for (const file of (await readdir(migrations))
-    .filter((f) => f.endsWith(".sql"))
-    .sort()) {
-    if (file === '20261002000001_seed_category_taxonomy.sql') {
-      await pg.query("insert into categories(id, name, slug) values ($1, 'Fashion', 'fashion')", [existingFashion]);
-    }
-    await pg.exec(await readFile(path.join(migrations, file), "utf8"));
-  }
   await t.test('Taxonomy seed attaches dresses to the existing Fashion category', async () => {
     const result = await pg.query('select parent_id from categories where slug = $1', ['dresses']);
     assert.deepEqual(result.rows, [{ parent_id: existingFashion }]);
   });
-  const database = adapt(drizzle(pg));
   await withDatabase(database, async () => {
     config.admin.cursorSecret = "isolated-test-cursor-secret-at-least32";
     config.admin.requireMfa = true;
@@ -353,6 +312,12 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal((await visible()).dimensionsCm, 'wrong dimensions');
       assert.equal((await request('/v1/catalog/products/' + productId, null)).status, 200);
       await db.execute(sql`update merchants set registration_state='registered' where id=${merchant}`);
+      const home = await request('/v1/catalog/products?pageSize=24&sortBy=recommended&inStock=true', null);
+      assert.equal(home.status, 200);
+      assert.ok(home.body.data.items.some((item: any) => item.id === productId));
+      for (const item of home.body.data.items) {
+        assert.ok(!item.merchantVacationMode && item.variants.some((v: any) => v.availableQuantity > 0));
+      }
       const mediaId = created.body.data.media[0].id;
       const changed = await request(`/v1/catalog-management/media/${mediaId}`, merchantUser, 'PATCH', {mediaUrl: imageUrl + '?replacement=1'});
       assert.equal(changed.status, 200, JSON.stringify(changed.body));
@@ -783,6 +748,7 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
         return result.body.data.items.map((item: { id: string }) => item.id);
       };
       assert.deepEqual(await lookup('q=CATALOGUE%20dre'), [dress]);
+      assert.deepEqual(await lookup('q=CATALOGUE%20dre&inStock=true&sortBy=recommended'), []);
       assert.ok((await lookup('q=Lifecycle%20Store')).includes(dress));
       assert.deepEqual(await lookup('q=Catalogue&merchantId=' + merchant), [coat, dress, jacket].sort());
       assert.deepEqual(await lookup('q=Catalogue&merchantId=' + id()), []);
@@ -963,6 +929,13 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       const verify = () => request('/v1/payments/verify/' + reference, buyer);
       assert.equal((await verify()).body.data.status, 'payment_confirmed');
       assert.equal((await verify()).body.data.alreadyProcessed, true);
+      const merchantQueue = await request('/v1/fulfilment/merchant/' + merchant + '/orders', merchantUser);
+      const staffOrder = await request('/v1/admin/orders/' + orderId, ops);
+      assert.equal(staffOrder.status, 200, JSON.stringify(staffOrder.body));
+      assert.equal(staffOrder.body.data.record.id, orderId);
+      assert.equal(staffOrder.body.data.record.status, 'payment_confirmed');
+      assert.equal(merchantQueue.body.data.find((o: any) => o.id === orderId).status, 'payment_confirmed');
+      assert.equal((await request('/v1/admin/orders/' + orderId, buyer)).status, 403);
       assert.equal((await request('/v1/orders/' + orderId, buyer)).body.data.paymentReference, reference);
       await db.execute(sql`update orders set status='delivered',return_window_ends_at=now() where id=${orderId}`);
       await db.execute(sql`insert into shipments(order_id,status,delivered_at) values (${orderId},'delivered',now())`);

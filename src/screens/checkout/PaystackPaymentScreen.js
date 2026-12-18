@@ -1,3 +1,4 @@
+import { sharedSandbox } from '../../services/checkoutService';
 import { themedSheet, useTheme } from '../../theme/Theme';
 import { FONT } from '../../theme/colors';
 import AppModal from '../../components/AppModal';
@@ -99,6 +100,10 @@ export default function PaystackPaymentScreen() {
         return;
       }
       const checkout = await createCheckout(cart, address, quote.id);
+      if (sharedSandbox) {
+        continueVerification(checkout);
+        return;
+      }
       let authorizationUrl = checkout.paymentAuthorizationUrl;
       let reference = checkout.reference;
       if (!authorizationUrl) {
@@ -134,7 +139,7 @@ export default function PaystackPaymentScreen() {
           <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" style={styles.closeButton} onPress={closeModal} disabled={busy}>
             <Ionicons name="close" size={22} color="#FFFFFF" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>{PAYMENTS_DEFERRED ? 'Payment Demo' : 'Secure Paystack Checkout'}</Text>
+          <Text style={styles.headerTitle}>{sharedSandbox ? 'Test checkout' : PAYMENTS_DEFERRED ? 'Payment Demo' : 'Secure Paystack Checkout'}</Text>
           <View style={styles.lockBadge}>
             <Ionicons name="lock-closed" size={14} color={COLORS.goldAccent} />
           </View>
@@ -152,9 +157,9 @@ export default function PaystackPaymentScreen() {
               <Ionicons name="open-outline" size={24} color={COLORS.emeraldPrimary} />
             </View>
             <View style={styles.providerCopy}>
-              <Text style={styles.providerTitle}>{PAYMENTS_DEFERRED ? 'Demo checkout' : 'Payment opens on Paystack'}</Text>
+              <Text style={styles.providerTitle}>{sharedSandbox ? 'Shared test order' : PAYMENTS_DEFERRED ? 'Demo checkout' : 'Payment opens on Paystack'}</Text>
               <Text style={styles.providerText}>
-                {PAYMENTS_DEFERRED
+                {sharedSandbox ? 'This order will appear in the local merchant and admin portals. No money will be charged.' : PAYMENTS_DEFERRED
                   ? 'No money will be charged. This is a preview of checkout.'
                   : "Choose an available payment method on Paystack and return here for confirmation."}
               </Text>
@@ -164,7 +169,7 @@ export default function PaystackPaymentScreen() {
           <View style={styles.noteCard}>
             <Ionicons name="calculator-outline" size={18} color={COLORS.goldDark} />
             <Text style={styles.noteText}>
-              {PAYMENTS_DEFERRED
+              {sharedSandbox ? 'This order will appear in the local merchant and admin portals. No money will be charged.' : PAYMENTS_DEFERRED
                 ? 'Demo orders are for testing only. Stores will not fulfil them.'
                 : 'We’ll check stock, delivery and the total again before you pay.'}
             </Text>
@@ -190,7 +195,7 @@ export default function PaystackPaymentScreen() {
               <>
                 <Ionicons name="shield-checkmark" size={19} color={COLORS.goldAccent} />
                 <Text style={styles.payButtonText}>
-                  {PAYMENTS_DEFERRED ? 'Complete Demo Payment' : pendingPayment ? 'Reopen Paystack' : 'Continue to Paystack'}
+                  {sharedSandbox ? 'Simulate payment' : PAYMENTS_DEFERRED ? 'Complete Demo Payment' : pendingPayment ? 'Reopen Paystack' : 'Continue to Paystack'}
                 </Text>
                 <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
               </>
