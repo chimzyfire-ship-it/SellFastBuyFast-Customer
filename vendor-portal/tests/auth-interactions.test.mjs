@@ -1,4 +1,6 @@
 import test from 'node:test';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 test('Password toggle button switches input type without erasing typed value', () => {
@@ -394,40 +396,25 @@ test('Auth inputs are tracked and preserved even if renderAuthHtml is called', (
   assert.match(renderedHtml, /value="MySecretPass123!"/);
 });
 
-test('dismissSplash removes splash element from DOM without calling render()', async () => {
-  let renderCalled = false;
-  let elementRemoved = false;
-  let faded = false;
-  const mockElement = {
-    classList: {
-      add(cls) {
-        if (cls === 'fade-out') faded = true;
-      },
-    },
-    remove() {
-      elementRemoved = true;
-    },
-  };
-
+test('Fast sign-in cannot recreate the splash over merchant order controls during fade-out', () => {
+  const source = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const start = source.indexOf('function dismissSplash()');
   const state = { splashActive: true };
-  function render() {
-    renderCalled = true;
-  }
-
-  function dismissSplash() {
-    mockElement.classList.add('fade-out');
-    setTimeout(() => {
-      mockElement.remove();
-      state.splashActive = false;
-    }, 10);
-  }
-
-  dismissSplash();
-  assert.equal(faded, true);
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(elementRemoved, true);
-  assert.equal(state.splashActive, false);
-  assert.equal(renderCalled, false, 'dismissSplash must NOT invoke render()');
+  let finish;
+  let removed = false;
+  const splash = {
+    classList: { add: name => assert.equal(name, 'fade-out') },
+    remove() { removed = true; },
+  };
+  vm.runInNewContext(source.slice(start, source.indexOf('\n}', start) + 2) + '\ndismissSplash();', {
+    state,
+    document: { getElementById: () => splash },
+    setTimeout: callback => { finish = callback; },
+  });
+  assert.equal(state.splashActive, false, 'A redraw during the animation must omit the splash');
+  assert.equal(removed, false);
+  finish();
+  assert.equal(removed, true);
 });
 
 test('toggle-password prevents default on mousedown and syncs email & password values', () => {

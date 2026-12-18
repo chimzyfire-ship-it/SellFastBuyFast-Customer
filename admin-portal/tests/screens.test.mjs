@@ -66,7 +66,7 @@ function workspace() {
     .replace(/^import[\s\S]*?from "[^"\n]+";\n/gm, "")
     .replace(
       /boot\(\);\s*$/,
-      "globalThis.subject={state,overview,list,detail,renderSettings,authPage,commandDialog,contentDialog,accessDialog,mutate,endSession};",
+      "globalThis.subject={lagosInput,fromLagosInput,state,overview,list,detail,renderSettings,authPage,commandDialog,contentDialog,accessDialog,mutate,endSession};",
     );
   vm.runInContext(code, context);
   context.subject.state.viewer = {
@@ -175,6 +175,7 @@ test("Every command opens a reasoned confirmation with the correct record", () =
       elements.get("#dialog").innerHTML,
       /name="confirmed" required/,
     );
+    assert.doesNotMatch(elements.get("#dialog").innerHTML, /name="confirmed"[^>]*checked/);
     assert.ok(elements.get("#dialog").innerHTML.includes(ui.esc(a.label)));
   }
 });
@@ -249,4 +250,63 @@ test("Conflict blocks resubmission until the operator refreshes", async () => {
   assert.equal(submit.disabled, true);
   assert.equal(submit.textContent, "Refresh required");
   assert.equal(subject.state.notice, "");
+});
+
+test("Overview shows only permitted queues and orders with local dates and safe links", () => {
+  const {subject} = workspace();
+  const {state} = subject;
+  state.route = contracts.parseRoute("#/overview");
+  const data = {
+    metrics: [{section:"catalogue", label:"Published products", status:"published", value:2}],
+    queues: [{section:"support", label:"Open conversations", status:"open",count:1}],
+    activity: [],
+    orderDays: [{day:"2026-12-18",count:1}],
+    recentOrders: [{id:"order",reference:"ORD-1",merchantName:"<script>",totalMinor:"1700000",
+      status:"processing",updatedAt:"2026-12-17T23:15:00Z"}],
+  };
+  const html = subject.overview(data);
+  assert.match(html, /#\/catalogue\?status=published/);
+  assert.match(html, /#\/support\?status=open/);
+  assert.match(html, /#\/orders\/order/);
+  assert.match(html, /18 Dec 2026, 00:15 WAT/);
+  assert.match(html, /Last 30 days/);
+  assert.match(html, /₦17,000/);
+  assert.doesNotMatch(html, /<script>/);
+  state.viewer.roles = ["security_admin"];
+  assert.doesNotMatch(subject.overview(data), /ORD-1|Open conversations|Published products|Order volume/);
+});
+
+test("Order detail distinguishes the buyer, recipient and the delivery carrier", () => {
+  const {subject} = workspace();
+  subject.state.route = contracts.parseRoute("#/orders/order");
+  const record = {
+    id:"order", reference:"ORD-1", status:"processing", shipmentStatus:"packed",
+    merchantId:"merchant", customerId:"customer", customerName:"Buyer",
+    shippingAddress:{contactName:"Recipient A"}, carrier:"platform_default",
+    allowedActions:["assign"], assignedTo:"operator", escalatedAt:"2026-12-18T10:15:00Z",
+  };
+  const data = {record,items:[{name:"Dress",quantity:1,productId:"product"}]};
+  subject.state.data = data;
+  const html = subject.detail(data);
+  for (const label of ["Packed", "Recipient A","Not assigned","Buyer","Escalated on",
+      "#/merchants/merchant","#/customers/customer","#/support?q=order"]) {
+    assert.ok(html.includes(label),label);
+  }
+  assert.doesNotMatch(html, /platform_default/);
+  const row = ui.listRow("orders",record,"truck");
+  assert.match(row, /data-label="Recipient"><span>Recipient A/);
+  assert.match(row, /Escalated/);
+  subject.state.route.tab = "fulfilment";
+  assert.match(subject.detail(data), /#\/catalogue\/product/);
+  subject.state.viewer.roles = ["support_agent"];
+  assert.doesNotMatch(subject.detail(data), /#\/catalogue\/product|#\/merchants\/merchant/);
+});
+
+test("Campaign scheduling round trips in West Africa Time", () => {
+  const {subject} = workspace();
+  const instant = "2026-12-31T23:45:00.000Z";
+  assert.equal(subject.lagosInput(instant),"2027-01-01T00:45");
+  assert.equal(subject.fromLagosInput("2027-01-01T00:45"),instant);
+  assert.equal(subject.lagosInput(null),"");
+
 });

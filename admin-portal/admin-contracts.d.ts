@@ -124,6 +124,7 @@ export interface Detail {
   }>;
   items?: Array<{
     id: string;
+    productId?: string;
     name: string;
     variantName: string;
     quantity: number;
@@ -140,6 +141,9 @@ export interface Detail {
   }>;
 }
 export interface Overview {
+  recentOrders?: Array<{ id: string; reference: string; status: string;
+    merchantName: string; totalMinor: MinorUnits; updatedAt: ISODate }>;
+  orderDays?: Array<{ day: string; count: number }>;
   asOf: ISODate;
   metrics: Array<{
     label: string;

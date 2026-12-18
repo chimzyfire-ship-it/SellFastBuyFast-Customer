@@ -84,8 +84,9 @@ adminRouter.get(
     const permitted = Object.entries(sections)
       .filter(([, s]) => actor.roles.some((r) => s.roles.includes(r)))
       .map(([key]) => key);
+    const summarySections = permitted.filter(s => !["audit", "content"].includes(s));
     const counts = await query(
-      sql`select section,status,count(*)::int as count from admin_workspace_records where section=any(${textArray(permitted)}) group by section,status`,
+      sql`select section,status,count(*)::int as count from admin_workspace_records where section=any(${textArray(summarySections)}) group by section,status`,
     );
     const [pendingMerchantRow] = permitted.includes("merchants")
       ? await query<{ count: number }>(
@@ -110,6 +111,7 @@ adminRouter.get(
       ["support", "open", "Open conversations"],
       ["disputes", "open", "Open disputes"],
       ["returns", "requested", "Return requests"],
+      ["refunds", "review_required", "Refund reviews"],
       ["payouts", "pending_approval", "Payout reviews"],
       ["reconciliation", "unmatched", "Unmatched provider events"],
     ];
@@ -133,6 +135,47 @@ adminRouter.get(
           description: "Open the review queue",
         };
       });
+    // Match each number to the exact list that opens when staff select it.
+    const metrics = [
+      ["orders", "", "All orders"],
+      ["catalogue", "published", "Published products"],
+      ["merchants", "registered", "Registered merchants"],
+      ["customers", "", "User profiles"],
+      ["support", "open", "Open tickets"],
+      ["returns", "requested", "Return requests"],
+      ["disputes", "open", "Open disputes"],
+      ["access", "active", "Active staff"],
+      ["payouts", "pending_approval", "Payouts to review"],
+      ["refunds", "review_required", "Refunds to review"],
+      ["reconciliation", "unmatched", "Unmatched payments"],
+    ].filter(([section]) => permitted.includes(section)).slice(0, 4)
+      .map(([section, status, label]) => ({
+        section, status, label, format: "count", description: "View " + label.toLowerCase(),
+        value: counts.reduce((sum, c) => c.section === section && (!status || status === c.status)
+          ? sum + Number(c.count) : sum, 0),
+      }));
+    // Only return summary fields. Never send addresses or buyer data to the dashboard.
+    const asOf = new Date().toISOString();
+    const orders = permitted.includes("orders") ? {
+      recentOrders: await query(sql`
+        select o.id, o.order_number as reference, o.status, o.total_amount_minor::text as "totalMinor",
+          o.updated_at as "updatedAt", m.business_name as "merchantName"
+        from orders o join merchants m on m.id=o.merchant_id
+        order by o.updated_at desc, o.id desc limit 5`),
+      orderDays: await query(sql`
+        with period as (
+          select (${asOf}::timestamptz at time zone 'Africa/Lagos')::date as today
+        ), daily as (
+          select (created_at at time zone 'Africa/Lagos')::date as day, count(*)::int as volume
+          from orders, period
+          where created_at >= ((today - 29)::timestamp at time zone 'Africa/Lagos')
+            and created_at <= ${asOf}::timestamptz
+          group by 1
+        )
+        select (today - n)::text as day, coalesce(volume,0) as count
+        from period cross join generate_series(0,29) as n
+        left join daily on daily.day = today - n order by n desc`),
+    } : {};
     const resources = permitted.map((s) => sections[s].resource);
     const activity = await query(
       sql`select a.id,a.action,p.full_name as "actorName",a.created_at as "createdAt",a.metadata->>'note' as note from audit_events a left join profiles p on p.id=a.actor_id where a.resource_type=any(${textArray(resources)}) order by a.created_at desc limit 12`,
@@ -140,10 +183,9 @@ adminRouter.get(
     res.json({
       success: true,
       data: {
-        asOf: new Date().toISOString(),
-        metrics: queues
-          .slice(0, 4)
-          .map((q) => ({ ...q, value: q.count, format: "count" })),
+        asOf,
+        ...orders,
+        metrics,
         queues,
         pendingMerchants,
         activity,

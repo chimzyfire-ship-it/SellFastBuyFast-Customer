@@ -22,6 +22,7 @@ import {
   date,
   title,
   badge,
+  statusLabel,
   empty,
   panel,
   notice,
@@ -31,6 +32,7 @@ import {
   facts,
   timeline,
   recordFacts,
+  carrierName,
   listRow,
   LIST_COLUMNS,
   media,
@@ -46,6 +48,8 @@ const state = {
   data: null,
   controller: null,
   generation: 0,
+  period: 7,
+  previousPages: new Map(),
   notice: "",
   busy: false,
   identityRun: 0,
@@ -76,6 +80,7 @@ function toast(message, error = false) {
 }
 function formError(form, error) {
   const node = form.querySelector("[data-error]");
+  if (!node) return toast(errorMessage(error), true);
   node.textContent = error.message || String(error);
   node.focus();
 }
@@ -93,7 +98,7 @@ function errorMessage(error) {
 function showDialog(heading, body, task = null) {
   ++modalRevision;
   if (dialog.open) dialog.close();
-  lastFocus = document.activeElement;
+  else lastFocus = document.activeElement;
   modalTask = task;
   dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${esc(heading)}</h2><button type="button" class="icon-btn" data-action="close-dialog" aria-label="Close dialog">${icon("close")}</button></div><div class="dialog-body">${body}</div>`;
   dialog.showModal();
@@ -122,23 +127,53 @@ const errorSlot =
 const formFoot = (label) =>
   `${errorSlot}<div class="dialog-foot">${button("Cancel", "close-dialog")}<button class="btn primary" type="submit">${esc(label)}</button></div>`;
 function shell() {
+  const { viewer, route } = state;
+  const current = SECTIONS[route.section];
+  const nav = [];
   let group = "";
-  const nav = Object.entries(SECTIONS)
-    .filter(([key]) => allowed(key))
-    .map(([key, s]) => {
-      const heading =
-        s.group !== group ? `<div class="nav-group">${esc(s.group)}</div>` : "";
-      group = s.group;
-      return `${heading}<a href="${routeUrl(key)}" class="${state.route.section === key ? "active" : ""}" ${state.route.section === key ? 'aria-current="page"' : ""}>${icon(s.icon)}${esc(s.title)}</a>`;
-    })
-    .join("");
-  app.innerHTML = `<aside class="sidebar" id="sidebar" aria-label="Workspace navigation"><a class="brand" href="#/overview"><img src="assets/sellfastbuyfast-logo-white.png" alt="SellFastBuyFast" class="sidebar-logo" /><small>OPERATIONS WORKSPACE</small></a><nav class="nav" aria-label="Main navigation">${nav}</nav><div class="staff"><div class="avatar">${esc((state.viewer.name || state.viewer.email || "OP").slice(0, 2).toUpperCase())}</div><div class="staff-info"><strong>${esc(state.viewer.name || state.viewer.email)}</strong><span>${esc(ROLES[state.viewer.roles.find((r) => Object.hasOwn(ROLES, r))])}</span></div><button class="icon-btn" data-action="sign-out" aria-label="Sign out">${icon("logout")}</button></div></aside><button class="mobile-scrim" data-action="menu-close" aria-label="Close navigation"></button><div class="workspace"><header class="topbar"><div class="row"><button class="icon-btn mobile-menu" data-action="menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button><div class="breadcrumb">Workspace <span>/</span> <strong>${esc(SECTIONS[state.route.section]?.title || "Page not found")}</strong></div></div><div class="row"><button class="btn search-launch" data-action="search" aria-label="Search workspace">${icon("search")}<span>Find a record or workspace</span><kbd>⌘ K</kbd></button><span class="session-label tag good">Secure session</span>${link("Settings", "settings", "", "", "btn ghost")}</div></header><main id="main" class="content" tabindex="-1"></main></div>`;
+  for (const [key, s] of Object.entries(SECTIONS)) {
+    if (!allowed(key)) continue;
+    if (key !== "overview" && group !== s.group)
+      nav.push(`<div class="nav-group">${esc(s.group)}</div>`);
+    group = s.group;
+    const active = route.section === key ? 'class="active" aria-current="page"' : "";
+    nav.push(`<a href="${routeUrl(key)}" ${active}>${icon(s.icon)}${esc(s.title)}</a>`);
+  }
+  const name = viewer.name || viewer.email || "Operator";
+  const role = ROLES[viewer.roles.find(key => Object.hasOwn(ROLES, key))];
+  const scroll = document.querySelector(".nav")?.scrollTop || 0;
+  app.innerHTML = `<aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+    <div class="brand-row"><a class="brand" href="#/overview"><img src="assets/sellfastbuyfast-logo-white.png" alt="SellFastBuyFast" class="sidebar-logo"></a>
+      <button class="icon-btn mobile-menu" data-action="menu-close" aria-label="Close navigation">${icon("close")}</button></div>
+    <nav class="nav" aria-label="Main navigation">${nav.join("")}</nav>
+    <div class="staff"><div class="avatar">${esc(name.slice(0,2).toUpperCase())}</div>
+      <div class="staff-info"><strong title="${esc(name)}">${esc(name)}</strong><span>${esc(role)}</span></div>
+      <button class="icon-btn" data-action="sign-out" aria-label="Sign out" title="Sign out">${icon("logout")}</button>
+    </div>
+  </aside>
+  <button class="mobile-scrim" tabindex="-1" data-action="menu-close" aria-label="Close navigation"></button>
+  <div class="workspace">
+    <header class="topbar">
+      <button class="icon-btn mobile-menu" data-action="menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button>
+      <div class="breadcrumb"><a href="#/overview">Operations</a>${icon("chevron")}<strong>${esc(current?.title || "Page not found")}</strong></div>
+      <button class="btn search-launch" data-action="search" aria-label="Search workspace">${icon("search")}<span>Search records or go to…</span><kbd>${/Mac|iPhone|iPad/.test(window.navigator?.platform) ? "⌘ K" : "Ctrl K"}</kbd></button>
+      <button class="icon-btn" data-action="queue" aria-label="Open work queue" title="Work queue">${icon("inbox")}</button>
+      <a class="icon-btn" href="#/settings" aria-label="Workspace settings" title="Workspace settings">${icon("settings")}</a>
+    </header>
+    <main id="main" class="content" tabindex="-1"></main>
+  </div>`;
   document.body.dataset.density = state.preferences.density;
+  const sidebar = document.querySelector(".nav");
+  if (sidebar) {
+    sidebar.scrollTop = scroll;
+    if (window.innerWidth > 760) sidebar.querySelector(".active")?.scrollIntoView({ block: "nearest" });
+  }
 }
 function heading(section, tools = "") {
   const s = SECTIONS[section];
-  return `<div class="page-heading"><div><div class="eyebrow">${esc(s.group)}</div><h1>${esc(s.title)}</h1><p>${esc(s.description)}</p></div><div class="page-tools">${tools}</div></div>`;
+  return `<div class="page-heading"><div><h1>${esc(s.title)}</h1><p>${esc(s.description)}</p></div><div class="page-tools">${tools}</div></div>`;
 }
+
 function render(html) {
   const main = document.querySelector("#main");
   if (!main) return;
@@ -146,10 +181,10 @@ function render(html) {
   document.title = `${SECTIONS[state.route.section]?.title || "Workspace"} · SellFastBuyFast`;
 }
 function refreshTools() {
-  return button("Refresh", "refresh", false);
+  return `<button type="button" class="btn" data-action="refresh">${icon("refresh")}Refresh</button>`;
 }
 function readStateError(error) {
-  return `${notice(errorMessage(error), "error")}${empty(error.status === 403 ? "Access restricted" : "Workspace unavailable", "No data has been substituted. You can retry this request or open another workspace.", button("Try again", "refresh", true))}${error.requestId ? `<p class="small muted">Request reference: ${esc(error.requestId)}</p>` : ""}`;
+  return `${notice(errorMessage(error), "error")}${empty(error.status === 403 ? "Access restricted" : "Workspace unavailable", "Try again or open another page.", button("Try again", "refresh", true))}${error.requestId ? `<p class="small muted">Request reference: ${esc(error.requestId)}</p>` : ""}`;
 }
 async function loadRoute({ focus = true } = {}) {
   if (!state.viewer) return;
@@ -159,7 +194,12 @@ async function loadRoute({ focus = true } = {}) {
   const generation = ++state.generation;
   state.route = parseRoute(location.hash);
   state.data = null;
+  clearTimeout(state.overviewTimer);
   shell();
+  if (focus) {
+    window.scrollTo?.(0,0);
+    document.querySelector("#main")?.focus({preventScroll:true});
+  }
   const r = state.route;
   if (!Object.hasOwn(SECTIONS, r.section)) {
     render(
@@ -218,6 +258,10 @@ async function loadRoute({ focus = true } = {}) {
         "INVALID_RESPONSE",
       );
     assertWorkspaceData(r.section, r.id, data);
+    if (data.nextCursor) {
+      if (state.previousPages.size >= 100) state.previousPages.clear();
+      state.previousPages.set(data.nextCursor, r.cursor);
+    }
     state.data = data;
     render(
       r.section === "overview"
@@ -241,110 +285,132 @@ async function loadRoute({ focus = true } = {}) {
     }
     render(heading(r.section) + readStateError(error));
   }
-  if (focus) document.querySelector("#main")?.focus({ preventScroll: true });
+
   scheduleOverviewPoll();
 }
 function scheduleOverviewPoll() {
-  if (typeof window === "undefined" || !window.setInterval) return;
-  if (state.overviewTimer) {
-    clearInterval(state.overviewTimer);
-    state.overviewTimer = null;
-  }
-  if (state.route?.section !== "overview" || !state.viewer) return;
-
-  state.overviewTimer = setInterval(async () => {
+  clearTimeout(state.overviewTimer);
+  const generation = state.generation;
+  if (!state.viewer || state.route.section !== "overview" || state.route.id) return;
+  state.overviewTimer = setTimeout(async () => {
+    const current = () => generation === state.generation && state.viewer;
     try {
-      if (
-        state.route?.section !== "overview" ||
-        !state.viewer ||
-        state.busy ||
-        dialog?.open ||
-        document.visibilityState === "hidden"
-      ) {
-        return;
-      }
-      const data = await state.api.request("/v1/admin/overview", {
-        signal: AbortSignal.timeout(5000),
-      });
-      if (
-        state.route?.section !== "overview" ||
-        state.busy ||
-        dialog?.open ||
-        !data
-      ) {
-        return;
-      }
+      if (!current() || document.hidden || state.busy || dialog.open) return;
+      const data = await state.api.request("/v1/admin/overview", { signal: state.controller.signal });
+      if (!current() || state.busy || dialog.open) return;
       assertWorkspaceData("overview", "", data);
-      const prevPending = JSON.stringify(state.data?.pendingMerchants || []);
-      const nextPending = JSON.stringify(data.pendingMerchants || []);
-      const prevQueues = (state.data?.queues || []).map((q) => `${q.section}:${q.count}`).join(",");
-      const nextQueues = (data.queues || []).map((q) => `${q.section}:${q.count}`).join(",");
-
-      if (prevPending !== nextPending || prevQueues !== nextQueues) {
+      const { asOf, ...summary } = data;
+      const { asOf: previousTime, ...previous } = state.data || {};
+      const changed = JSON.stringify(summary) !== JSON.stringify(previous);
+      const updated = document.querySelector("#updated");
+      // Leave keyboard focus and open menus undisturbed during background updates.
+      if (!updated || (changed &&
+          !document.activeElement?.closest("#main :is(a, button, select)"))) {
         state.data = data;
         render(overview(data));
+      } else if (!changed) {
+        updated.textContent = "Updated " + date(asOf);
       }
-    } catch {
-      // Polling failure is silently ignored; manual refresh remains available.
+    } catch (error) {
+      if (!current()) return;
+      if ([401, 403].includes(error.status)) {
+        await loadRoute();
+        return;
+      }
+      const updated = document.querySelector("#updated");
+      if (updated) updated.textContent = "Update failed · Refresh to retry";
+    } finally {
+      if (current()) scheduleOverviewPoll();
     }
-  }, 6000);
+  }, 30000);
 }
+
+function queueLinks(data) {
+  const queues = data.queues.filter(q => allowed(q.section)).sort((a,b) => b.count - a.count);
+  return queues.map(q => `<a class="attention-item" href="${esc(routeUrl(q.section, "", {status:q.status}))}">
+    <span class="item-icon" data-kind="${esc(q.section)}">${icon(SECTIONS[q.section].icon)}</span>
+    <strong>${esc(q.label)}</strong><span class="queue-count ${q.count ? "waiting" : ""}">${esc(q.count ?? "—")}</span>
+    ${icon("chevron")}</a>`).join("") || empty("No work queued", "There are no review queues for your role.");
+}
+
+async function queueDialog() {
+  showDialog("Work queue", '<p role="status">Checking for updates…</p>');
+  const revision = modalRevision;
+  try {
+    const data = await state.api.request("/v1/admin/overview");
+    if (revision !== modalRevision || !state.viewer || !dialog.open) return;
+    assertWorkspaceData("overview", "", data);
+    dialog.querySelector(".dialog-body").innerHTML = queueLinks(data);
+  } catch (err) {
+    if (revision === modalRevision && dialog.open)
+      dialog.querySelector(".dialog-body").innerHTML = notice(errorMessage(err), "error") + button("Try again","queue");
+  }
+}
+
+function orderChart(days) {
+  const visible = days.slice(-state.period);
+  const total = visible.reduce((sum,d) => sum + d.count, 0);
+  const max = Math.max(1, ...visible.map(d => d.count));
+  const bars = visible.map((d, i) => {
+    const day = new Date(d.day + "T12:00:00Z");
+    const label = day.toLocaleDateString("en-GB", {day:"numeric", month:"short", timeZone:"Africa/Lagos"});
+    const tick = state.period === 7 ? day.toLocaleDateString("en-GB", {weekday:"short", timeZone:"Africa/Lagos"})
+      : i % 6 === 0 || i === visible.length - 1 ? label : "";
+    const height = 100 * d.count / max;
+    const description = label + " · " + d.count.toLocaleString("en-NG") + (d.count === 1 ? " order" : " orders");
+    return `<div class="bar" role="listitem" aria-label="${esc(description)}" title="${esc(description)}">
+      <svg aria-hidden="true" viewBox="0 0 24 100" preserveAspectRatio="none">
+        <rect class="bar-track" width="24" height="100" rx="3"/>
+        <rect y="${100-height}" width="24" height="${height}" rx="2"/>
+      </svg><span aria-hidden="true">${esc(tick)}</span>
+    </div>`;
+  }).join("");
+  return `<div class="chart-total"><strong>${total.toLocaleString("en-NG")}</strong> order${total === 1 ? "" : "s"} created</div>
+    <div class="plot"><div class="axis"><span>${max.toLocaleString("en-NG")}</span><span>0</span></div>
+    <div class="bars period-${state.period}" role="list" aria-label="Daily order counts in Lagos time">${bars}</div></div>`;
+}
+
 function overview(data) {
-  const metrics = (data.metrics || []).filter((m) => allowed(m.section));
-  const queues = (data.queues || []).filter((q) => allowed(q.section));
-  const pendingMerchants = (data.pendingMerchants || []).filter(() => allowed("merchants"));
-  const firstPendingMerchantId = pendingMerchants[0]?.id;
-
-  const targetUrlFor = (item) => {
-    if (item.section === "merchants" && firstPendingMerchantId) {
-      return routeUrl("merchants", firstPendingMerchantId);
-    }
-    return routeUrl(item.section, "", { status: item.status });
-  };
-
-  const pendingRegistrationsPanel = pendingMerchants.length
-    ? panel(
-        `Merchant registrations awaiting decision (${pendingMerchants.length})`,
-        `<div class="pending-merchants-list">${pendingMerchants
-          .map(
-            (pm) => `
-          <article class="pending-merchant-card">
-            <div class="pending-merchant-main">
-              <div class="pending-merchant-header">
-                <span class="record-icon">${icon("store")}</span>
-                <div>
-                  <h3 class="pending-merchant-name">${esc(pm.businessName || "Unnamed Store")}</h3>
-                  <div class="pending-merchant-sub">
-                    <span class="tag code">@${esc(pm.slug || pm.id.slice(0, 8))}</span>
-                    <span class="tag warn">${esc(human(pm.registrationState || "in_review"))}</span>
-                    ${pm.cacNumber ? `<span class="tag cac">CAC: ${esc(pm.cacNumber)}</span>` : ""}
-                  </div>
-                </div>
-              </div>
-              <div class="pending-merchant-contacts">
-                ${pm.contactEmail ? `<span>${icon("mail")} <a href="mailto:${esc(pm.contactEmail)}">${esc(pm.contactEmail)}</a></span>` : ""}
-                ${pm.contactPhone ? `<span>${icon("phone")} <a href="tel:${esc(pm.contactPhone)}">${esc(pm.contactPhone)}</a></span>` : ""}
-                <span>${icon("clock")} Submitted ${esc(date(pm.updatedAt || pm.createdAt))}</span>
-              </div>
-            </div>
-            <div class="pending-merchant-actions">
-              <a class="btn primary" href="${esc(routeUrl("merchants", pm.id))}">
-                Review & Decide ${icon("arrow")}
-              </a>
-            </div>
-          </article>
-        `,
-          )
-          .join("")}</div>`,
-        link("View all merchants", "merchants", "", { status: "in_review" }),
-      )
-    : "";
-
-  return (
-    heading("overview", refreshTools()) +
-    `<p class="small muted updated-line">${data.asOf ? `Updated ${esc(date(data.asOf))}` : "Reporting period not supplied"}</p><div class="metrics">${metrics.map((m) => `<a class="metric" href="${esc(targetUrlFor(m))}"><div class="metric-top">${esc(m.label)}<span class="metric-icon">${icon(SECTIONS[m.section].icon)}</span></div><div class="metric-value">${esc(m.format === "money" ? money(m.value) : (m.value ?? "—"))}</div><div class="metric-foot">${esc(m.description || "Open workspace")} ${icon("arrow")}</div></a>`).join("")}</div><div class="dashboard-grid"><div class="stack">${pendingRegistrationsPanel}${panel("Needs your attention", queues.length ? queues.map((q) => `<a class="attention-item" href="${esc(targetUrlFor(q))}"><span class="item-icon">${icon(SECTIONS[q.section].icon)}</span><span><strong>${esc(q.label)}</strong><p>${esc(q.description || SECTIONS[q.section].description)}</p></span><strong class="queue-count">${esc(q.count ?? "—")}</strong>${icon("arrow")}</a>`).join("") : empty("No work queued", "There are no items assigned to your available queues."))}${panel("Recent activity", timeline(data.activity), allowed("audit") ? link("View audit trail", "audit") : "")}</div><div>${panel("Marketplace connections", `<ul class="help-list"><li><strong>Merchant → review → storefront</strong><p class="muted">Business verification and catalogue approval control what shoppers can discover.</p></li><li><strong>Order → merchant → customer</strong><p class="muted">The Core API handles stock, fulfilment, and verified delivery. Operations handles exceptions.</p></li><li><strong>Return → decision → finance</strong><p class="muted">Evidence and support decisions feed a separate, provider-confirmed refund workflow.</p></li></ul>`)}<div class="workflow-card"><div class="eyebrow">Connected operations</div><h2>Every decision has context.</h2><p>Open a record to see related orders, merchant details, submitted evidence, and its activity history.</p>${link("View workspace settings", "settings")}</div></div></div>`
-  );
+  const metrics = data.metrics.filter(m => allowed(m.section));
+  const pending = allowed("merchants") ? data.pendingMerchants || [] : [];
+  const showOrders = allowed("orders") && Array.isArray(data.recentOrders);
+  const registrations = pending.length ? panel("Merchant applications", pending.map(m =>
+    `<a class="attention-item" href="${esc(routeUrl("merchants", m.id))}">
+      <span class="item-icon">${icon("store")}</span>
+      <span><strong>${esc(m.businessName || m.slug)}</strong><small>${esc(date(m.updatedAt || m.createdAt))}</small></span>
+      <span class="review-link">Review ${icon("arrow")}</span></a>`).join(""),
+      link("All applications","merchants","",{status:"in_review"},"text-link")) : "";
+  const chart = showOrders && data.orderDays?.length ? panel("Order volume",
+    `<div id="order-chart" aria-live="polite">${orderChart(data.orderDays)}</div>`,
+    `<select aria-label="Order volume period" id="period">
+      <option value="7" ${state.period===7?"selected":""}>Last 7 days</option>
+      <option value="30" ${state.period===30?"selected":""}>Last 30 days</option>
+    </select>`) : "";
+  const recent = showOrders ? panel("Recent orders",
+    data.recentOrders.length ? data.recentOrders.map(o =>
+      `<a class="recent-order" href="${esc(routeUrl("orders", o.id))}">
+        <span><strong>${esc(o.reference)}</strong><small>${esc(o.merchantName)} · ${esc(date(o.updatedAt))}</small></span>
+        ${badge(o.status)}<strong>${money(o.totalMinor)}</strong>${icon("chevron")}</a>`).join("")
+      : empty("No orders yet","New orders will appear here after checkout."),
+    link("View all orders","orders","",{},"text-link")) : "";
+  const activity = panel("Recent activity", timeline(data.activity.slice(0,5)),
+    allowed("audit") ? link("View audit trail","audit","",{},"text-link") : "");
+  const queue = panel("Needs your attention", queueLinks(data));
+  return `<div class="page-heading"><div><h1>Marketplace overview</h1>
+    <p id="updated">${data.asOf ? "Updated " + esc(date(data.asOf)) : "Last update unavailable"}</p>
+    </div><div class="page-tools">${refreshTools()}</div></div>
+    <div class="metrics">${metrics.map(m => `<a class="metric" data-kind="${esc(m.section)}"
+      href="${esc(routeUrl(m.section,"",{status:m.status}))}">
+      <span class="metric-icon">${icon(SECTIONS[m.section].icon)}</span>
+      <span class="metric-top">${esc(m.label)}</span>
+      <strong class="metric-value">${esc(m.format==="money" ? money(m.value) : m.value?.toLocaleString("en-NG") ?? "—")}</strong>
+      ${icon("diagonal")}</a>`).join("")}</div>
+    <div class="dashboard-grid">
+      <div class="stack">${showOrders ? chart + recent : queue}${registrations}</div>
+      <div class="stack">${showOrders ? queue : ""}${activity}</div>
+    </div>`;
 }
+
 function list(data) {
   const r = state.route,
     s = SECTIONS[r.section];
@@ -354,41 +420,106 @@ function list(data) {
       : r.section === "access" && permitted("access:invite")
         ? button("Invite operator", "invite", true)
         : "";
-  return (
-    heading(
-      r.section,
-      `${refreshTools()}${button("Export this page", "export", false, data.items.length ? "" : "disabled")}${create}`,
-    ) +
-    `<section class="panel"><form class="table-tools" data-form="filter"><label class="search-field">${icon("search")}<span class="sr-only">Search ${esc(s.title)}</span><input name="q" value="${esc(r.q)}" placeholder="Search ${esc(s.title.toLowerCase())}" maxlength="200"></label><div class="filters"><label><span class="sr-only">Status</span><select name="status"><option value="">All statuses</option>${(s.statuses || []).map((status) => `<option value="${status}" ${r.status === status ? "selected" : ""}>${esc(human(status))}</option>`).join("")}</select></label><label><span class="sr-only">Sort records</span><select name="sort"><option value="updated_desc" ${r.sort === "updated_desc" ? "selected" : ""}>Recently updated</option><option value="created_desc" ${r.sort === "created_desc" ? "selected" : ""}>Newest first</option><option value="created_asc" ${r.sort === "created_asc" ? "selected" : ""}>Oldest first</option></select></label><button class="btn" type="submit">Apply</button>${r.q || r.status || r.cursor ? link("Clear", r.section) : ""}</div></form>${data.items.length ? `<div class="table-scroll"><table><caption class="sr-only">${esc(s.title)} records</caption><thead><tr>${LIST_COLUMNS[r.section].map(([label]) => `<th scope="col">${esc(label)}</th>`).join("")}<th scope="col"><span class="sr-only">Open record</span></th></tr></thead><tbody>${data.items.map((item) => listRow(r.section, item, s.icon, { q: r.q, status: r.status, sort: r.sort, cursor: r.cursor })).join("")}</tbody></table></div>` : empty(r.q || r.status ? "No matching records" : "No records yet", r.q || r.status ? "Try another search or remove the status filter." : "Records will appear here when they are available to your role.", r.q || r.status ? link("Clear filters", r.section) : "")}<div class="table-footer"><span>${esc(data.items.length)} records on this page${Number.isSafeInteger(data.total) ? ` · ${data.total.toLocaleString()} total` : ""}</span><div class="row">${r.cursor ? link("First page", r.section, "", { ...r, cursor: "", section: "", id: "", tab: "" }) : ""}${data.nextCursor ? link("Next page", r.section, "", { q: r.q, status: r.status, sort: r.sort, cursor: data.nextCursor }) : "<span>End of results</span>"}</div></div></section>`
-  );
+  const filtered = Boolean(r.q || r.status || r.sort !== "updated_desc");
+  const query = { q:r.q, status:r.status, sort:r.sort, cursor:r.cursor };
+  const placeholder = {
+    orders: "Order, merchant or tracking no.",
+    catalogue: "Product, merchant or SKU",
+    merchants: "Business name, email or store handle",
+    customers: "Customer name or email",
+    support: "Subject, customer or order ID",
+    audit: "Action, operator or record ID",
+  }[r.section] || "Search " + s.title.toLowerCase();
+  const statusFilter = s.statuses ? `<label><span class="sr-only">Status</span>
+    <select name="status"><option value="">All statuses</option>
+    ${s.statuses.map(value => `<option value="${value}" ${r.status === value ? "selected" : ""}>${esc(statusLabel(value))}</option>`).join("")}
+    </select></label>` : "";
+  const toolbar = `<form class="table-tools" data-form="filter">
+    <label class="search-field">${icon("search")}<span class="sr-only">Search ${esc(s.title)}</span>
+      <input type="search" name="q" value="${esc(r.q)}" placeholder="${esc(placeholder)}" maxlength="200"></label>
+    <div class="filters">${statusFilter}
+      <label><span class="sr-only">Sort records</span><select name="sort">
+        <option value="updated_desc" ${r.sort === "updated_desc" ? "selected" : ""}>Recently updated</option>
+        <option value="created_desc" ${r.sort === "created_desc" ? "selected" : ""}>Newest first</option>
+        <option value="created_asc" ${r.sort === "created_asc" ? "selected" : ""}>Oldest first</option>
+      </select></label>
+      <button class="btn primary" type="submit">Apply filters</button>
+      ${filtered || r.cursor ? link("Clear",r.section) : ""}
+    </div></form>`;
+  const table = data.items.length ? `<div class="table-scroll"><table class="records">
+      <caption class="sr-only">${esc(s.title)} records</caption>
+      <thead><tr>${LIST_COLUMNS[r.section].map(([label]) => `<th scope="col">${esc(label)}</th>`).join("")}
+      <th scope="col"><span class="sr-only">Open record</span></th></tr></thead>
+      <tbody>${data.items.map(item => listRow(r.section, item, s.icon, query)).join("")}</tbody>
+    </table></div>` : empty(filtered ? "No matching records" : "No records yet",
+      filtered ? "Try another search or clear the filters." : "New records will appear here.",
+      filtered ? link("Clear filters",r.section) : "");
+  const next = data.nextCursor ? link("Next page",r.section,"",{...query,cursor:data.nextCursor}) : "";
+  const previous = state.previousPages.get(r.cursor);
+  const paging = `<div class="table-footer"><span>${data.items.length} ${data.items.length===1 ? "record" : "records"} on this page</span>
+    <div class="row">${r.cursor ? link("First page",r.section,"",{...query,cursor:""}) : ""}
+    ${previous ? link("Previous page",r.section,"",{...query,cursor:previous}) : ""}${next}</div></div>`;
+  return heading(r.section, `${refreshTools()}<button type="button" class="btn" data-action="export"
+    title="Download this page as CSV" ${data.items.length ? "" : "disabled"}>${icon("download")}Export CSV</button>${create}`) +
+    `<section class="panel record-list">${toolbar}${table}${paging}</section>`;
 }
+
 function relatedLinks(record) {
-  const items = [
-    ["merchantId", "merchants", "Merchant"],
-    ["customerId", "customers", "Customer"],
+  if (state.route.section === "content" && ["product", "merchant"].includes(record.targetType)) {
+    record = { ...record, [record.targetType + "Id"]: record.targetId };
+  }
+  const links = [
+    ["merchantId", "merchants", "Merchant", record.merchantName],
+    ["customerId", "customers", "Customer", record.customerName],
     ["orderId", "orders", "Order"],
     ["productId", "catalogue", "Product"],
     ["returnId", "returns", "Return"],
     ["disputeId", "disputes", "Dispute"],
     ["refundId", "refunds", "Refund"],
     ["payoutId", "payouts", "Payout"],
-  ].filter(([key, section]) => record[key] && allowed(section));
-  return items.length
-    ? items
-        .map(
-          ([key, section, label]) =>
-            `<a class="related" href="${esc(routeUrl(section, record[key]))}"><span>${label}<small class="muted"> · ${esc(record[key])}</small></span>${icon("arrow")}</a>`,
-        )
-        .join("")
-    : '<p class="small muted">No linked records available.</p>';
+  ].filter(([key, section]) => record[key] && allowed(section))
+    .map(([key,section,label,name]) =>
+      `<a class="related" href="${esc(routeUrl(section, record[key]))}"><span>${label}<small>${esc(name || "View " + label.toLowerCase())}</small></span>${icon("arrow")}</a>`);
+  const destinations = {
+    merchants: ["catalogue","orders","returns","payouts"],
+    customers: ["orders","support","returns","refunds"],
+    orders: ["support","returns","disputes","refunds"],
+  };
+  for (const section of destinations[state.route.section] || []) {
+    if (allowed(section)) links.push(`<a class="related" href="${esc(routeUrl(section,"",{q:record.id}))}">${esc(SECTIONS[section].title)}${icon("arrow")}</a>`);
+  }
+  return links.join("") || '<p class="small muted">No linked records available.</p>';
 }
+
+function orderSummary(record, query) {
+  const stages = ["payment_confirmed","processing","in_transit","delivered","completed"];
+  const position = stages.indexOf(record.status);
+  const hints = {
+    pending_payment: "Waiting for payment confirmation. Stock is reserved temporarily.",
+    payment_confirmed: "The merchant can now accept the order in their fulfilment queue.",
+    processing: record.shipmentStatus === "packed" ? "Packed and awaiting courier handover." : "The merchant accepted this order and can prepare it for dispatch.",
+    in_transit: "The parcel is with the courier. Check tracking for delivery updates.",
+    delivered: "Delivery recorded. Check the return deadline before resolving a request.",
+    cancelled: "This order has been cancelled. Check any linked refund before advising the customer.",
+    disputed: "Check the linked dispute for evidence and the current decision.",
+  };
+  return `<div class="stack">
+    ${panel("Order progress", `${position < 0 ? badge(record.status) : `<ol class="progress-steps">${stages.map((status,i) =>
+      `<li ${i===position ? 'aria-current="step"' : ""} class="${i<=position?"reached":""}"><span>${i<position ? icon("check") : i+1}</span>${["Paid","Accepted","In transit","Delivered","Complete"][i]}</li>`).join("")}</ol>`}
+      ${hints[record.status] ? `<p class="step-hint">${esc(hints[record.status])}</p>` : ""}`,
+      link("Items & delivery","orders",record.id,{...query,tab:"fulfilment"},"text-link"))}
+    ${panel("Order details", recordFacts("orders",record))}
+  </div>`;
+}
+
 function detail(data) {
   const r = state.route,
     record = data.record,
     s = SECTIONS[r.section];
   const tabs = [
     ["details", "Details"],
-    ["evidence", "Documents & media"],
+    ...(data.media?.length || data.documents?.length || r.tab === "evidence"
+      ? [["evidence", "Documents & media"]] : []),
     ["activity", "Activity"],
   ];
   if (
@@ -450,7 +581,11 @@ function detail(data) {
     if (r.tab === "details")
       body = r.section === "catalogue"
         ? catalogueReview(data, actions)
-        : panel("Record details", recordFacts(r.section, record));
+        : r.section === "orders"
+          ? orderSummary(record, { q:r.q, status:r.status, sort:r.sort, cursor:r.cursor })
+          : panel(s.title + " · Details", recordFacts(r.section, record) +
+            (r.section === "content" && safeHttps(record.imageUrl)
+              ? media([{url:record.imageUrl, alt:record.altText, label:"Campaign image"}]) : ""));
     if (r.tab === "activity")
       body = panel("Activity history", timeline(data.activity));
     if (r.tab === "evidence")
@@ -465,20 +600,6 @@ function detail(data) {
         "Customer conversation",
         `${(data.messages || []).map((m) => `<article class="message ${m.senderRole === "agent" ? "agent" : ""}"><strong>${esc(m.senderName || human(m.senderRole))}</strong>${esc(m.body)}<small>${esc(date(m.createdAt))}</small></article>`).join("") || empty("No messages yet", "Messages from this support conversation will appear here.")}${recordPermission("reply_ticket") && ["open", "pending"].includes(record.status) ? `<form data-form="reply">${textarea("message", "Reply to customer", state.drafts.get(`support/${r.id}/reply`) || "", 'required maxlength="5000" data-draft="reply"')}<p class="small muted">Your reply will be sent to the customer and may trigger a notification.</p>${errorSlot}<button class="btn primary" type="submit">Send reply</button></form>` : '<p class="small muted">This conversation is read-only in its current state or for your role.</p>'}`,
       );
-    if (r.tab === "variants")
-      body = panel(
-        "Variants & inventory",
-        simpleTable(
-          ["Variant", "SKU", "Price", "Available", "Reserved"],
-          (data.variants || []).map((v) => [
-            v.name,
-            v.sku,
-            money(v.priceMinor),
-            v.available,
-            v.reserved,
-          ]),
-        ),
-      );
     if (r.tab === "fulfilment")
       body = `<div class="stack">${panel(
         "Order amounts",
@@ -490,19 +611,16 @@ function detail(data) {
         ]),
       )}${panel(
         "Order items",
-        simpleTable(
-          ["Product", "Variant", "Quantity", "Line total"],
-          (data.items || []).map((i) => [
-            i.name,
-            i.variantName,
-            i.quantity,
-            money(i.totalMinor),
-          ]),
-        ),
+        (data.items || []).map(i =>
+          `<div class="related"><div>${i.productId && allowed("catalogue")
+            ? link(i.name, "catalogue", i.productId, {}, "text-link")
+            : esc(i.name)}<small>${esc(i.variantName)} · Qty ${esc(i.quantity)}</small></div>
+            <strong>${money(i.totalMinor)}</strong></div>`).join("") ||
+            empty("No items supplied", "Refresh to check the order again."),
       )}${panel(
         "Shipment",
         facts([
-          ["Carrier", record.carrier],
+          ["Carrier", carrierName(record.carrier)],
           ["Tracking number", record.trackingNumber],
           ["Delivery status", human(record.shipmentStatus)],
           ["Verified delivery", date(record.deliveredAt)],
@@ -524,7 +642,7 @@ function detail(data) {
       );
   }
   const extra = [];
-  if (recordPermission("assign"))
+  if (recordPermission("assign") && r.section !== "merchants")
     extra.push(button("Assign operator", "assign"));
   if (
     r.section === "content" &&
@@ -539,20 +657,21 @@ function detail(data) {
   )
     extra.push(button("Edit roles", "edit-roles"));
   const nextSteps =
+    (!actions.length && !extra.length && !record.actionBlockReason) ||
     r.section === "catalogue" ||
     (r.section === "merchants" && r.tab === "details")
       ? ""
       : panel(
           "Next steps",
-          `${record.actionBlockReason ? notice(record.actionBlockReason) : ""}<p class="small muted">${actions.length ? "Review the evidence before making a decision." : "No decisions are available for this record in its current state or for your role."}</p><div class="action-stack">${actions.map(([key, a]) => button(a.label, "command", key === "approve_merchant", `data-key="${key}"`)).join("")}${extra.join("")}</div>`,
+          `${record.actionBlockReason ? notice(record.actionBlockReason) : ""}<p class="small muted">${actions.length ? "Review the record before making a decision." : "Choose an action below."}</p><div class="action-stack">${actions.map(([key, a]) => button(a.label, "command", key === "approve_merchant", `data-key="${key}"`)).join("")}${extra.join("")}</div>`,
         );
-  return `<div class="row between record-back">${link(`Back to ${s.title.toLowerCase()}`, r.section, "", { q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }, "back-link")}${refreshTools()}</div><div class="detail-header"><span class="record-icon">${icon(s.icon)}</span><div><div class="eyebrow">${esc(record.reference || record.id)}</div><h1>${esc(title(record))}</h1></div>${badge(recordStatus(r.section, record))}</div><nav class="tabs" aria-label="Record views">${tabs.map(([key, label]) => `<a href="${esc(routeUrl(r.section, r.id, { tab: key, q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }))}" ${key === r.tab ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav><div class="detail-grid ${r.section === "catalogue" ? "catalogue-detail-grid" : ""}"><div>${body}</div><aside class="stack">${nextSteps}${panel("Connected records", relatedLinks(record))}${panel(
+  return `<div class="row between record-back">${link(`Back to ${s.title.toLowerCase()}`, r.section, "", { q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }, "back-link")}${refreshTools()}</div><div class="detail-header"><span class="record-icon">${icon(s.icon)}</span><div><div class="eyebrow">${esc(s.title)}</div><h1>${esc(title(record))}</h1></div>${badge(recordStatus(r.section, record))}</div><nav class="tabs" aria-label="Record views">${tabs.map(([key, label]) => `<a href="${esc(routeUrl(r.section, r.id, { tab: key, q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }))}" ${key === r.tab ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav><div class="detail-grid ${["catalogue","merchants"].includes(r.section) ? "wide-review" : ""}"><div>${record.escalatedAt ? notice("Escalated on " + date(record.escalatedAt)) : ""}${body}</div><aside class="stack">${nextSteps}${panel("Connected records", relatedLinks(record))}${panel(
     "Record context",
     facts([
       ["Record ID", record.id],
       ["Created", date(record.createdAt)],
       ["Last updated", date(record.updatedAt)],
-      ["Assigned to", record.assignedToName || "Unassigned"],
+      ...(recordPermission("assign") ? [["Assigned to", record.assignedTo === state.viewer.id ? "You" : record.assignedToName || (record.assignedTo ? "Assigned" : "Unassigned")]] : []),
     ]),
   )}</aside></div>`;
 }
@@ -597,15 +716,15 @@ function catalogueReview(data, actions) {
         <div class="catalogue-photo-column">
           <div class="catalogue-main-photo-wrap">
             ${primaryUrl ? `
-              <button type="button" class="catalogue-photo-expand-btn" data-action="image" data-url="${esc(primaryUrl)}" data-label="${esc(primaryLabel)}" title="Click to expand high-resolution photo">
+              <button type="button" class="catalogue-photo-expand-btn" data-action="image" data-url="${esc(primaryUrl)}" data-label="${esc(primaryLabel)}" title="View full photo">
                 <img id="catalogue-active-hero-img" src="${esc(primaryUrl)}" alt="${esc(primaryLabel)}" class="catalogue-hero-img" />
                 <div class="catalogue-photo-overlay">
-                  <span>${icon("search")} Click to expand high-res</span>
+                  <span>${icon("search")} View full photo</span>
                 </div>
               </button>
             ` : `
               <div class="catalogue-photo-placeholder">
-                <span class="catalogue-placeholder-icon">${icon("package")}</span>
+                <span class="catalogue-placeholder-icon">${icon("box")}</span>
                 <span>No product photo supplied</span>
               </div>
             `}
@@ -621,14 +740,14 @@ function catalogueReview(data, actions) {
           ` : ""}
           ${primaryUrl ? `
             <button type="button" class="btn ghost btn-sm catalogue-zoom-btn" data-action="image" data-url="${esc(primaryUrl)}" data-label="${esc(primaryLabel)}">
-              ${icon("search")} Expand photo fullscreen
+              ${icon("search")} View full photo
             </button>
           ` : ""}
         </div>
 
         <div class="catalogue-overview-column">
           <div class="catalogue-meta-row">
-            <span class="catalogue-category-pill">${icon("tag")} ${esc(record.categoryName || "General")}</span>
+            <span class="catalogue-category-pill">${icon("tag")} ${esc(record.categoryName || "Category missing")}</span>
             ${badge(recordStatus("catalogue", record))}
           </div>
 
@@ -636,14 +755,14 @@ function catalogueReview(data, actions) {
 
           <div class="catalogue-merchant-row">
             <span class="muted">Merchant:</span>
-            ${record.merchantId ? `
+            ${record.merchantId && allowed("merchants") ? `
               <a class="catalogue-merchant-link" href="${esc(routeUrl("merchants", record.merchantId))}">
                 <strong>${esc(record.merchantName || record.merchantId)}</strong>
                 ${icon("arrow")}
               </a>
             ` : `<strong>${esc(record.merchantName || "Unknown")}</strong>`}
             ${record.brand ? `<span class="catalogue-brand-badge">${esc(record.brand)}</span>` : ""}
-            <span class="catalogue-condition-badge">${esc(human(record.condition || "brand_new"))}</span>
+            <span class="catalogue-condition-badge">${esc(human(record.condition || "Condition not supplied"))}</span>
           </div>
 
           <!-- Price & Stock Key Highlights Bar -->
@@ -655,7 +774,7 @@ function catalogueReview(data, actions) {
             <div class="catalogue-stat-block">
               <span class="catalogue-stat-label">Available Stock</span>
               <strong class="catalogue-stat-value ${(record.stock ?? 0) > 0 ? "stock-ok" : "stock-out"}">
-                ${record.stock ?? 0} units
+                ${esc(record.stock ?? "—")} units
               </strong>
             </div>
             <div class="catalogue-stat-block">
@@ -666,10 +785,10 @@ function catalogueReview(data, actions) {
 
           <!-- Quick Specifications Grid -->
           <div class="catalogue-quick-specs">
-            <div class="catalogue-spec-item"><span class="muted">Weight:</span> <strong>${record.weightKg ? `${record.weightKg} kg` : "—"}</strong></div>
+            <div class="catalogue-spec-item"><span class="muted">Weight:</span> <strong>${record.weightKg ? `${esc(record.weightKg)} kg` : "—"}</strong></div>
             <div class="catalogue-spec-item"><span class="muted">Dimensions:</span> <strong>${esc(record.dimensionsCm || "—")}</strong></div>
-            <div class="catalogue-spec-item"><span class="muted">Return Policy:</span> <strong>${esc(human(record.returnPolicy || "7_day_escrow"))}</strong></div>
-            <div class="catalogue-spec-item"><span class="muted">Warranty:</span> <strong>${esc(human(record.warranty || "1_year"))}</strong></div>
+            <div class="catalogue-spec-item"><span class="muted">Return Policy:</span> <strong>${esc(human(record.returnPolicy || "Not supplied"))}</strong></div>
+            <div class="catalogue-spec-item"><span class="muted">Warranty:</span> <strong>${esc(human(record.warranty || "Not supplied"))}</strong></div>
             <div class="catalogue-spec-item"><span class="muted">Submitted:</span> <strong>${date(record.submittedAt || record.createdAt)}</strong></div>
             ${record.rejectionReason ? `
               <div class="catalogue-spec-item full rejection"><span class="danger">Correction reason:</span> <strong class="danger">${esc(record.rejectionReason)}</strong></div>
@@ -680,8 +799,8 @@ function catalogueReview(data, actions) {
           <div class="catalogue-decision-card">
             ${record.actionBlockReason ? notice(record.actionBlockReason) : ""}
             <div class="catalogue-decision-header">
-              <strong>${icon("shield-check")} Moderation Decision</strong>
-              <span class="small muted">Publish to live storefront or send one clear correction request to ${esc(record.merchantName || "the merchant")}.</span>
+              <strong>${icon("shield")} Listing decision</strong>
+              <span class="small muted">${record.status === "pending_approval" ? "Review the photos, price and stock before publishing." : "Only published products appear in the shopper catalogue."}</span>
             </div>
             <div class="action-stack catalogue-review-actions">
               ${actions.map(([key, action]) => button(action.label, "command", key === "publish_product", `data-key="${key}"`)).join("")}
@@ -762,10 +881,11 @@ function merchantReview(data, actions, draft = "") {
                 ${record.registrationNumber ? `<span class="tag cac">CAC: ${esc(record.registrationNumber)}</span>` : ""}
               </div>
               <h2 class="merchant-hero-title">${esc(record.name || record.legalName || "Merchant")}</h2>
-              <p class="small muted">Storefront: <a class="merchant-store-link" href="/store/${esc(record.storeSlug)}" target="_blank" rel="noopener noreferrer">/store/${esc(record.storeSlug)}</a></p>
+              ${allowed("catalogue") ? link("View products","catalogue","",{q:record.id},"text-link") : ""}
             </div>
           </div>
           <div class="merchant-hero-badges">
+            ${recordPermission("assign") ? button("Assign operator","assign") : ""}
             ${badge(recordStatus("merchants", record))}
             <span class="tag ${isApproved ? "good" : isAwaitingReview ? "warn" : "muted"}">
               Selling: ${esc(human(record.sellingStatus || "pending_verification"))}
@@ -777,12 +897,12 @@ function merchantReview(data, actions, draft = "") {
         ${isAwaitingReview ? `
           <div class="merchant-decision-hero">
             <div class="merchant-decision-copy">
-              <span class="decision-eyebrow">${icon("shield")} REGISTRATION REVIEW & DECISION</span>
-              <h3>Review and decide this merchant registration</h3>
-              <p class="small muted">Confirm business entity identity and verify selling eligibility on SellFastBuyFast.</p>
+              <span class="decision-eyebrow">${icon("shield")} MERCHANT APPLICATION</span>
+              <h3>Review this application</h3>
+              <p class="small muted">Check the business details and documents before approving this store.</p>
             </div>
             <div class="merchant-decision-actions">
-              ${canAct("approve_merchant", record, state.viewer) ? button("Verify & Approve Merchant", "command", true, 'data-key="approve_merchant"') : ""}
+              ${canAct("approve_merchant", record, state.viewer) ? button("Approve merchant", "command", true, 'data-key="approve_merchant"') : ""}
               ${canAct("reject_merchant", record, state.viewer) ? button("Return for corrections", "command", false, 'data-key="reject_merchant"') : ""}
             </div>
           </div>
@@ -790,8 +910,8 @@ function merchantReview(data, actions, draft = "") {
           <div class="merchant-status-callout good">
             <span class="status-callout-icon">${icon("check")}</span>
             <div>
-              <strong>Verified Merchant</strong>
-              <p class="small muted">Business credentials have been verified. Published listings are discoverable by shoppers.</p>
+              <strong>Store is active</strong>
+              <p class="small muted">The store is registered and can sell to shoppers.</p>
             </div>
             ${canAct("suspend_merchant", record, state.viewer) ? `<div class="action-wrap">${button("Suspend merchant", "command", false, 'data-key="suspend_merchant"')}</div>` : ""}
           </div>
@@ -846,7 +966,7 @@ function merchantReview(data, actions, draft = "") {
       <div class="panel merchant-evidence-card">
         <div class="panel-head">
           <h2>${icon("shield")} Verification documents & evidence</h2>
-          <span class="muted small">${docs.length ? `${docs.length} document(s)` : "No upload required"}</span>
+          <span class="muted small">${docs.length ? `${docs.length} document(s)` : "No documents on file"}</span>
         </div>
         <div class="panel-body">
           ${docs.length ? `
@@ -864,7 +984,7 @@ function merchantReview(data, actions, draft = "") {
             </div>
           ` : `
             <div class="notice">
-              <span>Basic business registration submitted. No extra KYC documents attached.</span>
+              <span>No supporting documents are attached to this registration.</span>
             </div>
           `}
           ${mediaItems.length ? `
@@ -917,25 +1037,27 @@ function simpleTable(headings, rows) {
 }
 async function pricingDialog(listing) {
   const actor = state.viewer.id;
+  const generation = state.generation;
   const data = await state.api.request('/v1/admin/pricing');
+  if (state.generation !== generation || dialog.open) return;
   if (state.viewer?.id !== actor || state.route.section !== 'settings') return;
   const rate = (name,label,bps,required=true) => field(name,label,bps == null ? '' : bps/100,'number',
     'min="0" max="100" step="0.01" ' + (required ? 'required' : ''));
   const scopeFields = listing
     ? select('reviewListing','Listings awaiting tax review',[['','Choose a listing or enter its scope below'],
         ...data.review.filter(p=>p.category_id).map(p=>[p.id,p.title+' · '+p.merchant+' · '+p.category])]) +
-      field('merchantSlug','Verified supplier’s store slug','','text','required') +
+      field('merchantSlug','Merchant store handle (without @)','','text','required') +
       select('categoryId','Product category',data.categories.map(c=>[c.id,c.name+' · '+c.slug])) +
       field('productId','Product ID · clear to cover future uploads in this category') +
       select('treatment','Goods VAT treatment',['review','taxable','zero-rated','exempt']) +
       rate('goodsVat','Goods VAT (%) for taxable goods',null,false) +
       rate('commission','Commission override (%) · blank uses the default',null,false)
-    : rate('commission','Merchant commission (%)',data.base.platformCommissionBps ?? 700) +
+    : rate('commission','Merchant commission (%)',data.base.platformCommissionBps) +
       rate('delivery','VAT included in courier charge (%)',data.base.deliveryVatBps) +
       rate('feeVat','VAT included in commission (%)',data.base.commissionVatBps);
-  showDialog(listing ? 'Supplier and category pricing' : 'Marketplace pricing',
+  showDialog(listing ? 'Merchant and product rules' : 'Marketplace pricing',
     `<form data-form="pricing-preview" data-scope="${listing?'listing':'platform'}">${scopeFields}
-    ${field('effective','Effective time (local) · blank applies immediately','','datetime-local')}
+    ${field('effective','Effective time (WAT) · blank applies immediately','','datetime-local')}
     ${textarea('reason','Reason and approval reference','','required minlength="10" maxlength="500"')}
     ${formFoot('Preview change')}</form>` + panel('Recent pricing changes',simpleTable(
       ['Scope','Effective','Commission','Goods VAT','Reason'], data.changes.map(r=>[
@@ -943,6 +1065,14 @@ async function pricingDialog(listing) {
         r.commission_bps == null ? 'Default' : r.commission_bps/100+'%',r.treatment, r.reason]))));
   if (listing) {
     const form = dialog.querySelector('form');
+    form.elements.treatment.onchange = () => {
+      const taxable = form.elements.treatment.value === 'taxable';
+      form.elements.goodsVat.required = taxable;
+      form.elements.goodsVat.disabled = !taxable;
+      form.elements.goodsVat.min = '0.01';
+      if (!taxable) form.elements.goodsVat.value = '';
+    };
+    form.elements.treatment.onchange();
     form.elements.reviewListing.onchange = () => {
       const item = data.review.find(p=>p.id === form.elements.reviewListing.value);
       if (!item) return;
@@ -957,7 +1087,7 @@ function renderSettings() {
   render(
     heading("settings") +
       (state.viewer.roles.includes('operations_admin') ? panel('Pricing and tax',
-        button('Marketplace rates','platform-pricing') + button('Supplier and category rules','listing-pricing')) : '') +
+        `<p class="small muted note-hint">Preview commission and VAT changes before applying them to new orders.</p><div class="row">${button("Marketplace rates","platform-pricing",true)}${button("Merchant and product rules","listing-pricing")}</div>`) : '') +
       `<div class="detail-grid"><div class="stack">${panel(
         "Your workspace",
         `<form data-form="preferences">${select(
@@ -1001,10 +1131,10 @@ function commandDialog(key) {
     return;
   }
   const isVerify = key === "approve_merchant";
-  const defaultNote = isVerify ? "Merchant business registration and identity verified." : "";
+
   const correctionGuidance = key === "reject_product"
-    ? `<div class="notice"><span>Give the merchant an actionable request: name the field, describe the issue, and say what an acceptable update looks like.</span></div><div class="field"><label for="note">What needs to change? This message goes directly to ${esc(record.merchantName || "the merchant")}.</label><textarea id="note" name="note" required minlength="10" maxlength="500" placeholder="Example: Replace the first photo with a square, well-lit image showing the full product. The current image is cropped and the item code does not match the colour listed."></textarea></div>`
-    : textarea("note", "Decision reason", defaultNote, 'required minlength="10" maxlength="500"');
+    ? `<div class="notice"><span>Tell the merchant which field needs attention and how to correct it.</span></div><div class="field"><label for="note">What needs to change? This message goes directly to ${esc(record.merchantName || "the merchant")}.</label><textarea id="note" name="note" required minlength="10" maxlength="500" placeholder="Example: Replace the first photo with a square, well-lit image showing the full product. The current image is cropped and the item code does not match the colour listed."></textarea></div>`
+    : textarea("note", "Decision reason", "", 'required minlength="10" maxlength="500"');
   showDialog(
     a.label,
     `<form data-form="modal-command"><p class="small muted">${esc(title(record))} · ${esc(record.reference || record.id)}</p>${notice(a.impact)}${
@@ -1021,25 +1151,56 @@ function commandDialog(key) {
             "required",
           )
         : ""
-    }${correctionGuidance}<label class="check"><input type="checkbox" name="confirmed" required checked> ${isVerify ? "Confirm immediate verification and merchant activation." : "I reviewed this record and confirm this decision."}</label>${formFoot(a.label)}</form>`,
+    }${correctionGuidance}<label class="check"><input type="checkbox" name="confirmed" required> ${isVerify ? "Confirm immediate verification and merchant activation." : "I reviewed this record and confirm this decision."}</label>${formFoot(a.label)}</form>`,
     { kind: "command", key, record, section: state.route.section },
   );
 }
+// WAT is UTC+1 all year. Keep scheduled changes consistent across operator time zones.
+const lagosInput = value => value ? new Date(Date.parse(value) + 3600000).toISOString().slice(0,16) : "";
+const fromLagosInput = value => new Date(value + "+01:00").toISOString();
+
+async function findCampaignProducts(form) {
+  const results = form.querySelector("#campaign-results");
+  const submit = form.querySelector("button");
+  if (submit.disabled) return;
+  const query = form.querySelector("input").value.trim();
+  submit.disabled = true;
+  results.textContent = "Searching the catalogue…";
+  try {
+    const { items } = await state.api.request("/v1/catalog/products?pageSize=8" +
+      (query ? "&q=" + encodeURIComponent(query) : ""));
+    if (!form.isConnected) return;
+    results.innerHTML = items.map(product => {
+      const photos = (product.media || []).filter(m => m.mediaType === "image" && safeHttps(m.mediaUrl));
+      return `<div class="picker-result"><strong>${esc(product.title)}</strong> · ${esc(product.merchantName)}
+        <div class="row">
+          ${button("Use product", "pick-destination", false, `data-type="product" data-id="${esc(product.id)}" data-name="${esc(product.title)}"`)}
+          ${button("Use merchant", "pick-destination", false, `data-type="merchant" data-id="${esc(product.merchantId)}" data-name="${esc(product.merchantName)}"`)}
+        </div><div class="row">${photos.map(m => `<button class="btn" type="button" data-action="pick-photo"
+          data-url="${esc(m.mediaUrl)}" data-alt="${esc(m.altText || product.title)}">
+          <img src="${esc(m.mediaUrl)}" alt="${esc(m.altText || product.title)}">Use photo</button>`).join("") ||
+          "No registered photo. Choose one from another product."}</div></div>`;
+    }).join("") || "No products found. Try a different name.";
+  } catch (err) {
+    results.textContent = errorMessage(err);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
 function contentDialog(edit = false) {
   if (edit ? !recordPermission("edit_content") : !permitted("content:create"))
     return;
   const record = edit ? state.data.record : {};
-  const localDate = (v) =>
-    v
-      ? new Date(
-          new Date(v).getTime() - new Date(v).getTimezoneOffset() * 60000,
-        )
-          .toISOString()
-          .slice(0, 16)
-      : "";
   showDialog(
     edit ? "Edit campaign" : "Create campaign",
-    `<form data-form="modal-content"><p class="small muted note-hint">Save a draft, then review it before publication. Dates use your local time zone.</p>${field("title", "Campaign title", record.title, "text", 'required maxlength="100"')}${select("placement", "Placement", ["home_hero", "home_collection", "category_feature"], record.placement)}<div class="form-grid">${select("targetType", "Destination", ["category", "product", "merchant"], record.targetType)}${field("targetId", "Destination ID", record.targetId, "text", 'required maxlength="200"')}</div>${field("imageUrl", "Image URL", record.imageUrl, "url", 'required placeholder="https://…"')}${field("altText", "Image description", record.altText, "text", 'required maxlength="180"')}<div class="form-grid">${field("startsAt", "Starts", localDate(record.startsAt), "datetime-local", "required")}${field("endsAt", "Ends", localDate(record.endsAt), "datetime-local", "required")}</div>${field("priority", "Display priority", record.priority ?? 0, "number", 'required min="0" max="100" step="1"')}${formFoot("Save draft")}</form>`,
+    `<form data-form="campaign-search" class="picker">
+      <div class="field"><label for="product-query">Find a published product</label>
+      <div class="row"><input id="product-query" type="search" placeholder="Search by product name" maxlength="100">
+      <button type="submit" class="btn">Find</button></div></div>
+      <div role="status" class="small muted" id="campaign-results">Choose a destination and a registered photo from the catalogue.</div>
+    </form>
+    <form data-form="modal-content"><p class="small muted note-hint">Save a draft, then review it before publication. Times are in West Africa Time (WAT).</p>${field("title", "Campaign title", record.title, "text", 'required maxlength="100"')}${select("placement", "Placement", ["home_hero", "home_collection", "category_feature"], record.placement)}<div class="form-grid">${select("targetType", "Destination", ["product", "merchant", "category"], record.targetType)}${field("targetId", "Destination ID", record.targetId, "text", 'required maxlength="200"')}</div><p id="chosen-target" role="status" class="small muted"></p>${field("imageUrl", "Registered image URL", record.imageUrl, "url", 'required placeholder="https://…"')}${field("altText", "Image description", record.altText, "text", 'required maxlength="180"')}<div class="form-grid">${field("startsAt", "Starts", lagosInput(record.startsAt), "datetime-local", "required")}${field("endsAt", "Ends", lagosInput(record.endsAt), "datetime-local", "required")}</div>${field("priority", "Display priority", record.priority ?? 0, "number", 'required min="0" max="100" step="1"')}${formFoot("Save draft")}</form>`,
     { kind: "content", record, edit },
   );
 }
@@ -1095,10 +1256,10 @@ async function assignmentDialog() {
 }
 function searchDialog() {
   showDialog(
-    "Find your next task",
+    "Search or go to a page",
     `<form data-form="search"><div class="row">${field("query", "Search records", "", "search", 'required minlength="2" maxlength="200" autofocus')}<button class="btn primary" type="submit">Search</button></div>${select(
       "section",
-      "Workspace",
+      "Search in",
       Object.entries(SECTIONS)
         .filter(
           ([key]) => allowed(key) && !["overview", "settings"].includes(key),
@@ -1107,12 +1268,12 @@ function searchDialog() {
       allowed(state.route.section) &&
         !["overview", "settings"].includes(state.route.section)
         ? state.route.section
-        : "",
-    )}<p class="small muted">Search by a name, email, reference, or record ID.</p></form><div class="quick-links">${Object.entries(
+        : allowed("orders") ? "orders" : "",
+    )}<p class="small muted">Enter a name, email, reference or record ID.</p></form><div class="quick-links">${Object.entries(
       SECTIONS,
     )
       .filter(([key]) => allowed(key))
-      .map(([key, s]) => link(s.title, key, "", {}, "quick-link"))
+      .map(([key, s]) => `<a class="quick-link" href="${routeUrl(key)}">${icon(s.icon)}${esc(s.title)}</a>`)
       .join("")}</div>`,
   );
 }
@@ -1190,7 +1351,7 @@ function exportPage() {
       "Name",
       "Status",
       "Related party",
-      "Amount (NGN minor units)",
+      "Amount (kobo)",
       "Updated",
     ],
     ...items.map((r) => [
@@ -1270,7 +1431,7 @@ document.addEventListener("keydown", (event) => {
   if (
     (event.metaKey || event.ctrlKey) &&
     event.key.toLowerCase() === "k" &&
-    state.viewer
+    state.viewer && !dialog.open && !document.querySelector("#sidebar.open")
   ) {
     event.preventDefault();
     if (!state.busy) searchDialog();
@@ -1302,7 +1463,7 @@ function setMenu(open) {
   document
     .querySelector('[data-action="menu"]')
     ?.setAttribute("aria-expanded", String(open));
-  if (open) document.querySelector("#sidebar a.active")?.focus();
+  if (open) document.querySelector("#sidebar .mobile-menu")?.focus();
   else if (wasOpen) document.querySelector('[data-action="menu"]')?.focus();
 }
 window.addEventListener("resize", () => {
@@ -1321,11 +1482,45 @@ if (typeof document !== "undefined" && document.addEventListener) {
     }
   });
 }
+document.addEventListener("change", async (event) => {
+  if (event.target.id === "targetType") {
+    const form = event.target.form;
+    const target = form.elements.targetId;
+    const status = form.querySelector("#chosen-target");
+    status.textContent = "";
+    target.closest(".field").outerHTML = field("targetId", "Destination ID", "", "text", "required");
+    if (event.target.value !== "category") return;
+    const input = form.elements.targetId;
+    try {
+      const categories = await state.api.request("/v1/catalog/categories");
+      if (input.isConnected && !input.value && event.target.value === "category") {
+        input.closest(".field").outerHTML = select("targetId", "Category",
+          [["", "Choose a category"], ...categories.map(c => [c.id, c.name + " · " + c.slug])], "", "required");
+      }
+    } catch {
+      if (input.isConnected) status.textContent = "Category list unavailable. Enter a category ID or try again.";
+    }
+  }
+  if (event.target.id === "targetId") dialog.querySelector("#chosen-target").textContent = "";
+  if (event.target.id === "period" && state.data?.orderDays) {
+    state.period = event.target.value === "30" ? 30 : 7;
+    document.querySelector("#order-chart").innerHTML = orderChart(state.data.orderDays);
+  }
+});
 document.addEventListener("click", async (event) => {
   if (state.busy && event.target.closest('a[href^="#"]')) {
     event.preventDefault();
     toast("Wait for the current request to finish.");
     return;
+  }
+  const anchor = event.target.closest('a[href^="#/"]');
+  if (anchor && !event.ctrlKey && !event.metaKey) {
+    if (dialog.open) closeDialog();
+    setMenu(false);
+    if (anchor.hash === location.hash) {
+      event.preventDefault();
+      if (state.viewer) await loadRoute();
+    }
   }
   const target = event.target.closest("[data-action]");
   if (!target) return;
@@ -1339,7 +1534,29 @@ document.addEventListener("click", async (event) => {
     else if (action === "menu-close") setMenu(false);
     else if (action === "platform-pricing" || action === "listing-pricing") await pricingDialog(action === "listing-pricing");
     else if (action === "search") searchDialog();
+    else if (action === "queue") await queueDialog();
+    else if (action === "toggle-password") {
+      const input = document.getElementById("password");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      target.textContent = show ? "Hide" : "Show";
+      target.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    }
     else if (action === "command") commandDialog(target.dataset.key);
+    else if (action === "pick-destination" || action === "pick-photo") {
+      const fields = dialog.querySelector('[data-form="modal-content"]').elements;
+      if (action === "pick-destination") {
+        fields.targetType.value = target.dataset.type;
+        fields.targetType.dispatchEvent(new Event("change", { bubbles:true }));
+        fields.targetId.value = target.dataset.id;
+        dialog.querySelector("#chosen-target").textContent = "Selected " + target.dataset.type + " · " + target.dataset.name;
+        fields.targetId.focus();
+      } else {
+        fields.imageUrl.value = target.dataset.url;
+        fields.altText.value = target.dataset.alt;
+        fields.altText.focus();
+      }
+    }
     else if (action === "create-content") contentDialog();
     else if (action === "edit-content") contentDialog(true);
     else if (action === "invite") accessDialog();
@@ -1405,23 +1622,36 @@ document.addEventListener("submit", async (event) => {
       );
       return;
     }
+    if (kind === "campaign-search") return await findCampaignProducts(form);
     if (kind === 'pricing-preview') {
       const bps = v => v ? Math.round(Number(v)*100) : null;
       const listing = form.dataset.scope === 'listing';
       const body = {scope:form.dataset.scope,commissionBps:bps(values.commission),deliveryVatBps:bps(values.delivery),
         commissionVatBps:bps(values.feeVat), treatment:values.treatment || null,
         goodsVatBps:listing && ['zero-rated','exempt'].includes(values.treatment) ? 0 : bps(values.goodsVat),
-        reason:values.reason,effectiveAt:values.effective ? new Date(values.effective).toISOString() : null};
+        reason:values.reason,effectiveAt:values.effective ? fromLagosInput(values.effective) : null};
       if (listing) Object.assign(body,{merchantSlug:values.merchantSlug.trim(), categoryId:values.categoryId,
         productId:values.productId.trim() || undefined});
-      const result = await state.api.request('/v1/admin/pricing/preview',{method:'POST',key:crypto.randomUUID(),body});
+      const submit = form.querySelector('[type="submit"]');
+      if (submit.disabled) return;
+      const controls = [...form.elements].filter(control => !control.disabled);
+      for (const control of controls) control.disabled = true;
+      let result;
+      try {
+        result = await state.api.request('/v1/admin/pricing/preview',{method:'POST',key:crypto.randomUUID(),body});
+      } finally {
+        for (const control of controls) control.disabled = false;
+      }
       if (!form.isConnected || !dialog.open) return;
       showDialog('Confirm pricing change',simpleTable(['₦10,750 sale','Current','Proposed'],[
         ['Merchant proceeds',money(result.current.proceeds),money(result.proposed.proceeds)],
         ['Included goods VAT',money(result.current.vat),money(result.proposed.vat)]]) +
-        facts([['Commission',values.commission ? values.commission+'%' : 'Default'],['Delivery VAT',values.delivery],
-          ['Commission VAT',values.feeVat],['Goods treatment',values.treatment],['Merchant',values.merchantSlug],
-          ['Effective',values.effective || 'Immediately'],['Reason',values.reason]]) +
+        facts([['Commission',values.commission ? values.commission+'%' : 'Inherited'],
+          ...(listing ? [['Merchant',values.merchantSlug],['Category',form.elements.categoryId.selectedOptions[0].text],
+            ['Product',values.productId || 'All products in this category'],['VAT treatment',human(values.treatment)],
+            ['Goods VAT',body.goodsVatBps == null ? 'Awaiting review' : body.goodsVatBps/100+'%']]
+            : [['Delivery VAT',values.delivery+'%'],['Commission VAT',values.feeVat+'%']]),
+          ['Effective',body.effectiveAt ? date(body.effectiveAt) : 'Immediately'],['Reason',values.reason]]) +
         '<form data-form="pricing-activate">'+formFoot('Confirm change')+'</form>',{...body,revision:result.revision});
       return;
     }
@@ -1435,11 +1665,13 @@ document.addEventListener("submit", async (event) => {
       return;
     }
     if (kind === "filter") {
-      location.hash = routeUrl(state.route.section, "", {
+      const destination = routeUrl(state.route.section, "", {
         q: values.q.trim(),
         status: values.status,
         sort: values.sort,
       });
+      if (location.hash === destination) await loadRoute();
+      else location.hash = destination;
       return;
     }
     if (kind === "search") {
@@ -1484,7 +1716,7 @@ document.addEventListener("submit", async (event) => {
           body: a.body({ ...values, note: values.note.trim() }),
           version: task.record.version,
         },
-        `${a.label}: confirmed by the service.`,
+        `${a.label} · Saved`,
       );
     } else if (kind === "reply" || kind === "note") {
       const record = state.data.record,
@@ -1537,8 +1769,8 @@ document.addEventListener("submit", async (event) => {
             targetId: values.targetId.trim(),
             altText: values.altText.trim(),
             priority: Number(values.priority),
-            startsAt: new Date(values.startsAt).toISOString(),
-            endsAt: new Date(values.endsAt).toISOString(),
+            startsAt: fromLagosInput(values.startsAt),
+            endsAt: fromLagosInput(values.endsAt),
           },
         },
         "Campaign draft saved.",
@@ -1617,10 +1849,48 @@ function authPage(mode = "sign-in", message = "") {
   state.controller?.abort();
   ++state.generation;
   state.data = null;
+  clearTimeout(state.overviewTimer);
   const recover = mode === "recover",
     reset = mode === "reset-password";
   document.title = `${recover ? "Recover access" : reset ? "Reset password" : "Sign in"} · SellFastBuyFast`;
-  app.innerHTML = `<main id="main" class="auth"><section class="auth-story"><div class="auth-brand-top"><a class="auth-brand-link" href="#/sign-in" aria-label="SellFastBuyFast Operations"><img src="assets/sellfastbuyfast-logo-white.png" alt="SellFastBuyFast" class="auth-logo-big" /></a><span class="auth-tag">OPERATIONS WORKSPACE</span></div><div class="auth-copy"><div class="eyebrow">Behind every great marketplace</div><h1>Good commerce.<br><em>Thoughtfully managed.</em></h1><p>One connected workspace for the people who keep our marketplace moving.</p><div class="auth-feature">${icon("store")} Merchant confidence, from the first review.</div><div class="auth-feature">${icon("shield")} Customer care, with the full picture.</div><div class="auth-feature">${icon("scale")} Every decision, clearly accounted for.</div></div><div class="auth-footer">SELLFASTBUYFAST · MARKETPLACE OPERATIONS</div></section><section class="auth-form-side"><div class="auth-card"><div class="auth-card-brand"><img src="assets/sellfastbuyfast-logo.png" alt="SellFastBuyFast" class="auth-card-logo" /></div><div class="eyebrow">Authorized staff only</div><h2>${recover ? "Recover your access" : reset ? "Choose a new password" : "Welcome to operations"}</h2><p>${recover ? "Enter your work email to request a password reset." : reset ? "Set a strong, unique password for your account." : "Sign in with your staff account to continue."}</p>${message ? notice(message) : ""}<form data-form="${mode}">${!reset ? field("email", "Work email", "", "email", 'required autocomplete="username" maxlength="254"') : ""}${!recover ? field("password", reset ? "New password" : "Password", "", "password", `required autocomplete="${reset ? "new-password" : "current-password"}" ${reset ? 'minlength="12"' : ""}`) : ""}${reset ? field("confirmPassword", "Confirm new password", "", "password", 'required autocomplete="new-password" minlength="12"') : ""}${errorSlot}<button class="btn primary" type="submit">${recover ? "Send recovery email" : reset ? "Update password" : "Sign in"} ${icon("arrow")}</button></form><div class="auth-note">${recover || reset ? '<a href="#/sign-in">Back to sign in</a>' : '<a href="#/recover">Forgot your password?</a>'}<p>Access is granted by your workspace administrator. Customer and merchant accounts do not grant staff access.</p></div></div></section></main>`;
+  const heading = recover ? "Reset your password" : reset ? "Choose a new password" : "Staff sign in";
+  const help = recover ? "Enter your work email to request a reset link." :
+    reset ? "Choose a unique password with at least 12 characters." : "Use your work email to access the admin portal.";
+  app.innerHTML = `<main id="main" class="auth">
+    <section class="auth-story" aria-label="SellFastBuyFast operations">
+      <img src="assets/sellfastbuyfast-logo-white.png" alt="SellFastBuyFast" class="auth-logo-big">
+      <div class="auth-copy">
+        <h1>Marketplace<br><em>operations</em></h1>
+        <div class="product-arches" aria-hidden="true">
+          <img src="assets/product-smartwatch-arch.jpg" alt="">
+          <img src="assets/product-handbag-arch.jpg" alt="">
+          <img src="assets/product-perfume-arch.jpg" alt="">
+        </div>
+      </div>
+      <div class="auth-footer">${icon("shield")} Staff access only</div>
+    </section>
+    <section class="auth-form-side">
+      <div class="auth-card">
+        <img src="assets/sellfastbuyfast-logo.png" alt="SellFastBuyFast" class="auth-card-logo">
+        <h2>${heading}</h2><p>${help}</p>
+        ${message ? notice(message) : ""}
+        <form data-form="${mode}">
+          ${reset ? "" : field("email","Work email","","email",'required autocomplete="username" maxlength="254" placeholder="you@company.com"')}
+          ${recover ? "" : `<div class="password-control">
+            ${field("password",reset ? "New password" : "Password","","password",
+              `required autocomplete="${reset ? "new-password" : "current-password"}" ${reset ? 'minlength="12"' : ""}`)}
+            <button type="button" data-action="toggle-password" aria-label="Show password">Show</button>
+          </div>`}
+          ${reset ? field("confirmPassword","Confirm new password","","password",'required autocomplete="new-password" minlength="12"') : ""}
+          ${errorSlot}
+          <button class="btn primary" type="submit">${recover ? "Send recovery email" : reset ? "Update password" : "Sign in"} ${icon("arrow")}</button>
+        </form>
+        <div class="auth-note">${recover || reset ? '<a href="#/sign-in">Back to sign in</a>' : '<a href="#/recover">Forgot your password?</a>'}
+          <p>Need access? Ask your team administrator for a staff invitation.</p>
+        </div>
+      </div>
+    </section>
+  </main>`;
 }
 async function submitAuth(form, mode, values) {
   const submit = form.querySelector('[type="submit"]');
@@ -1690,6 +1960,7 @@ async function establishIdentity() {
     if (run !== state.identityRun) return;
     if (state.lastViewerId && state.lastViewerId !== viewer.id)
       state.drafts.clear();
+    state.previousPages.clear();
     state.lastViewerId = viewer.id;
     state.viewer = viewer;
     try {
@@ -1722,7 +1993,7 @@ function clearStoredSession() {
 }
 async function endSession(scope = "local") {
   if (state.overviewTimer) {
-    clearInterval(state.overviewTimer);
+    clearTimeout(state.overviewTimer);
     state.overviewTimer = null;
   }
   ++state.identityRun;

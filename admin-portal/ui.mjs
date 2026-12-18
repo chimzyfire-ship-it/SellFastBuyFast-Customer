@@ -14,6 +14,15 @@ export const esc = (value) =>
       ],
   );
 const paths = {
+  chevron: "m9 5 7 7-7 7",
+  diagonal: "M6 18 18 6M6 6h12v12",
+  inbox: "M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
+  alert: "M12 3 2 21h20z M12 9v5m0 3v.2",
+  mail: "M3 5h18v14H3z M3 5l9 8 9-8",
+  phone: "M4 3h5l2 5-3 2q1 4 6 6l2-3 5 2v5Q6 23 3 5z",
+  edit: "m4 16 13-13 4 4-13 13-5 1z M14 6l4 4",
+  tag: "M3 3h9l10 10-9 9L3 12z M8 8h.1",
+  image: "M3 4h18v16H3z M3 16l5-5 4 4 3-3 6 6 M15 8h.1",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   store:
     "M3 10v11h18V10 M2 10l2-7h16l2 7 M2 10q3 4 5 0q3 4 5 0q3 4 5 0q3 4 5 0 M9 21v-7h6v7",
@@ -57,24 +66,35 @@ export const date = (value) => {
   return Number.isNaN(d.valueOf())
     ? "—"
     : new Intl.DateTimeFormat("en-NG", {
+        timeZone: "Africa/Lagos",
         dateStyle: "medium",
         timeStyle: "short",
-      }).format(d);
+      }).format(d) + " WAT";
 };
 export const title = (r) =>
   r.name || r.title || r.subject || r.reference || r.email || r.id;
+export function statusLabel(value) {
+  const labels = {
+    not_registered: "Not registered", in_review: "In review",
+    review_required: "Needs review", pending_approval: "Awaiting approval",
+    payment_confirmed: "Payment confirmed", pending_payment: "Awaiting payment",
+    resolved_buyer: "Resolved for customer", resolved_merchant: "Resolved for merchant",
+    deferred: "Not enabled", recheck_pending: "Recheck queued",
+  };
+  return Object.hasOwn(labels,value) ? labels[value] : human(value) || "Not provided";
+}
 export function badge(value) {
   const tone =
-    /^(active|registered|published|completed|successful|matched|resolved.*|approved)$/.test(
+    /^(active|registered|published|completed|successful|matched|resolved.*|approved|verified|healthy|enabled|delivered)$/.test(
       value,
     )
       ? "good"
-      : /reject|suspend|restrict|failed|revoked|reversed/.test(value)
+      : /reject|suspend|restrict|failed|revoked|reversed|unhealthy|cancelled/.test(value)
         ? "bad"
-        : /pending|review|requested|unmatched|open|investigating/.test(value)
+        : /pending|review|requested|unmatched|open|investigating|deferred|not_registered/.test(value)
           ? "warn"
           : "info";
-  return `<span class="tag ${tone}">${esc(human(value) || "Not provided")}</span>`;
+  return `<span class="tag ${tone}">${esc(statusLabel(value))}</span>`;
 }
 export const empty = (heading, text, action = "") =>
   `<div class="empty">${icon("box")}<h2>${esc(heading)}</h2><p>${esc(text)}</p>${action}</div>`;
@@ -127,7 +147,7 @@ export const FIELD_SETS = {
     ["address", "Business address"],
     ["submittedAt", "Submitted"],
     ["registrationState", "Registration"],
-    ["status", "Selling status"],
+    ["sellingStatus", "Selling status"],
   ],
   catalogue: [
     ["description", "Description"],
@@ -146,7 +166,7 @@ export const FIELD_SETS = {
     ["rejectionReason", "Correction reason"],
   ],
   orders: [
-    ["customerName", "Customer"],
+    ["recipientName", "Recipient"],
     ["merchantName", "Merchant"],
     ["totalMinor", "Order total"],
     ["paymentStatus", "Payment"],
@@ -250,11 +270,18 @@ export const FIELD_SETS = {
     ["note", "Reason"],
   ],
 };
+export const carrierName = value => !value || value === "platform_default" ? "Not assigned" : value;
 export function recordFacts(section, r) {
+  if (section === "orders") {
+    const a = r.shippingAddress || {};
+    r = { ...r, recipientName: a.contactName, carrier: carrierName(r.carrier),
+      shippingAddress: typeof a === "string" ? a : [a.contactPhone, a.streetAddress, a.landmark, a.lga, a.state].filter(Boolean).join(", ") };
+  }
   return facts(
     (FIELD_SETS[section] || []).map(([key, label]) => [
       label,
-      MONEY_FIELDS.has(key)
+      ["paymentStatus","placement","targetType","action","resourceType","priority"].includes(key)
+        ? human(r[key]) : MONEY_FIELDS.has(key)
         ? money(r[key])
         : /At$|Deadline$/.test(key)
           ? date(r[key])
@@ -277,7 +304,7 @@ export const LIST_COLUMNS = {
     ["Merchant", null],
     ["Business email", "email"],
     ["Registration", "state"],
-    ["Selling status", "status"],
+    ["Selling status", "sellingStatus"],
     ["Submitted", "submittedAt"],
   ],
   catalogue: [
@@ -289,7 +316,7 @@ export const LIST_COLUMNS = {
   ],
   orders: [
     ["Order", null],
-    ["Customer", "customerName"],
+    ["Recipient", "recipientName"],
     ["Status", "state"],
     ["Total", "totalMinor"],
     ["Updated", "updatedAt"],
@@ -367,26 +394,31 @@ export const LIST_COLUMNS = {
 };
 export function listRow(section, r, sectionIcon, query = {}) {
   const href = esc(routeUrl(section, r.id, query));
+  const name = title(r);
+  const secondary = {
+    merchants: r.storeSlug && "@" + r.storeSlug,
+    catalogue: r.sku,
+    orders: r.merchantName,
+    support: human(r.category),
+    audit: r.requestId,
+  }[section] || (r.reference !== name ? r.reference : "");
   const columns = LIST_COLUMNS[section];
-  return `<tr>${columns
-    .map(([, key]) => {
-      if (key === null)
-        return `<td><a class="table-link" href="${href}"><span class="record-icon">${icon(sectionIcon)}</span><span><strong>${esc(title(r))}</strong><small>${esc(r.reference || r.id)}</small></span></a></td>`;
-      if (key === "state") return `<td>${badge(recordStatus(section, r))}</td>`;
-      const value = MONEY_FIELDS.has(key)
-        ? money(r[key])
-        : /At$/.test(key)
-          ? date(r[key])
-          : Array.isArray(r[key])
-            ? r[key].map(human).join(", ")
-            : ["priority", "placement", "status", "resourceType"].includes(key)
-              ? human(r[key])
-              : r[key];
-      return `<td>${esc(value ?? "—")}</td>`;
-    })
-    .join(
-      "",
-    )}<td><a class="btn ghost" aria-label="Open ${esc(title(r))}" href="${href}">Review ${icon("arrow")}</a></td></tr>`;
+  return `<tr>${columns.map(([label,key]) => {
+    if (key === null) return `<td class="identity"><a class="table-link" href="${href}">
+      <span class="record-icon" data-kind="${esc(section)}">${icon(sectionIcon)}</span>
+      <span><strong>${esc(section === "audit" ? human(name) : name)}</strong>${secondary ? `<small>${esc(secondary)}</small>` : ""}${r.escalatedAt ? "<small>Escalated</small>" : ""}</span></a></td>`;
+    const raw = key === "recipientName" ? r.shippingAddress?.contactName :
+      key === "assignedToName" ? r.assignedToName || (r.assignedTo ? "Assigned" : "Unassigned") : r[key];
+    const value = MONEY_FIELDS.has(key) ? money(raw) :
+      /At$/.test(key) ? date(raw) :
+      Array.isArray(raw) ? raw.map(human).join(", ") :
+      ["priority","placement","resourceType"].includes(key) ? human(raw) : raw;
+    const cell = key === "state" ? badge(recordStatus(section, r)) :
+      key === "sellingStatus" ? badge(r.sellingStatus) :
+      key === "stock" && raw === 0 ? '<span class="tag warn">Out of stock</span>' :
+      esc(value === "" || value == null ? "—" : value);
+    return `<td data-label="${esc(label)}"><span>${cell}</span></td>`;
+  }).join("")}<td class="open-record"><a class="btn ghost" aria-label="Open ${esc(name)}" href="${href}">Open ${icon("chevron")}</a></td></tr>`;
 }
 export function media(items = []) {
   const valid = items.filter((m) => safeHttps(m.url));

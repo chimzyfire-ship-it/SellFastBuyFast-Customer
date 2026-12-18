@@ -64,7 +64,7 @@ test("Admin integration against isolated PostgreSQL migrations and transactions"
     await pg.close();
     await closeDatabase();
   });
-  await pg.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+  await pg.exec(`SET TIME ZONE 'UTC'; CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
  CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}');
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT null::uuid$$;
  CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
@@ -100,6 +100,13 @@ test("Admin integration against isolated PostgreSQL migrations and transactions"
     await db.execute(
       sql`insert into orders(id,order_number,buyer_id,merchant_id,delivery_address,subtotal_minor,total_amount_minor,status) values(${ids.order},'TEST-ORDER',${ids.buyer},${ids.merchant},'{}',10000,10000,'delivered')`,
     );
+    await db.execute(sql`
+      with variant as (
+        insert into product_variants(product_id,sku,title,price_minor)
+        values(${ids.product},'ADMIN-TEST','Standard',10000) returning id
+      )
+      insert into order_lines(order_id,variant_id,product_title,variant_title,quantity,unit_price_minor,total_minor)
+      select ${ids.order},id,'Checkout title','Standard',1,10000,10000 from variant`);
     await db.execute(
       sql`insert into return_requests(id,order_id,buyer_id,merchant_id,reason) values(${ids.return},${ids.order},${ids.buyer},${ids.merchant},'Item needs review')`,
     );
@@ -338,7 +345,7 @@ test("Admin integration against isolated PostgreSQL migrations and transactions"
     );
     await t.test(
       "HTTP admin routes and legacy replies share authorization, version checks and atomic retries",
-      async () => {
+      async (t) => {
         const original = supabaseAdmin.auth.getUser.bind(supabaseAdmin.auth);
         const token =
           "test." +
@@ -347,11 +354,11 @@ test("Admin integration against isolated PostgreSQL migrations and transactions"
           ).toString("base64url") +
           ".test";
         supabaseAdmin.auth.getUser = (async (value: string) =>
-          value === token
+          value === token || value === token + "-security"
             ? {
                 data: {
                   user: {
-                    id: ids.ops,
+                    id: value === token ? ids.ops : ids.security,
                     email: "ops@example.invalid",
                     email_confirmed_at: new Date().toISOString(),
                   },
@@ -393,9 +400,50 @@ test("Admin integration against isolated PostgreSQL migrations and transactions"
           assert.equal((await request("/v1/admin/access")).status, 403);
           const overview = await request("/v1/admin/overview");
           assert.equal(overview.status, 200);
-          assert.ok(
-            Array.isArray(((await overview.json()) as any).data.queues),
-          );
+          const dashboard = ((await overview.json()) as any).data;
+          assert.ok(Array.isArray(dashboard.queues));
+          assert.equal(dashboard.orderDays.length, 30);
+          const order = await request("/v1/admin/orders/" + ids.order);
+          const detail = ((await order.json()) as any).data;
+          assert.equal(detail.items[0].productId, ids.product);
+          assert.equal(detail.items[0].name, "Checkout title");
+          const orderDay = new Intl.DateTimeFormat("sv-SE", {timeZone:"Africa/Lagos"})
+            .format(new Date(detail.record.createdAt));
+          assert.equal(dashboard.orderDays.find((day: any) => day.day === orderDay)?.count, 1);
+          assert.equal(dashboard.recentOrders[0].id, ids.order);
+          assert.equal(dashboard.recentOrders[0].totalMinor, "10000");
+          assert.equal(dashboard.recentOrders[0].shippingAddress, undefined);
+          assert.equal(dashboard.metrics.find((m: any) => m.section === "orders").value, 1);
+          const restricted = await request("/v1/admin/overview", {
+            headers: { Authorization: "Bearer " + token + "-security" },
+          });
+          assert.equal(restricted.status, 200);
+          const limited = ((await restricted.json()) as any).data;
+          assert.equal(limited.recentOrders, undefined);
+          assert.equal(limited.orderDays, undefined);
+          assert.ok(!limited.metrics.some((m: any) => m.section === "orders"));
+          const linked = await request("/v1/admin/orders?q=" + ids.merchant);
+          assert.equal(((await linked.json()) as any).data.items[0].id, ids.order);
+          await t.test("Withdrawing a listing keeps its order and records one moderation decision", async () => {
+            const productPath = "/v1/admin/catalogue/" + ids.product;
+            const product = ((await (await request(productPath)).json()) as any).data.record;
+            const withdraw = {
+              method: "POST",
+              headers: { "Idempotency-Key": "withdraw-listing", "If-Match": product.version },
+              body: JSON.stringify({ note: reason }),
+            };
+            assert.equal((await request(productPath + "/withdraw", withdraw)).status, 200);
+            assert.equal((await request(productPath + "/withdraw", withdraw)).status, 200);
+            const listing = ((await (await request(productPath)).json()) as any).data.record;
+            assert.equal(listing.status, "archived");
+            const logs = await query(sql`select actor_id,note from product_moderation_logs
+              where product_id=${ids.product} and action='withdrawn'`);
+            assert.equal(logs.length, 1);
+            assert.equal(logs[0].actor_id, ids.ops);
+            assert.equal(logs[0].note, reason);
+            const retained = await request("/v1/admin/orders/" + ids.order);
+            assert.equal(((await retained.json()) as any).data.items[0].name, "Checkout title");
+          });
           const ticket = "70000000-0000-4000-8000-000000000001";
           await db.execute(
             sql`insert into support_tickets(id,user_id,subject,body) values(${ticket},${ids.buyer},'Integration support','Help requested')`,
