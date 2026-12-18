@@ -224,7 +224,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount 
     }).catch(() => { if (request === catalogueRequest.current) setCollections({}); });
     const [categories, products] = await Promise.allSettled([
       fetchLiveCategories(),
-      fetchLiveProducts({ pageSize: 24, sortBy: 'recommended' }),
+      fetchLiveProducts({ pageSize: 24, sortBy: 'recommended', inStock: true }),
     ]);
     if (request !== catalogueRequest.current) return;
     setCategoryLoadFailed(categories.status === 'rejected');
@@ -244,7 +244,7 @@ const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount 
     loadingPage.current = true;
     setPageStatus('loading');
     try {
-      const page = await fetchLiveProducts({ pageSize: 24, sortBy: 'recommended', after: nextPage });
+      const page = await fetchLiveProducts({ pageSize: 24, sortBy: 'recommended', inStock: true, after: nextPage });
       if (request !== catalogueRequest.current) return;
       setLiveProducts(current => [...new Map([...current, ...page.items].map(p => [p.id, p])).values()]);
       setNextPage(page.nextCursor);

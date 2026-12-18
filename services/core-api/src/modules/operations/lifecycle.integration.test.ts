@@ -353,6 +353,12 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal((await visible()).dimensionsCm, 'wrong dimensions');
       assert.equal((await request('/v1/catalog/products/' + productId, null)).status, 200);
       await db.execute(sql`update merchants set registration_state='registered' where id=${merchant}`);
+      const home = await request('/v1/catalog/products?pageSize=24&sortBy=recommended&inStock=true', null);
+      assert.equal(home.status, 200);
+      assert.ok(home.body.data.items.some((item: any) => item.id === productId));
+      for (const item of home.body.data.items) {
+        assert.ok(!item.merchantVacationMode && item.variants.some((v: any) => v.availableQuantity > 0));
+      }
       const mediaId = created.body.data.media[0].id;
       const changed = await request(`/v1/catalog-management/media/${mediaId}`, merchantUser, 'PATCH', {mediaUrl: imageUrl + '?replacement=1'});
       assert.equal(changed.status, 200, JSON.stringify(changed.body));
@@ -783,6 +789,7 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
         return result.body.data.items.map((item: { id: string }) => item.id);
       };
       assert.deepEqual(await lookup('q=CATALOGUE%20dre'), [dress]);
+      assert.deepEqual(await lookup('q=CATALOGUE%20dre&inStock=true&sortBy=recommended'), []);
       assert.ok((await lookup('q=Lifecycle%20Store')).includes(dress));
       assert.deepEqual(await lookup('q=Catalogue&merchantId=' + merchant), [coat, dress, jacket].sort());
       assert.deepEqual(await lookup('q=Catalogue&merchantId=' + id()), []);
