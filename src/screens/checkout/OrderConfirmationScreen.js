@@ -1,3 +1,4 @@
+import { sharedSandbox } from '../../services/checkoutService';
 import { themedSheet, useTheme } from '../../theme/Theme';
 import React from 'react';
 import {
@@ -34,9 +35,9 @@ export default function OrderConfirmationScreen() {
         </Animated.View>
 
         <View style={styles.animatedContentWrapper}>
-          <Text style={styles.titleText}>{demo ? 'Demo checkout complete' : 'Payment verified'}</Text>
+          <Text style={styles.titleText}>{sharedSandbox ? 'Test order confirmed' : demo ? 'Demo checkout complete' : 'Payment verified'}</Text>
           <Text style={styles.subtitleText}>
-            {demo ? 'No payment was collected.' : `Your payment of ₦${order.totalAmount.toLocaleString()} has been verified.`}
+            {sharedSandbox || demo ? 'No payment was collected.' : `Your payment of ₦${order.totalAmount.toLocaleString()} has been verified.`}
           </Text>
 
           {/* Order Reference Box */}

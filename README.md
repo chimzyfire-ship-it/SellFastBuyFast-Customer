@@ -50,6 +50,22 @@ In mock payment mode, checkout is deliberately unavailable and the Core API reje
 
 The shopper app now uses authenticated Core API flows for support-ticket threads, return requests, disputes, notifications, order history, and shipment details. The Core API exposes server-controlled merchant product creation, inventory updates, submission, staff moderation, fulfilment, return decisions, and vendor workspace reads. Mock catalogue fallback remains disabled by default; set `EXPO_PUBLIC_ENABLE_MOCKS=true` only for a UI-only catalogue demo.
 
+## Shared checkout sandbox
+
+Run `npm run checkout:dev` from the repository root after installing the root and Core API dependencies. The command builds the shopper web app and starts all three interfaces on this computer. Wait for the three URLs in the terminal. No provider credentials or hosted database are required.
+
+Open a fresh private browser session for each run. Use the local test password `LocalTest123!` with the accounts below. Use fictional delivery details only.
+
+| Interface | Test email | Steps |
+| --- | --- | --- |
+| [Shopper](http://localhost:4182) | buyer@example.test | Sign in, select Test cotton dress, choose Buy now and add a test address. Review the ₦12,500 item and ₦4,500 delivery fee. Select Simulate payment. Copy the order number. |
+| [Merchant](http://localhost:4183) | vendor@example.test | Open Fulfilment Queue, refresh and accept that order. |
+| [Admin](http://localhost:4184) | admin@example.test | Open Orders & delivery and refresh. Check the same order number, ₦17,000 total and Processing status. |
+
+Reload the shopper and open Profile → Orders. The accepted order should show Accepted. A repeated checkout for a new purchase creates a new order. The seed has ten units.
+
+The server runs the repository migrations in an in-memory database and uses local test identities, simulated payment verification and a fixed delivery quote. The ordinary guest demo remains device-only. No external shipment, payout or payment occurs. The API and identity service use localhost ports 4180 and 4181. Stop with Ctrl+C to discard the test database. Close the private windows before restarting to discard expired sessions.
+
 ## Vendor portal
 
 The vendor portal in `vendor-portal/` authenticates with Supabase in the browser and sends every business read or mutation through the Core API. It does not query Supabase tables directly.

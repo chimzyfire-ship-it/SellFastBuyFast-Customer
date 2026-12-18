@@ -3,6 +3,13 @@ import { apiRequest, createIdempotencyKey } from './apiClient';
 
 const redirectUrl = 'sellfastbuyfast://payment/callback';
 
+// Only the isolated local launcher can skip opening a hosted payment page.
+// Payment confirmation still comes from the authenticated verification endpoint.
+export const sharedSandbox = process.env.EXPO_PUBLIC_CHECKOUT_SANDBOX === 'true'
+  && process.env.EXPO_PUBLIC_API_URL === 'http://localhost:4180'
+  && process.env.EXPO_PUBLIC_SUPABASE_URL === 'http://localhost:4181'
+  && process.env.EXPO_PUBLIC_PAYMENT_MODE === 'paystack';
+
 export const demoDelivery = process.env.EXPO_PUBLIC_PAYMENT_MODE !== 'paystack'
   && process.env.EXPO_PUBLIC_DELIVERY_MODE !== 'shipbubble';
 

@@ -9,7 +9,8 @@
     "tunnel": "./start-tunnel.sh",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "checkout:dev": "node services/core-api/scripts/checkout-dev.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/playfair-display": "^0.4.2",
