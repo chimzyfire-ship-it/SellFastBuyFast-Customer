@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
 import { useNavigation } from '../../navigation/NavigationContext';
@@ -126,12 +125,7 @@ export default function VerifyOTPScreen() {
           {isLoading ? (
             <ActivityIndicator size="small" color={COLORS.white} />
           ) : (
-            <View style={styles.btnContentRow}>
-              <Text style={styles.submitBtnText}>Verify & Proceed</Text>
-              <View style={styles.btnIconBadge}>
-                <Ionicons name="checkmark" size={15} color={COLORS.emeraldPrimary} />
-              </View>
-            </View>
+            <Text style={styles.submitBtnText}>Verify & Proceed</Text>
           )}
         </TouchableOpacity>
 
@@ -199,21 +193,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     elevation: 3,
   },
   submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
-  btnContentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
   submitBtnText: UI.actionText,
-  btnIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.goldLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   resendContainer: {
     alignItems: 'center',
     marginTop: 4,

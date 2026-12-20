@@ -148,9 +148,9 @@ export default function CategoryScreen() {
           {routeHistory.length>1 && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={UI.iconButton} onPress={goBack}>
             <Ionicons name="arrow-back" size={21} color={COLORS.emeraldPrimary}/>
           </TouchableOpacity>}
-          <Text accessibilityRole="header" style={[UI.heading,{flex:1}]}>Categories</Text>
+          <Text accessibilityRole="header" style={[UI.title,{flex:1}]}>Categories</Text>
           <TouchableOpacity style={styles.sectionSeeAll} accessibilityRole="link" onPress={()=>navigate('category',{categorySlug:'all',view:'listing'})}>
-            <Text style={UI.label}>All products</Text><Ionicons name="arrow-forward" size={16} color={COLORS.emeraldPrimary}/>
+            <Text style={UI.label}>All products</Text><Ionicons name="chevron-forward" size={14} color={COLORS.emeraldPrimary}/>
           </TouchableOpacity>
         </View>
         <View style={styles.headerBar}>
@@ -187,7 +187,7 @@ export default function CategoryScreen() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => {setSearchQuery('');updateCurrentParams({query:''});}} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Ionicons name="close-circle" size={18} color="#9E9F9A" />
+                <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
               </TouchableOpacity>
             )}
           </View>
@@ -222,9 +222,8 @@ export default function CategoryScreen() {
                     onPress={() => handleSelectPrimaryCategory(catSlug)}
                     accessibilityRole="tab"
                     accessibilityLabel={`${cat.name} category`}
-                    accessibilityState={{ selected: isActive }}
+                    aria-selected={isActive}
                   >
-                    {isActive && <View style={styles.activeIndicatorBar} />}
                     <View style={styles.sidebarItemContent}>
                       {sidebarCollapsed ? (
                         <Animated.View
@@ -235,7 +234,7 @@ export default function CategoryScreen() {
                           <Ionicons
                             name={iconName}
                             size={19}
-                            color={isActive ? COLORS.white : COLORS.textSecondary}
+                            color={isActive ? COLORS.emeraldPrimary : COLORS.textSecondary}
                           />
                         </Animated.View>
                       ) : (
@@ -301,7 +300,7 @@ export default function CategoryScreen() {
                         onPress={() => openCategoryListing()}
                       >
                         <Text style={styles.sectionSeeAllText}>Shop all</Text>
-                        <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
+                        <Ionicons name="chevron-forward" size={13} color={COLORS.emeraldPrimary} />
                       </TouchableOpacity>
                     </View>
 
@@ -331,7 +330,7 @@ export default function CategoryScreen() {
                       <View style={{flex:1,gap:5}}>
                         <Text style={styles.featureLabel}>SPOTLIGHT</Text>
                         <Text numberOfLines={3} style={styles.featureTitle}>{spotlight.name}</Text>
-                        <Ionicons name="arrow-forward" color={COLORS.goldLight} size={18}/>
+                        <Ionicons name="arrow-forward" color={COLORS.emeraldPrimary} size={18}/>
                       </View>
                       <View style={styles.featurePhoto}>
                         <CategoryCover uri={spotlight.coverImageUrl} bundledSource={categoryCovers[spotlight.slug]} icon="grid-outline" />
@@ -354,7 +353,7 @@ export default function CategoryScreen() {
                                 onPress={() => openCategoryListing({ section })}
                               >
                                 <Text style={styles.sectionSeeAllText}>View all</Text>
-                                <Ionicons name="arrow-forward" size={13} color={COLORS.emeraldPrimary} />
+                                <Ionicons name="chevron-forward" size={13} color={COLORS.emeraldPrimary} />
                               </TouchableOpacity>
                             )}
                           </View>
@@ -399,7 +398,7 @@ export default function CategoryScreen() {
 }
 
 function CategoryCover({ uri, bundledSource, icon }) {
-  const { COLORS } = useTheme();
+  const { COLORS, UI } = useTheme();
   const styles = useStyles();
   const [failedUri, setFailedUri] = useState(null);
   const showRemote = Boolean(uri && failedUri !== uri);
@@ -407,11 +406,12 @@ function CategoryCover({ uri, bundledSource, icon }) {
     <>
       {bundledSource
         ? <Image accessible={false} source={bundledSource} style={styles.subcatImage} resizeMode="contain" />
-        : <Ionicons name={icon} size={28} color={COLORS.emeraldPrimary} />}
+        : <Ionicons name={icon} size={28} color={COLORS.emeraldDark} />}
       {showRemote && (
         <Image accessible={false} source={{ uri }} style={styles.remoteCover} resizeMode="contain"
           onError={() => setFailedUri(uri)} />
       )}
+      <View pointerEvents="none" style={UI.photoShade} />
     </>
   );
 }
@@ -421,17 +421,13 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  titleRow: {flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingTop:6,backgroundColor:COLORS.surface},
+  titleRow: {flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,minHeight:64},
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
-    paddingTop: 4,
-    paddingBottom: 12,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.border,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   sidebarToggle: {
     width: 44,
@@ -440,8 +436,6 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.cardBg,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
   },
   searchBox: {
     flex: 1,
@@ -450,7 +444,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     backgroundColor: COLORS.cardBg,
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 44,
+    minHeight: 44,
   },
   searchIcon: {
     marginRight: 8,
@@ -467,23 +461,21 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     flexDirection: 'row',
   },
   sidebar: {
-    backgroundColor: COLORS.cardBg,
-    borderRightWidth: 1,
+    borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: COLORS.borderLight,
   },
   sidebarContent: {
+    paddingHorizontal: 6,
     paddingBottom: 24,
+    gap: 4,
   },
   sidebarItem: {
-    position: 'relative',
-    paddingVertical: 18,
-    paddingHorizontal: 8,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.borderLight,
-    minHeight: 61,
+    minHeight: 50,
   },
   sidebarItemCollapsed: {
     paddingHorizontal: 0,
@@ -491,20 +483,12 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     minHeight: 56,
   },
   sidebarItemActive: {
-    backgroundColor: COLORS.brand,
+    backgroundColor: COLORS.emeraldSubtle,
   },
   sidebarItemContent: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  activeIndicatorBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 4,
-    backgroundColor: COLORS.highlight,
   },
   sidebarCompactIcon: {
     width: 24,
@@ -521,8 +505,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   },
   sidebarItemTextActive: {
     fontFamily: 'PlusJakartaSans-Bold',
-    fontWeight: '700',
-    color: COLORS.white,
+    color: COLORS.emeraldPrimary,
   },
   contentPane: {
     flex: 1,
@@ -530,7 +513,6 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   },
   contentScroll: {
     paddingHorizontal: 14,
-    paddingTop: 12,
     paddingBottom: 24,
   },
   departmentHeader: {
@@ -542,10 +524,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   },
   departmentTitle: {
     flex: 1,
-    fontFamily: 'PlayfairDisplay-SemiBold',
-    fontSize: 24,
-    lineHeight: 30,
-    color: COLORS.emeraldPrimary,
+    ...UI.heading,
   },
   sectionBlock: {
     marginBottom: 22,
@@ -581,16 +560,15 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     columnGap: '3%',
     rowGap: 14,
   },
-  feature: {flexDirection:'row',alignItems:'center',gap:8,padding:13,marginBottom:16,backgroundColor:COLORS.brand,borderRadius:18},
-  featureTitle: {...UI.actionText,textAlign:'left'},
-  featureLabel: {...UI.label,color:COLORS.goldLight,letterSpacing:1,fontSize:10},
-  featurePhoto: {width:'42%',aspectRatio:1,overflow:'hidden',borderRadius:12,backgroundColor:COLORS.white},
+  feature: {flexDirection:'row',alignItems:'center',gap:8,padding:13,marginBottom:12,backgroundColor:COLORS.emeraldSubtle,borderRadius:20},
+  featureTitle: {...UI.actionText,color:COLORS.textPrimary,textAlign:'left'},
+  featureLabel: {...UI.label,color:COLORS.emeraldPrimary,letterSpacing:1,fontSize:10},
+  featurePhoto: {width:'42%',aspectRatio:1,overflow:'hidden',borderRadius:14,backgroundColor:COLORS.white,alignItems:'center',justifyContent:'center'},
   subcatCard: {
     minHeight: 48,
   },
   subcatImageContainer: {
     width: '100%',
-    ...UI.surface,
     aspectRatio: 1.04,
     backgroundColor: COLORS.white,
     borderRadius: 14,
@@ -600,8 +578,8 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     marginBottom: 8,
   },
   subcatImage: {
-    width: '100%',
-    height: '100%',
+    width: '90%',
+    height: '90%',
   },
   subcatName: {
     fontSize: 12,
@@ -645,7 +623,8 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   },
   exploreAllBtn: {
     backgroundColor: COLORS.brand,
-    paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     borderRadius: 20,
   },

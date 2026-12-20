@@ -285,27 +285,29 @@ function ProductDetails({ listing, stale }) {
                 </ScrollView>
               ) : (
                 <View style={styles.noImage}>
-                  <Ionicons name="image-outline" size={42} color={COLORS.textSecondary} />
+                  <Ionicons name="image-outline" size={42} color={COLORS.emeraldDark} />
                   <Text style={styles.noImageText}>Product photos coming soon</Text>
                 </View>
               )}
 
+              <View pointerEvents="none" style={UI.photoShade} />
               <View style={styles.galleryControls} pointerEvents="box-none">
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Go back" style={styles.iconButton} onPress={goBack}>
-                  <Ionicons name="arrow-back" size={21} color={COLORS.emeraldPrimary} />
+                  <Ionicons name="chevron-back" size={21} color={COLORS.onPhotoButton} />
                 </TouchableOpacity>
                 <View style={styles.galleryControlsRight}>
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
                     accessibilityState={{ selected: isWishlisted }}
+                    aria-pressed={isWishlisted}
                     style={styles.iconButton}
                     onPress={() => toggleWishlist(product)}
                   >
-                    <Ionicons name={isWishlisted ? 'heart' : 'heart-outline'} size={21} color={isWishlisted ? COLORS.badgeRed : COLORS.emeraldPrimary} />
+                    <Ionicons name={isWishlisted ? 'heart' : 'heart-outline'} size={21} color={isWishlisted ? COLORS.badgeRed : COLORS.onPhotoButton} />
                   </TouchableOpacity>
                   <TouchableOpacity accessibilityRole="button" accessibilityLabel="Share product" style={styles.iconButton} onPress={handleShare}>
-                    <Ionicons name="share-outline" size={20} color={COLORS.emeraldPrimary} />
+                    <Ionicons name="share-outline" size={20} color={COLORS.onPhotoButton} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -318,7 +320,7 @@ function ProductDetails({ listing, stale }) {
                     style={[styles.galleryArrow, styles.galleryArrowLeft]}
                     onPress={() => setActiveSlide((index) => (index - 1 + photos.length) % photos.length)}
                   >
-                    <Ionicons name="chevron-back" size={20} color={COLORS.emeraldPrimary} />
+                    <Ionicons name="chevron-back" size={20} color={COLORS.onPhotoButton} />
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -326,7 +328,7 @@ function ProductDetails({ listing, stale }) {
                     style={[styles.galleryArrow, styles.galleryArrowRight]}
                     onPress={() => setActiveSlide((index) => (index + 1) % photos.length)}
                   >
-                    <Ionicons name="chevron-forward" size={20} color={COLORS.emeraldPrimary} />
+                    <Ionicons name="chevron-forward" size={20} color={COLORS.onPhotoButton} />
                   </TouchableOpacity>
                   <View accessibilityLabel={`Photo ${activeSlide + 1} of ${photos.length}`} style={styles.photoCounter}>
                     <Text style={styles.photoCounterText}>{activeSlide + 1} / {photos.length}</Text>
@@ -347,6 +349,7 @@ function ProductDetails({ listing, stale }) {
                     style={[styles.thumbnail, activeSlide === index && styles.thumbnailActive]}
                   >
                     <Image source={imageSource(photo)} style={styles.thumbnailImage} resizeMode="contain" />
+                    <View pointerEvents="none" style={UI.photoShade} />
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -375,9 +378,9 @@ function ProductDetails({ listing, stale }) {
               <View style={styles.priceLine}>
                 <Text style={styles.price}>{formatNaira(variantPriceMinor)}</Text>
                 {salePrice && <Text style={styles.oldPrice}>{formatNaira(listing.comparePriceMinor)}</Text>}
+                {salePrice && <Text style={styles.savingsText}>Save {formatNaira(Number(listing.comparePriceMinor) - variantPriceMinor)}</Text>}
               </View>
               <Text style={styles.priceNote}>{isUnavailable ? (listing.merchantVacationMode ? 'Store away' : 'Sold out') : 'Delivery fee confirmed at checkout'}</Text>
-              {salePrice && <Text style={styles.savingsText}>Save {formatNaira(Number(listing.comparePriceMinor) - variantPriceMinor)}</Text>}
             </View>
 
             <TouchableOpacity accessibilityRole="button" style={styles.storeRow} onPress={handleOpenStore}>
@@ -430,7 +433,7 @@ function ProductDetails({ listing, stale }) {
 
             {!isUnavailable && <View style={styles.card}>
               <View style={styles.quantityHeader}>
-                <View>
+                <View style={{ flexShrink: 1 }}>
                   <SectionTitle title="Quantity" />
                   <Text style={styles.helperText}>{isUnavailable ? 'Currently sold out' : `${stock} available`}</Text>
                 </View>
@@ -456,9 +459,6 @@ function ProductDetails({ listing, stale }) {
                 <Text style={styles.helperText}>Item subtotal</Text>
                 <Text style={styles.subtotalValue}>{formatNaira(subtotalMinor)}</Text>
               </View>
-              <TouchableOpacity accessibilityRole="button" onPress={handleBuyNow} style={UI.action}>
-                <Text style={UI.actionText}>Buy now · {formatNaira(subtotalMinor)}</Text>
-              </TouchableOpacity>
             </View>}
 
             {!isUnavailable && <View style={styles.card}>
@@ -568,7 +568,7 @@ function ProductDetails({ listing, stale }) {
 
         {listing.merchantVacationMode && (
           <View style={styles.vacationNotice}>
-            <Ionicons name="time-outline" size={17} color={COLORS.badgeRed} />
+            <Ionicons name="time-outline" size={17} color={COLORS.onGold} />
             <Text style={styles.vacationText}>This store is temporarily away. Purchasing is paused.</Text>
           </View>
         )}
@@ -588,11 +588,10 @@ function ProductDetails({ listing, stale }) {
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Add ${effectiveQuantity} to bag`}
               onPress={handleAddToBag} style={[UI.action,styles.buy,{backgroundColor:COLORS.emeraldSubtle}]}>
               <Ionicons name="bag-add-outline" size={18} color={COLORS.emeraldPrimary}/>
-              <Text style={[UI.actionText,{color:COLORS.emeraldPrimary}]}>Add to bag</Text>
+              <Text style={[UI.actionText,{color:COLORS.emeraldPrimary, flexShrink:1}]}>Add to bag</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" onPress={handleBuyNow} style={[UI.action,styles.buy]}>
-              <Text style={UI.actionText}>Buy now</Text>
-              <Ionicons name="arrow-forward" size={18} color={COLORS.goldLight}/>
+              <Text style={[UI.actionText, { flexShrink: 1 }]}>Buy now</Text>
             </TouchableOpacity>
           </>}
         </View>
@@ -638,15 +637,15 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   textButtonLabel: { color: COLORS.emeraldLight, fontFamily: 'PlusJakartaSans-Bold', fontSize: 14 },
   scrollContent: { alignItems: 'center', paddingBottom: 20 },
   pageContent: { width: '100%', paddingHorizontal: 16, paddingTop: 8, gap: 12 },
-  galleryShell: { position: 'relative', alignSelf: 'center', borderRadius: 20, overflow: 'hidden', backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.borderLight },
+  galleryShell: { position: 'relative', alignSelf: 'center', borderRadius: 24, overflow: 'hidden', backgroundColor: COLORS.white },
   gallerySlide: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.white },
   heroImage: { width: '100%', height: '100%' },
   noImage: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  noImageText: { color: COLORS.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans-Medium' },
+  noImageText: { color: COLORS.emeraldDark, fontSize: 13, fontFamily: 'PlusJakartaSans-Medium' },
   galleryControls: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
   galleryControlsRight: { flexDirection: 'row', gap: 8 },
-  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surface },
-  galleryArrow: { position: 'absolute', top: '48%', width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { ...UI.iconButton, backgroundColor: COLORS.photoButton },
+  galleryArrow: { position: 'absolute', top: '50%', marginTop: -22, ...UI.iconButton, backgroundColor: COLORS.photoButton },
   galleryArrowLeft: { left: 10 },
   galleryArrowRight: { right: 10 },
   photoCounter: { position: 'absolute', right: 12, bottom: 12, borderRadius: 15, backgroundColor: 'rgba(29,43,36,0.74)', paddingVertical: 5, paddingHorizontal: 10 },
@@ -655,26 +654,26 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   thumbnail: { width: 62, height: 68, borderRadius: 12, overflow: 'hidden', borderWidth: 1.5, borderColor: 'transparent', backgroundColor: COLORS.white },
   thumbnailActive: { borderColor: COLORS.emeraldPrimary },
   thumbnailImage: { width: '100%', height: '100%' },
-  storeRow: { minHeight: 68, backgroundColor: COLORS.surface, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: COLORS.borderLight },
+  storeRow: { minHeight: 68, backgroundColor: COLORS.surface, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   storeIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.emeraldSubtle, alignItems: 'center', justifyContent: 'center' },
   storeCopy: { flex: 1, minWidth: 0 },
-  storeEyebrow: { color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 2 },
+  storeEyebrow: { color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginBottom: 3 },
   storeName: { color: COLORS.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans-Bold' },
   titleBlock: { paddingTop: 2, gap: 5 },
-  categoryLabel: { color: COLORS.emeraldLight, fontSize: 13, fontFamily: 'PlusJakartaSans-Bold', textTransform: 'uppercase', letterSpacing: 0.8 },
+  categoryLabel: { color: COLORS.emeraldLight, fontSize: 11, fontFamily: 'PlusJakartaSans-Bold', textTransform: 'uppercase', letterSpacing: 0.8 },
   productTitle: UI.title,
   ratingRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
   stars: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   ratingText: { color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-Medium' },
   soldText: { color: COLORS.emeraldLight, fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold', marginLeft: 2 },
-  priceCard: { gap: 3 },
+  priceCard: { gap: 6, paddingBottom: 4 },
   priceLine: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  price: { color: COLORS.emeraldPrimary, fontSize: 27, fontFamily: 'PlusJakartaSans-ExtraBold', fontWeight: '800' },
+  price: { ...UI.title, fontSize: 24 },
   oldPrice: { color: COLORS.textSecondary, fontSize: 14, fontFamily: 'PlusJakartaSans-Medium', textDecorationLine: 'line-through' },
   priceNote: { color: COLORS.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans-Medium' },
-  savingsText: { color: COLORS.emeraldLight, fontSize: 12, fontFamily: 'PlusJakartaSans-Bold', marginTop: 2 },
-  card: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: COLORS.borderLight },
-  sectionTitle: { color: COLORS.emeraldPrimary, fontSize: 18, fontFamily: 'PlusJakartaSans-Bold', marginBottom: 9 },
+  savingsText: { ...UI.label, fontSize: 12, backgroundColor: COLORS.emeraldSubtle, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' },
+  card: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 16 },
+  sectionTitle: { ...UI.heading, fontSize: 17, marginBottom: 6 },
   helperText: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 18, fontFamily: 'PlusJakartaSans-Medium' },
   variantList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   variantPill: { borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.borderLight },
@@ -683,11 +682,11 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   variantText: { color: COLORS.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans-SemiBold' },
   variantTextSelected: { color: COLORS.emeraldPrimary, fontFamily: 'PlusJakartaSans-Bold' },
   quantityHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  stepper: { height: 42, borderRadius: 14, borderWidth: 1, borderColor: COLORS.borderLight, backgroundColor: COLORS.background, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 5 },
-  stepperButton: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  stepper: { minHeight: 44, borderRadius: 16, backgroundColor: COLORS.cardBg, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stepperButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   quantityValue: { minWidth: 20, color: COLORS.textPrimary, textAlign: 'center', fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
   subtotalRow: { borderTopWidth: 1, borderTopColor: COLORS.borderLight, marginTop: 15, paddingTop: 13, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  subtotalValue: { color: COLORS.emeraldPrimary, fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
+  subtotalValue: { color: COLORS.textPrimary, fontSize: 15, fontFamily: 'PlusJakartaSans-Bold' },
   deliveryAction: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
   deliveryRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 2 },
   deliveryIcon: { width: 44, height: 44, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.emeraldSubtle },
@@ -715,8 +714,8 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   reviewAverage: { color: COLORS.emeraldPrimary, fontSize: 30, fontFamily: 'PlayfairDisplay-Bold' },
   emptyReviews: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 5 },
   vacationNotice: { marginHorizontal: 18, marginBottom: 6, backgroundColor: COLORS.goldLight, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  vacationText: { color: COLORS.textPrimary, flex: 1, fontSize: 13, fontFamily: 'PlusJakartaSans-SemiBold' },
-  stickyBar: { backgroundColor: COLORS.surface, borderTopWidth: 1, borderTopColor: COLORS.borderLight, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  vacationText: { color: COLORS.onGold, flex: 1, fontSize: 13, fontFamily: 'PlusJakartaSans-SemiBold' },
+  stickyBar: { backgroundColor: COLORS.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.borderLight, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   stickyPrice: {...UI.heading,flexShrink:1},
-  buy:{flex:1,paddingHorizontal:6},
+  buy: { flex: 1, paddingHorizontal: 6, minHeight: 52, borderRadius: 26 },
 }));

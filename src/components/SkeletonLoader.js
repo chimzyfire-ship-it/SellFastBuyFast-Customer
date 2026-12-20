@@ -17,7 +17,7 @@ export function SkeletonItem({ style }) {
 export function ProductCardSkeleton() {
   const styles = useStyles();
   const { width } = useWindowDimensions();
-  const cardWidth = (width - 56) / 2;
+  const cardWidth = Math.floor((width - 44) / 2);
   return (
     <View style={[styles.cardContainer, { width: cardWidth }]}>
       <SkeletonItem style={styles.cardImage} />

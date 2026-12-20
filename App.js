@@ -192,14 +192,15 @@ function AppContent() {
   const isStandalone = ['onboarding', 'auth-signin', 'auth-signup', 'auth-verify', 'auth-recover'].includes(currentRoute.name);
 
   const { dark } = useTheme();
-  const showTopHeader = ['home'].includes(currentRoute.name);
+  const showTopHeader = currentRoute.name === 'home';
+  const hasPageBackground = ['home', 'account', 'category', 'product-detail'].includes(currentRoute.name);
   const showBottomNav = ['home', 'search', 'category', 'account'].includes(currentRoute.name)
     || (['bag', 'saved'].includes(currentRoute.name) && routeHistory.length === 1);
 
   const mainContent = (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.safeContainer}>
-      <SafeAreaView edges={['top']} style={{backgroundColor: showTopHeader ? COLORS.brand : COLORS.surface}}/>
-      <StatusBar style={showTopHeader || dark ? 'light' : 'dark'} backgroundColor="transparent" translucent />
+      <SafeAreaView edges={['top']} style={{ backgroundColor: hasPageBackground ? COLORS.background : COLORS.surface }} />
+      <StatusBar style={dark ? 'light' : 'dark'} backgroundColor="transparent" translucent />
 
       {/* Offline Banner */}
       <OfflineBanner isOffline={isOffline} />
@@ -247,7 +248,7 @@ function AppContent() {
     <>
       {isStandalone ? (
         <View style={styles.fullScreenEdgeToEdge}>
-          <StatusBar style="light" translucent backgroundColor="transparent" />
+          <StatusBar style={currentRoute.name === 'onboarding' || dark ? 'light' : 'dark'} translucent backgroundColor="transparent" />
           <ErrorBoundary key={currentRoute.name} routeKey={currentRoute.name} onReset={() => navigate('home')}>
             {renderScreen()}
           </ErrorBoundary>
@@ -262,7 +263,17 @@ function AppContent() {
 }
 
 export default function App() {
-  const { COLORS } = useTheme();
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <ThemeProvider>
+        <ShopperApp />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function ShopperApp() {
+  const { COLORS, dark } = useTheme();
   const styles = useStyles();
   const [fontsLoaded, fontError] = useFonts({
     'PlayfairDisplay-Bold': PlayfairDisplay_700Bold,
@@ -277,6 +288,7 @@ export default function App() {
   if (!fontsLoaded && !fontError) {
     return (
       <View style={styles.startup} accessibilityLiveRegion="polite">
+        <StatusBar style={dark ? 'light' : 'dark'} />
         <ActivityIndicator color={COLORS.emeraldPrimary} />
         <Text style={styles.startupLabel}>Opening SellFastBuyFast…</Text>
       </View>
@@ -284,15 +296,13 @@ export default function App() {
   }
 
   return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <ThemeProvider><ReducedMotionProvider>
-        <AppProvider>
-          <NavigationProvider>
-            <AppContent />
-          </NavigationProvider>
-        </AppProvider>
-      </ReducedMotionProvider></ThemeProvider>
-    </SafeAreaProvider>
+    <ReducedMotionProvider>
+      <AppProvider>
+        <NavigationProvider>
+          <AppContent />
+        </NavigationProvider>
+      </AppProvider>
+    </ReducedMotionProvider>
   );
 }
 

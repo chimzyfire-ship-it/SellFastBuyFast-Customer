@@ -20,7 +20,7 @@ export default function ProductCard({
   onToggleWishlist,
   onPress,
   cardWidth,
-
+  horizontal = false,
   onAddToBag,
 }) {
   const { COLORS, UI } = useTheme();
@@ -64,18 +64,19 @@ export default function ProductCard({
         accessibilityRole="button"
         accessibilityLabel={`${product.name}, ${price}, ${label}${rating ? ', verified rating ' + rating : ''}`}
         delayLongPress={380}
-        style={{ flexGrow: 1 }}
+        style={[styles.content, horizontal && styles.row]}
       >
-        <View style={styles.photo}>
+        <View style={[styles.photo, horizontal && styles.rowPhoto]}>
           {imageSource && (!failed || failed !== product.image) ? (
             <Image onError={() => setFailed(product.image)} source={imageSource} style={styles.image} resizeMode="contain" />
           ) : (
-            <Ionicons name="image-outline" size={28} color={COLORS.textMuted} />
+            <Ionicons name="image-outline" size={28} color={COLORS.emeraldDark} />
           )}
+          <View pointerEvents="none" style={UI.photoShade} />
           {badge && <Text style={[styles.badge, !isUnavailable && styles.sale]}>{badge}</Text>}
         </View>
-        <View style={styles.details}>
-          <Text style={styles.name} numberOfLines={2}>
+        <View style={[styles.details, horizontal && styles.rowDetails]}>
+          <Text style={[styles.name, horizontal && styles.rowName]} numberOfLines={2}>
             {product.name}
           </Text>
           <Text style={styles.price}>{price}</Text>
@@ -93,13 +94,14 @@ export default function ProductCard({
         style={styles.save}
         activeOpacity={0.75}
         accessibilityState={{ selected: Boolean(isWishlisted) }}
+        aria-pressed={Boolean(isWishlisted)}
         onPress={() => onToggleWishlist?.(product)}
         accessibilityLabel={
           isWishlisted ? 'Remove ' + product.name + ' from wishlist' : 'Save ' + product.name + ' to wishlist'
         }
       >
         <View style={styles.heart}>
-          <WishlistIcon selected={isWishlisted} size={19} />
+          <WishlistIcon selected={isWishlisted} color={COLORS.onPhotoButton} size={18} />
         </View>
       </TouchableOpacity>
       {onAddToBag && !isUnavailable && (
@@ -122,7 +124,12 @@ export default function ProductCard({
 }
 
 const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
-  card: { ...UI.surface, overflow: 'hidden' },
+  card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden' },
+  content: { flexGrow: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 9 },
+  rowPhoto: { width: '34%', maxWidth: 128, borderRadius: 14, overflow: 'hidden' },
+  rowDetails: { flex: 1, paddingVertical: 8, paddingRight: 0 },
+  rowName: { minHeight: 0, marginRight: 32 },
   photo: {
     aspectRatio: 1,
     width: '100%',
@@ -130,24 +137,24 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: COLORS.white,
   },
-  image: { width: '94%', height: '94%' },
+  image: { width: '88%', height: '88%' },
   badge: {
     position: 'absolute',
-    bottom: 4,
-    left: 8,
+    bottom: 8,
+    left: 9,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 7,
+    borderRadius: 12,
     overflow: 'hidden',
     fontFamily: FONT.bold,
     fontSize: 11,
     color: COLORS.white,
     backgroundColor: 'rgba(35,48,44,0.88)',
   },
-  sale: { color: COLORS.emeraldDark, backgroundColor: COLORS.highlight },
-  details: { padding: 10, gap: 5, flexGrow: 1 },
-  name: { color: COLORS.textPrimary, fontFamily: FONT.semi, fontSize: 14, lineHeight: 19, flexGrow: 1 },
-  price: { fontFamily: FONT.heavy, letterSpacing: -0.4, fontSize: 17, color: COLORS.emeraldPrimary },
+  sale: { color: COLORS.emeraldDark, backgroundColor: COLORS.goldLight },
+  details: { padding: 12, gap: 4, flexGrow: 1 },
+  name: { color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 14, lineHeight: 19, minHeight: 38 },
+  price: { fontFamily: FONT.bold, letterSpacing: -0.35, fontSize: 17, color: COLORS.textPrimary },
   rating: { fontFamily: FONT.semi, fontSize: 12, color: COLORS.textSecondary },
   save: {
     position: 'absolute',
@@ -158,15 +165,15 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  heart: { ...UI.surface, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  heart: { backgroundColor: COLORS.photoButton, borderRadius: 17, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   add: {
     ...UI.action,
     backgroundColor: COLORS.emeraldSubtle,
     minHeight: 44,
-    margin: 7,
+    margin: 9,
     marginTop: 0,
     paddingHorizontal: 5,
-    borderRadius: 12,
+    borderRadius: 14,
     gap: 5,
   },
 }));
