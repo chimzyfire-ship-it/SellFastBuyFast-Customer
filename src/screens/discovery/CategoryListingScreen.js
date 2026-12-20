@@ -9,7 +9,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -42,7 +41,6 @@ export default function CategoryListingScreen({
 }) {
   const { COLORS, UI } = useTheme();
   const styles = useStyles();
-  const { width } = useWindowDimensions();
   const { goBack, navigate, currentRoute, updateCurrentParams } = useNavigation();
   const initialSnapshot = currentRoute.params?.listingState;
   const restoreSnapshot = useRef(initialSnapshot || null);
@@ -120,7 +118,6 @@ export default function CategoryListingScreen({
     filters.brand, filters.color, minPriceMinor, maxPriceMinor, effectiveDiscount, filters.stock,
   ]);
   const after = request.key === queryKey ? request.after : null;
-  const cardWidth = Math.floor((width - 38) / 2);
   const activeFilterCount = Number(Boolean(filters.brand)) + Number(Boolean(filters.color))
     + Number(Boolean(filters.minPriceNaira || filters.maxPriceNaira))
     + Number(Boolean(effectiveDiscount)) + Number(filters.stock !== 'all')
@@ -613,8 +610,6 @@ export default function CategoryListingScreen({
             <ProductCard
               key={product.id}
               product={product}
-              variant="category"
-              cardWidth={cardWidth}
               isWishlisted={wishlist.includes(product.id)}
               onToggleWishlist={toggleWishlist}
               onPress={openProduct}
@@ -735,12 +730,12 @@ const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   scrollContent: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingTop: 18,
     paddingBottom: 24,
   },
   recommendationsSection: {
-    marginHorizontal: -14,
+    marginHorizontal: -16,
     marginBottom: 13,
   },
   recommendationRow: {

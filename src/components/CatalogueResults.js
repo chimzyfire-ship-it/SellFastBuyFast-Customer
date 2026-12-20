@@ -6,7 +6,11 @@ import { useApp } from '../context/AppContext';
 import { useNavigation } from '../navigation/NavigationContext';
 import { fetchLiveProducts } from '../services/catalogService';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { productLayout } from './productLayout';
 import ProductCard from './ProductCard';
+
+const RowGap = () => <View style={{ height: 12 }} />;
 
 // Callers key the list by the search or store so a late page cannot replace a new query.
 export default function CatalogueResults({
@@ -15,7 +19,7 @@ export default function CatalogueResults({
   merchantId,
   emptyText,
   heading,
-  cardWidth: providedCardWidth,
+  sidebarWidth = 0,
   bottomInset = 24,
   debounceMs = 300,
 }) {
@@ -23,7 +27,10 @@ export default function CatalogueResults({
   const { wishlist, toggleWishlist } = useApp();
   const { navigate, currentRoute, updateCurrentParams } = useNavigation();
   const { width } = useWindowDimensions();
-  const cardWidth = providedCardWidth ?? Math.floor((width - 44) / 2);
+  const { left, right } = useSafeAreaInsets();
+  const available = width - left - right - sidebarWidth;
+  const columns = available < 320 ? 1 : 2;
+  const { cardWidth } = productLayout(available, columns);
   const initialSnapshot = currentRoute.params?.catalogueState;
   const snapshotMatches = Boolean(initialSnapshot)
     && initialSnapshot.query === query
@@ -80,14 +87,15 @@ export default function CatalogueResults({
     });
     navigate('product-detail', { productId: product.id, product });
   }
-  return <FlatList data={items} numColumns={2} keyExtractor={item => item.id}
+  return <FlatList key={columns} data={items} numColumns={columns} keyExtractor={item => item.id}
     ref={listRef}
     style={{ flex: 1 }}
     onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
     scrollEventThrottle={16}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     contentContainerStyle={{ padding: 16, paddingBottom: bottomInset }}
-    columnWrapperStyle={{ gap: 12, marginBottom: 12 }}
+    columnWrapperStyle={columns > 1 ? { gap: 12, marginBottom: 12 } : undefined}
+    ItemSeparatorComponent={columns === 1 ? RowGap : undefined}
     ListHeaderComponent={heading ? <Text style={{ ...UI.heading, marginBottom: 12 }}>{heading}</Text> : null}
     renderItem={({ item }) => <ProductCard product={item} cardWidth={cardWidth}
       isWishlisted={wishlist.includes(item.id)} onToggleWishlist={toggleWishlist}

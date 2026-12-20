@@ -7,6 +7,7 @@ import {
   View,
   ScrollView,
   TouchableOpacity,
+  Keyboard,
   SafeAreaView,
   TextInput,
 } from 'react-native';
@@ -34,6 +35,16 @@ export default function AddressBookScreen() {
   const [city, setCity] = useState('');
   const [landmark, setLandmark] = useState('');
   const [formError, setFormError] = useState('');
+
+  const closePicker = () => {
+    Keyboard.dismiss();
+    setIsPickerOpen(false);
+  };
+
+  const closeForm = () => {
+    setIsAddModalOpen(false);
+    if (fromCheckout) goBack();
+  };
 
   const handleSave = () => {
     if (street.trim().length < 5 || recipient.trim().length < 2 || !/^(?:0|\+?234)[789]\d{9}$/.test(phone.replace(/[\s()-]/g, '')) || !stateName || city.trim().length < 2) {
@@ -159,109 +170,120 @@ export default function AddressBookScreen() {
       </ScrollView>
 
       {/* Add Address Slide-Up Modal */}
-      <AppModal onRequestClose={() => setIsAddModalOpen(false)} visible={isAddModalOpen} animationType="slide">
+      <AppModal onRequestClose={isPickerOpen ? closePicker : closeForm} visible={isAddModalOpen} animationType="slide">
         <SafeAreaView style={styles.modalSafeArea}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button"
-              style={styles.headerIconBtn}
-              onPress={() => setIsAddModalOpen(false)}
-            >
-              <Ionicons name="close" size={22} color={COLORS.emeraldPrimary} />
-            </TouchableOpacity>
-            <Text style={styles.modalTitle}>Add Delivery Address</Text>
-            <TouchableOpacity onPress={handleSave} style={styles.saveBtn}>
-              <Text style={styles.saveText}>Save</Text>
-            </TouchableOpacity>
-          </View>
+          {isPickerOpen ? (
+            <StateLgaPicker
+              selected={stateName}
+              onClose={closePicker}
+              onSelectState={state => {
+                setStateName(state);
+                closePicker();
+              }}
+            />
+          ) : (
+            <>
+              <View style={styles.modalHeader}>
+                <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button"
+                  style={styles.headerIconBtn}
+                  onPress={closeForm}
+                >
+                  <Ionicons name="close" size={22} color={COLORS.emeraldPrimary} />
+                </TouchableOpacity>
+                <Text style={styles.modalTitle}>Add Delivery Address</Text>
+                <TouchableOpacity onPress={handleSave} style={styles.saveBtn}>
+                  <Text style={styles.saveText}>Save</Text>
+                </TouchableOpacity>
+              </View>
 
-          <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.modalScrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Address Label</Text>
-              <TextInput accessibilityLabel="Address label"
-                style={styles.input}
-                value={title}
-                onChangeText={setTitle}
-                placeholder="e.g. Home, Office, Work Studio"
-                placeholderTextColor={COLORS.textMuted}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Recipient Full Name</Text>
-              <TextInput accessibilityLabel="Recipient name"
-                style={styles.input}
-                value={recipient}
-                onChangeText={setRecipient}
-                placeholder="e.g. Amina Bello"
-                placeholderTextColor={COLORS.textMuted}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Phone Number</Text>
-              <TextInput accessibilityLabel="Phone number"
-                style={styles.input}
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="+234 803 123 4567"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="phone-pad"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>State or FCT</Text>
-              <TouchableOpacity
-                style={styles.pickerTrigger}
-                onPress={() => setIsPickerOpen(true)}
-                activeOpacity={0.8}
+              <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.modalScrollContent}
+                showsVerticalScrollIndicator={false}
               >
-                <Ionicons name="location" size={18} color={COLORS.emeraldPrimary} />
-                <Text style={styles.pickerTriggerText}>{stateName || 'Select state'}</Text>
-                <Ionicons name="chevron-down" size={16} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Address Label</Text>
+                  <TextInput accessibilityLabel="Address label"
+                    style={styles.input}
+                    value={title}
+                    onChangeText={setTitle}
+                    placeholder="e.g. Home, Office, Work Studio"
+                    placeholderTextColor={COLORS.textMuted}
+                  />
+                </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Street Address & House Number</Text>
-              <TextInput accessibilityLabel="Street address"
-                style={styles.input}
-                value={street}
-                onChangeText={setStreet}
-                placeholder="e.g. 14b Admiralty Way"
-                placeholderTextColor={COLORS.textMuted}
-              />
-            </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Recipient Full Name</Text>
+                  <TextInput accessibilityLabel="Recipient name"
+                    style={styles.input}
+                    value={recipient}
+                    onChangeText={setRecipient}
+                    placeholder="e.g. Amina Bello"
+                    placeholderTextColor={COLORS.textMuted}
+                  />
+                </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>City or LGA</Text>
-              <TextInput accessibilityLabel="City" style={styles.input} value={city} onChangeText={setCity} placeholder="e.g. Ikeja" />
-            </View>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Nearby landmark (optional)</Text>
-              <TextInput accessibilityLabel="Nearby landmark" style={styles.input} value={landmark} maxLength={240} onChangeText={setLandmark} placeholder="e.g. Opposite the post office" />
-            </View>
-            {!!formError && <Text accessibilityRole="alert" style={[styles.label, {color: COLORS.badgeRed}]}>{formError}</Text>}
-            <TouchableOpacity
-              style={styles.saveSubmitBtn}
-              activeOpacity={0.88}
-              onPress={handleSave}
-            >
-              <Text style={styles.saveSubmitText}>Save Delivery Address</Text>
-            </TouchableOpacity>
-          </ScrollView>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Phone Number</Text>
+                  <TextInput accessibilityLabel="Phone number"
+                    style={styles.input}
+                    value={phone}
+                    onChangeText={setPhone}
+                    placeholder="+234 803 123 4567"
+                    placeholderTextColor={COLORS.textMuted}
+                    keyboardType="phone-pad"
+                  />
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>State or FCT</Text>
+                  <TouchableOpacity
+                    style={styles.pickerTrigger}
+                    accessibilityRole="button"
+                    accessibilityLabel={stateName ? `Change state, ${stateName}` : 'Select state'}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setIsPickerOpen(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="location" size={18} color={COLORS.emeraldPrimary} />
+                    <Text style={styles.pickerTriggerText}>{stateName || 'Select state'}</Text>
+                    <Ionicons name="chevron-down" size={16} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Street Address & House Number</Text>
+                  <TextInput accessibilityLabel="Street address"
+                    style={styles.input}
+                    value={street}
+                    onChangeText={setStreet}
+                    placeholder="e.g. 14b Admiralty Way"
+                    placeholderTextColor={COLORS.textMuted}
+                  />
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>City or LGA</Text>
+                  <TextInput accessibilityLabel="City" style={styles.input} value={city} onChangeText={setCity} placeholder="e.g. Ikeja" />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Nearby landmark (optional)</Text>
+                  <TextInput accessibilityLabel="Nearby landmark" style={styles.input} value={landmark} maxLength={240} onChangeText={setLandmark} placeholder="e.g. Opposite the post office" />
+                </View>
+                {!!formError && <Text accessibilityRole="alert" style={[styles.label, {color: COLORS.badgeRed}]}>{formError}</Text>}
+                <TouchableOpacity
+                  style={styles.saveSubmitBtn}
+                  activeOpacity={0.88}
+                  onPress={handleSave}
+                >
+                  <Text style={styles.saveSubmitText}>Save Delivery Address</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            </>
+          )}
         </SafeAreaView>
       </AppModal>
-
-      {/* State & LGA Picker Modal */}
-      <StateLgaPicker
-        visible={isPickerOpen}
-        onClose={() => setIsPickerOpen(false)}
-        onSelectLocation={(loc) => setStateName(loc.split(', ').pop())}
-      />
     </SafeAreaView>
   );
 }
@@ -387,7 +409,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    backgroundColor: COLORS.surface,
     padding: 16,
     borderRadius: 18,
     borderWidth: 1.5,
