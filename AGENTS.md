@@ -4,7 +4,7 @@ Treat every feature in this repository as part of a production marketplace for N
 
 Read and apply the [project-wide production standard](.md/production-standard.md) when implementing, reviewing, or handing off work. Use the [product scope](docs/product/v1-scope.md) for current release boundaries.
 
-Use the [Supabase migration deployment skill](.agents/skills/deploy-supabase-migrations/SKILL.md) when adding a migration or releasing a database-backed change. During an authorized release, apply and verify the production migrations before calling the database work complete.
+Use the [Supabase migration deployment skill](.agents/skills/deploy-supabase-migrations/SKILL.md) when adding a migration or releasing a database-backed change. During an authorized release, apply and verify the production migrations before calling the database work complete. Review all pending app migrations on every authorized release, including earlier outstanding versions. Run `node services/core-api/scripts/migrate.mjs --check` from the current release branch and verify the affected schema and worker. A failed history check or pending SQL blocks release sign-off. Record any unresolved versions in the handoff.
 
 ## CLI session notes
 
