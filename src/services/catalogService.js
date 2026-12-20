@@ -1,3 +1,4 @@
+import { availablePage } from './recommendations';
 import {
   CATEGORIES as MOCK_CATEGORIES,
   CATEGORY_TAXONOMY as MOCK_TAXONOMY,
@@ -174,6 +175,12 @@ export async function fetchLiveProducts(filterInput) {
     const data = await apiRequest('/v1/catalog/products?' + params.toString(), { auth: false });
     if (!pageSize) return data.map(formatProduct);
     if (merchantId && data.items.some(item => item.merchantId !== merchantId)) throw new Error('Could not load this store.');
+    if (inStock === true && sortBy === 'recommended' && !merchantId) {
+      return availablePage(data, cursor => {
+        params.set('after',cursor);
+        return apiRequest('/v1/catalog/products?'+params.toString(),{auth:false});
+      },formatProduct);
+    }
     return { items: data.items.map(formatProduct), nextCursor: data.nextCursor };
   } catch (error) {
     if (!mocksEnabled || after) throw error;

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, and, ne, isNotNull } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { orders, outboxEvents, paymentAttempts, providerEvents } from '../../db/schema.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -24,13 +24,15 @@ paymentsRouter.post(
   '/initialize',
   requireAuth,
   rateLimit({ windowMs: 60_000, max: 10, keyBy: (req) => req.user?.id ?? req.ip ?? 'anon' }),
+  (req,_res,next)=>req.get('Idempotency-Key') ? next() : next(errors.validation('A request key is required.')),
   idempotency('payment-initialize'),
   async (req: Request, res: Response) => {
     try {
+      if (!req.user!.email || !req.user!.emailConfirmed) throw errors.validation('Add and verify an email under Profile before checkout.');
       const parsed = InitializeSchema.safeParse(req.body);
       if (!parsed.success) throw errors.validation(parsed.error.message);
 
-      const [order] = await db.select().from(orders).where(eq(orders.id, parsed.data.orderId)).limit(1);
+      const [order] = await db.select().from(orders).where(eq(orders.id, parsed.data.orderId)).limit(1).for('update');
       if (!order || order.buyerId !== req.user!.id) throw errors.notFound('Order not found.');
       if (order.status !== 'pending_payment') {
         throw errors.conflict('ORDER_NOT_PAYABLE', 'This order is no longer awaiting payment.');
@@ -38,6 +40,15 @@ paymentsRouter.post(
 
       if (!order.pricingPolicyVersion || order.includedVatMinor === null) throw pricingUnavailable();
 
+      // Serialize reopens with cancellation and reuse the existing Paystack session.
+      const [open] = await db.select().from(paymentAttempts).where(and(eq(paymentAttempts.orderId,order.id),
+        eq(paymentAttempts.status,'initialized'),isNotNull(paymentAttempts.accessCode))).limit(1);
+      const authorizationUrl=(open?.rawResponse as {authorizationUrl?:string}|null)?.authorizationUrl;
+      if (open?.accessCode && authorizationUrl) {
+        res.json({success:true,data:{orderId:order.id,reference:open.providerReference,
+          authorizationUrl,accessCode:open.accessCode}});
+        return;
+      }
       const reference = `SFBF-RETRY-${crypto.randomUUID()}`;
       const [attempt] = await db
         .insert(paymentAttempts)
@@ -55,13 +66,13 @@ paymentsRouter.post(
         reference,
         amountMinor: order.totalAmountMinor,
         email: req.user!.email,
-        callbackUrl: parsed.data.callbackUrl ?? process.env.PAYSTACK_CALLBACK_URL,
+        callbackUrl: process.env.PAYSTACK_CALLBACK_URL,
         metadata: { orderId: order.id, orderNumber: order.orderNumber },
       });
 
       await db
         .update(paymentAttempts)
-        .set({ accessCode: initialized.accessCode, updatedAt: new Date() })
+        .set({ accessCode: initialized.accessCode, rawResponse:{authorizationUrl:initialized.authorizationUrl}, updatedAt: new Date() })
         .where(eq(paymentAttempts.id, attempt.id));
 
       res.status(201).json({
@@ -97,7 +108,7 @@ paymentsRouter.get('/verify/:reference', requireAuth, async (req: Request, res: 
         await db
           .update(paymentAttempts)
           .set({ status: verified.status, rawResponse: verified.raw, updatedAt: new Date() })
-          .where(eq(paymentAttempts.id, owned.attempt.id));
+          .where(and(eq(paymentAttempts.id, owned.attempt.id), ne(paymentAttempts.status,'successful')));
       }
       res.json({ success: true, data: { reference, status: verified.status } });
       return;
@@ -131,7 +142,7 @@ paymentsRouter.post('/webhook/paystack', async (req: Request, res: Response) => 
     return;
   }
 
-  const providerEventId = String(eventId);
+  const providerEventId = 'paystack:'+eventType+':'+String(eventId);
   let [providerEvent] = await db
     .select({ id: providerEvents.id, processedAt: providerEvents.processedAt })
     .from(providerEvents)

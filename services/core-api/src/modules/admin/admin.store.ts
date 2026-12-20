@@ -16,7 +16,7 @@ import {
   requestFingerprint,
 } from "./admin.policy.js";
 export const financeReady = () =>
-  config.admin.financeEnabled && paystackConfigured;
+  config.admin.financeEnabled && paystackConfigured();
 export async function query<
   T extends Record<string, unknown> = Record<string, unknown>,
 >(statement: SQL): Promise<T[]> {
@@ -153,9 +153,6 @@ function decorate(
   if (["payouts", "refunds"].includes(section) && !financeReady())
     r.actionBlockReason =
       "Financial processing is deferred until the dedicated payment integration is enabled and verified.";
-  if (section === "refunds")
-    r.actionBlockReason =
-      "Refund decisions are retained for finance review. Provider refund dispatch remains in the dedicated payments release.";
   return r;
 }
 export async function listRecords(
@@ -276,6 +273,9 @@ export async function detailRecord(section: string, id: string, actor: Actor) {
       included_vat_minor::text as "includedVatMinor", total_amount_minor::text as "totalAmountMinor",
       pricing_policy_version as "policyVersion" from orders where id=${id}`);
     data.pricing = pricing;
+    const [booking] = await query(sql`select status as "bookingStatus",provider_id as "bookingReference"
+      from shipbubble_bookings where order_id=${id}`);
+    if(booking) data.record = {...record,...booking};
     data.items = await query(
       sql`select l.id,v.product_id as "productId",l.product_title as name,l.variant_title as "variantName",
         l.quantity,l.total_minor::text as "totalMinor"

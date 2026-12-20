@@ -26,6 +26,7 @@ export default function VerifyOTPScreen() {
     : [];
   const modalRoute = modalHistory[modalHistory.length - 1];
   const params = modalRoute?.name === 'auth-verify' ? modalRoute.params || {} : currentRoute.params || {};
+  const phone = params.phone;
   const email = params.email || '';
   const name = params.name || 'there';
 
@@ -60,10 +61,10 @@ export default function VerifyOTPScreen() {
   };
 
   const handleVerify = async () => {
-    if (isLoading || !email || !/^\d{6}$/.test(otp.join(''))) {showToast('Enter your email and the complete verification code.');return;}
+    if (isLoading || (!email && !phone) || !/^\d{6}$/.test(otp.join(''))) {showToast('Enter the complete verification code.');return;}
     setIsLoading(true);
     try {
-      const {error} = await supabase.auth.verifyOtp({email, token: otp.join(''), type:'signup'});
+      const {error} = await supabase.auth.verifyOtp(phone ? {phone, token:otp.join(''),type:'sms'} : {email, token: otp.join(''), type:'signup'});
       if (error) throw error;
       showToast(`Welcome, ${name}!`);
       if (intendedRoute) {const target=intendedRoute;setIntendedRoute(null);reset(target.name,target.params);} else reset('home');
@@ -71,9 +72,9 @@ export default function VerifyOTPScreen() {
     finally {setIsLoading(false);}
   };
   const handleResend = async () => {
-    if (timer || !email || isLoading) return;
+    if (timer || (!email && !phone) || isLoading) return;
     setIsLoading(true);
-    try {const {error} = await supabase.auth.resend({type:'signup',email});if(error)throw error;setTimer(60);showToast('Check your email for confirmation instructions.');}
+    try {const {error} = await supabase.auth.resend(phone ? {phone,type:'sms'} : {type:'signup',email});if(error)throw error;setTimer(60);showToast(phone ? 'Check your phone for a new code.' : 'Check your email for confirmation instructions.');}
     catch(error){showToast(error.message || 'Could not resend confirmation.');}
     finally{setIsLoading(false);}
   };
@@ -81,14 +82,14 @@ export default function VerifyOTPScreen() {
   return (
     <AuthLayout
       activeTab={null}
-      title="Verify your email"
-      subtitle={email ? `Enter the code from your confirmation email: ${email}` : 'Return to sign up to request email confirmation'}
+      title={phone ? 'Verify your phone' : 'Verify your email'}
+      subtitle={phone ? 'Enter the code sent by SMS to '+phone : email ? `Enter the code from your confirmation email: ${email}` : 'Return to sign up to request email confirmation'}
     >
       <View style={styles.formContainer}>
         {/* Change Phone Option */}
         <View style={styles.changePhoneRow}>
           <TouchableOpacity onPress={goBack} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.changePhoneText}>Incorrect email address? Go back</Text>
+            <Text style={styles.changePhoneText}>Incorrect details? Go back</Text>
           </TouchableOpacity>
         </View>
 

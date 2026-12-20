@@ -121,6 +121,7 @@ export const config = {
 
   fulfilment: {
     returnWindowDays,
+    bookingEnabled: value("SHIPBUBBLE_BOOKING_ENABLED")==="true",
     shipbubbleApiKey: value("SHIPBUBBLE_API_KEY"),
     logisticsWebhookSecrets: secretMap("LOGISTICS_WEBHOOK_SECRETS"),
   },
@@ -133,7 +134,7 @@ export const config = {
   },
 };
 
-export const paystackConfigured =
+export const paystackConfigured = () =>
   config.paymentMode === "paystack" && config.paystackSecretKey.length > 0;
 
 export function validateRuntimeConfig(): void {
@@ -147,7 +148,7 @@ export function validateRuntimeConfig(): void {
   if (
     config.isProduction &&
     config.paymentMode === "paystack" &&
-    !paystackConfigured
+    !paystackConfigured()
   ) {
     missing.push("PAYSTACK_SECRET_KEY");
   }

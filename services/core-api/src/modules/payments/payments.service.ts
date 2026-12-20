@@ -1,3 +1,4 @@
+import { reviewCancellation } from './cancellation.js';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import {
@@ -51,15 +52,28 @@ export async function completeSuccessfulPayment(input: VerifiedPayment) {
       .set({ status: 'successful', rawResponse: input.raw, updatedAt: new Date() })
       .where(eq(paymentAttempts.id, attempt.id));
 
+    // Hold unfulfillable payments separately from merchant earnings. Multiple
+    // distinct charges require reconciliation before any refund is released.
+    const holdForRefund = async (reason:string, cancellation:boolean) => {
+      if (cancellation) await reviewCancellation(tx, order.id, 'Payment after cancellation or reservation expiry');
+      await LedgerService.postJournalEntry({
+        reference: `payment:${attempt.providerReference}:refund-due`,
+        entryType: 'payment_refund_due',
+        narration: `Unallocated payment for ${order.orderNumber}`,
+        lines: [
+          { accountCode: '1000', direction: 'debit', amountMinor: attempt.amountMinor },
+          { accountCode: '2030', direction: 'credit', amountMinor: attempt.amountMinor },
+        ],
+      },tx);
+      await tx.insert(outboxEvents).values({
+        type: 'refund.requested',payload: {orderId:order.id,paymentAttemptId:attempt.id,reason}
+      });
+    };
+
     if (order.status !== 'pending_payment') {
-      const requiresRefund = order.status === 'cancelled';
-      if (requiresRefund) {
-        await tx.insert(outboxEvents).values({
-          type: 'refund.requested',
-          payload: { orderId: order.id, paymentAttemptId: attempt.id, reason: 'payment_after_cancellation' },
-        });
-      }
-      return { orderId: order.id, status: order.status, alreadyProcessed: false, requiresRefund };
+      const cancelled = order.status === 'cancelled';
+      await holdForRefund(cancelled ? 'payment_after_cancellation' : 'duplicate_charge',cancelled);
+      return { orderId: order.id, status: order.status, alreadyProcessed: false, requiresRefund:true };
     }
 
     const reservations = await tx
@@ -101,22 +115,7 @@ export async function completeSuccessfulPayment(input: VerifiedPayment) {
       }
 
       await transitionOrder(tx, order.id, 'cancelled', undefined, 'Payment arrived after stock reservation expired');
-      await LedgerService.postJournalEntry(
-        {
-          reference: `payment:${attempt.providerReference}:refund-due`,
-          entryType: 'payment_refund_due',
-          narration: `Late payment requiring refund for ${order.orderNumber}`,
-          lines: [
-            { accountCode: '1000', direction: 'debit', amountMinor: order.totalAmountMinor },
-            { accountCode: '2030', direction: 'credit', amountMinor: order.totalAmountMinor },
-          ],
-        },
-        tx
-      );
-      await tx.insert(outboxEvents).values({
-        type: 'refund.requested',
-        payload: { orderId: order.id, paymentAttemptId: attempt.id, reason: 'reservation_expired' },
-      });
+      await holdForRefund('reservation_expired',true);
       return { orderId: order.id, status: 'cancelled', alreadyProcessed: false, requiresRefund: true };
     }
 

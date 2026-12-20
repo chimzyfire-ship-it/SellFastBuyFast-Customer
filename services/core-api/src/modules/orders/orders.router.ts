@@ -1,3 +1,4 @@
+import { reviewCancellation } from '../payments/cancellation.js';
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -78,6 +79,7 @@ ordersRouter.post('/delivery-quote', requireAuth,
   rateLimit({ windowMs: 60_000, max: 10, keyBy: req => req.user!.id }),
   async (req, res) => {
     try {
+      if (!req.user!.email || !req.user!.emailConfirmed) throw errors.validation('Add and verify an email under Profile before checkout.');
       const input = deliveryInput.parse(req.body);
       const quote = await quoteDelivery(input, req.user!.id, req.user!.email);
       res.json({ success: true, data: quote });
@@ -102,6 +104,7 @@ ordersRouter.post(
           503
         );
       }
+      if (!req.user!.email || !req.user!.emailConfirmed) throw errors.validation('Add and verify an email under Profile before checkout.');
       const parseResult = CheckoutSchema.safeParse(req.body);
       if (!parseResult.success) {
         throw errors.validation(parseResult.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
@@ -304,7 +307,7 @@ ordersRouter.post(
         authorizationUrl = init.authorizationUrl;
         await db
           .update(paymentAttempts)
-          .set({ accessCode: init.accessCode, updatedAt: new Date() })
+          .set({ accessCode: init.accessCode, rawResponse:{authorizationUrl:init.authorizationUrl}, updatedAt: new Date() })
           .where(eq(paymentAttempts.id, result.attempt.id));
       } catch {
         authorizationUrl = null;
@@ -409,7 +412,8 @@ ordersRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
       .where(eq(orderStatusEvents.orderId, order.id))
       .orderBy(asc(orderStatusEvents.createdAt));
 
-    const [shipment] = await db.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1);
+    const [shipment] = await db.select({carrier:shipments.carrier,status:shipments.status,trackingCode:shipments.trackingCode,
+      id:shipments.id,shippedAt:shipments.shippedAt,deliveredAt:shipments.deliveredAt}).from(shipments).where(eq(shipments.orderId, order.id)).limit(1);
     const logisticsEvents = shipment
       ? await db.select().from(shipmentEvents)
           .where(eq(shipmentEvents.shipmentId, shipment.id))
@@ -418,7 +422,11 @@ ordersRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
 
     const [quote] = await db.select({ deliveryEta: deliveryQuotes.deliveryEta, courierName: deliveryQuotes.courierName })
       .from(deliveryQuotes).where(eq(deliveryQuotes.orderId, id)).limit(1);
-    res.json({ success: true, data: { ...order, merchantName, paymentReference, lines, statusEvents: events, shipment, shipmentEvents: logisticsEvents, deliveryQuote: quote ?? null } });
+    const [refund] = await db.execute(sql`select a.amount_minor::text as "amountMinor",
+      coalesce(r.status::text,a.status) as status,coalesce(r.updated_at,a.updated_at) as "updatedAt"
+      from admin_refund_reviews a left join refunds r on r.id=a.refund_id
+      where a.order_id=${order.id} order by a.created_at desc limit 1`);
+    res.json({ success: true, data: { ...order, refund: refund ?? null, merchantName, paymentReference, lines, statusEvents: events, shipment, shipmentEvents: logisticsEvents, deliveryQuote: quote ?? null } });
   } catch (err) {
     sendError(res, err);
   }
@@ -438,13 +446,13 @@ ordersRouter.post('/:id/cancel', requireAuth, idempotency('order-cancel'), async
 
       await transitionOrder(tx, id, 'cancelled', req.user!.id, parsed.data.reason ?? 'Cancelled by buyer');
 
-      const activeReservations = await tx
+      const releasable = await tx
         .select()
         .from(inventoryReservations)
-        .where(sql`${inventoryReservations.orderId} = ${id} AND ${inventoryReservations.status} = 'active'`)
+        .where(sql`${inventoryReservations.orderId} = ${id} AND ${inventoryReservations.status} = ${order.status === 'payment_confirmed' ? 'committed' : 'active'}`)
         .orderBy(asc(inventoryReservations.variantId));
 
-      for (const reservation of activeReservations) {
+      for (const reservation of releasable) {
         await tx
           .update(inventoryReservations)
           .set({ status: 'released' })
@@ -454,7 +462,7 @@ ordersRouter.post('/:id/cancel', requireAuth, idempotency('order-cancel'), async
           .update(inventoryLevels)
           .set({
             availableQuantity: sql`${inventoryLevels.availableQuantity} + ${reservation.quantity}`,
-            reservedQuantity: sql`${inventoryLevels.reservedQuantity} - ${reservation.quantity}`,
+            ...(reservation.status === 'active' ? { reservedQuantity: sql`${inventoryLevels.reservedQuantity} - ${reservation.quantity}` } : {}),
             updatedAt: new Date(),
           })
           .where(eq(inventoryLevels.variantId, reservation.variantId))
@@ -476,6 +484,7 @@ ordersRouter.post('/:id/cancel', requireAuth, idempotency('order-cancel'), async
       });
 
       if (order.status === 'payment_confirmed') {
+        await reviewCancellation(tx, id, 'Paid order cancelled before acceptance');
         await tx.insert(outboxEvents).values({
           type: 'refund.requested',
           payload: { orderId: id, reason: parsed.data.reason ?? 'buyer_cancel_after_payment' },

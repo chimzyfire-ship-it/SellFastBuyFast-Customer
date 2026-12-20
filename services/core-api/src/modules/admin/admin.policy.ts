@@ -147,7 +147,7 @@ export function actionsFor(
       ["restore_customer", ["restricted"]],
       ["review_privacy", ["deletion_requested"]],
     ],
-    orders: [["escalate_order", ["processing", "in_transit"]]],
+    orders: [["escalate_order", ["processing", "in_transit"]],["confirm_delivery",["in_transit"]]],
     returns: [
       ["approve_return", ["requested"]],
       ["reject_return", ["requested"]],
@@ -160,6 +160,7 @@ export function actionsFor(
       ["reopen_ticket", ["closed", "resolved"]],
       ["reply_ticket", ["open", "pending"]],
     ],
+    refunds: [["request_refund", ["review_required"]]],
     payouts: [
       ["approve_payout", ["pending_approval"]],
       ["reject_payout", ["pending_approval"]],
@@ -213,7 +214,8 @@ export function actionsFor(
       return false;
     if (["revoke_access", "edit_roles"].includes(key) && r.id === actor.id)
       return false;
-    if (["payouts"].includes(section) && !financeReady) return false;
+    if (key === "request_refund" && r.requestedBy === actor.id) return false;
+    if (["payouts","refunds"].includes(section) && !financeReady) return false;
     if (key === "recheck" && !financeReady) return false;
     return true;
   });

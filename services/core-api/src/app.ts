@@ -115,7 +115,7 @@ export function createApp(): Express {
         .json({
           status: ready ? "ready" : "not_ready",
           worker,
-          payments: "deferred",
+          payments: config.paymentMode === "paystack" && config.paystackSecretKey ? "configured" : "deferred",
         });
     } catch {
       res.status(503).json({ status: "not_ready" });

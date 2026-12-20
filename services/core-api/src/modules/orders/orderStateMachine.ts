@@ -8,7 +8,7 @@ export const ORDER_TRANSITIONS: Record<string, string[]> = {
   payment_confirmed: ['processing', 'cancelled', 'refunded'],
   processing: ['in_transit', 'disputed'],
   in_transit: ['delivered', 'disputed'],
-  delivered: ['completed', 'disputed'],
+  delivered: ['completed', 'disputed', 'refunded'],
   completed: [],
   disputed: ['completed', 'refunded'],
   cancelled: [],

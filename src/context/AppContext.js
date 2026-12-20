@@ -1,3 +1,4 @@
+import { mobileNumber, phoneSignupEnabled } from '../services/phoneAuth';
 import { useTheme } from '../theme/Theme';
 import { bagLineKey } from '../services/cartPricing';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
@@ -311,9 +312,10 @@ const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount 
   const signIn = async (emailOrPhone, password) => {
     setAuthLoading(true);
     try {
-      if (!emailOrPhone.includes('@')) throw new Error('Sign in with your email address.');
+      const mobile = phoneSignupEnabled && mobileNumber(emailOrPhone);
+      if (!mobile && !emailOrPhone.includes('@')) throw new Error('Check your sign-in details.');
       rememberGuest();
-      const { data, error } = await supabase.auth.signInWithPassword({ email: emailOrPhone.trim(), password });
+      const { data, error } = await supabase.auth.signInWithPassword(mobile ? {phone:mobile,password} : { email: emailOrPhone.trim(), password });
       if (error) throw error;
       if (!data?.user) throw new Error('Sign in did not return a user session.');
       return { success: true };
@@ -329,9 +331,12 @@ const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount 
   const signUp = async (name, email, phone, password) => {
     setAuthLoading(true);
     try {
-      if (!email.includes('@')) throw new Error('A valid email address is required.');
+      const mobile = !email.trim() && phoneSignupEnabled && mobileNumber(phone);
+      if (!mobile && !email.includes('@')) throw new Error('A valid email address is required.');
       rememberGuest();
-      const { data, error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp(mobile ? {
+        phone:mobile, password, options:{channel:'sms',data:{full_name:name}}
+      } : {
         email: email.trim(),
         password,
         options: { data: { full_name: name, phone }, emailRedirectTo: `${process.env.EXPO_PUBLIC_ACCOUNT_URL || 'https://www.sellfastbuyfast.com'}/account-access.html` },
@@ -339,8 +344,8 @@ const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount 
       if (error) throw error;
       if (!data?.user) throw new Error('Account creation did not return a user.');
       if (!data.session) handoff.current = null;
-      showToast(data.session ? 'Account created successfully' : 'Check your email to confirm your account');
-      return { success: true, requiresEmailConfirmation: !data.session };
+      showToast(data.session ? 'Account created successfully' : mobile ? 'Check your phone for a verification code' : 'Check your email to confirm your account');
+      return { success: true, requiresEmailConfirmation: !mobile && !data.session, verifyPhone: !data.session && mobile };
     } catch (err) {
       handoff.current = null;
       showToast(err.message || 'Failed to create account');

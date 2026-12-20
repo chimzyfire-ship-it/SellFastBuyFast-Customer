@@ -1,3 +1,6 @@
+import { processShipment } from '../fulfilment/shipbubble.js';
+import { processPayoutOutbox } from '../../workers/workers.js';
+import { processRefund } from '../payments/refunds.js';
 import { isolatedDatabase } from "./isolatedDatabase.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -184,6 +187,26 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
         assert.deepEqual(workspace.body.data.merchants, []);
       },
     );
+    await t.test('Phone accounts can link email and onboarding records the accepted agreement',async t=>{
+      const mobile=id();
+      await db.execute(sql`insert into auth.users(id) values(${mobile})`);
+      await db.execute(sql`update auth.users set email='linked@example.invalid' where id=${mobile}`);
+      assert.equal((await query(sql`select email from profiles where id=${mobile}`))[0].email,'linked@example.invalid');
+      const env={...process.env};
+      t.after(()=>{for(const key of ['MERCHANT_AGREEMENT_VERSION','MERCHANT_AGREEMENT_URL']){
+        if(env[key]) process.env[key]=env[key]; else delete process.env[key];
+      }});
+      process.env.MERCHANT_AGREEMENT_VERSION='test-v1';
+      process.env.MERCHANT_AGREEMENT_URL='https://example.invalid/agreement';
+      const form={fullName:'Fixture Owner',businessName:'Fixture Studio',contactEmail:'owner@example.invalid',
+        contactPhone:'08000000000',state:'Lagos State',lga:'Ikeja',address:'Test business address'};
+      const onboard=(agreementVersion?:string)=>request('/v1/vendor/onboarding',outsider,'POST',{...form,agreementVersion});
+      assert.equal((await onboard()).status,409);
+      assert.equal((await onboard('old')).status,409);
+      const result=await onboard('test-v1');
+      assert.equal(result.status,201,JSON.stringify(result.body));
+      assert.equal((await query(sql`select version from merchant_agreements where user_id=${outsider}`))[0].version,'test-v1');
+    });
     await t.test("Health fails closed when the database cannot be reached", async () => {
       const unavailable = express();
       const unavailableDatabase = {
@@ -775,10 +798,20 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       const realFetch = globalThis.fetch;
       const courier = { courier_id: 'fixture', courier_name: 'Fixture Courier', service_code: 'standard',
         currency: 'NGN', rate_card_currency: 'NGN', rate_card_amount: 3100.75, total: 2300, service_type: 'pickup' };
+      let labels=0;
+      let shipmentStatus='picked_up';
       let rates = [courier];
       t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
         if (String(url).startsWith(base + '/')) return realFetch(url, options);
+        if(url==='https://api.shipbubble.com/v1/shipping/labels/list/SB-TEST') {
+          return Response.json({status:'success',data:{results:[{order_id:'SB-TEST',status:shipmentStatus}]}});
+        }
         const body = JSON.parse(String(options.body));
+        if(url==='https://api.shipbubble.com/v1/shipping/labels') {
+          labels++;
+          assert.deepEqual(body,{request_token:'internal-only',courier_id:'fixture',service_code:'standard'});
+          return Response.json({status:'success',data:{order_id:'SB-TEST',status:'pending',waybill_document:'https://storage.googleapis.com/fixture/label.pdf'}});
+        }
         if (url === 'https://api.shipbubble.com/v1/shipping/address/validate') {
           assert.match(body.address, /Ikeja, Lagos, Nigeria/);
           return Response.json({status: 'success', data: { country_code: 'NG', address_code: 456 }});
@@ -886,6 +919,10 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal((await submit(checkout)).body.error.code, 'DELIVERY_QUOTE_STALE');
       assert.equal(initialize.mock.callCount(), 1);
       const orderId = placed.body.data.orderId;
+      const reopened = await request('/v1/payments/initialize',buyer,'POST',{orderId});
+      assert.equal(reopened.body.data.reference,placed.body.data.reference);
+      assert.equal(reopened.body.data.authorizationUrl,placed.body.data.paymentAuthorizationUrl);
+      assert.equal(initialize.mock.callCount(),1);
       await apply({...categoryRule,productId:product,treatment:'exempt',goodsVatBps:0});
       const receipt = (await request('/v1/orders/' + orderId, buyer)).body.data;
       assert.deepEqual([receipt.totalAmountMinor, receipt.includedVatMinor, receipt.deliveryVatMinor,
@@ -937,8 +974,33 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal(merchantQueue.body.data.find((o: any) => o.id === orderId).status, 'payment_confirmed');
       assert.equal((await request('/v1/admin/orders/' + orderId, buyer)).status, 403);
       assert.equal((await request('/v1/orders/' + orderId, buyer)).body.data.paymentReference, reference);
-      await db.execute(sql`update orders set status='delivered',return_window_ends_at=now() where id=${orderId}`);
-      await db.execute(sql`insert into shipments(order_id,status,delivered_at) values (${orderId},'delivered',now())`);
+      config.fulfilment.bookingEnabled=true;
+      t.after(()=>{config.fulfilment.bookingEnabled=false;});
+      const fulfil='/v1/fulfilment/orders/'+orderId;
+      assert.equal((await request(fulfil+'/accept',merchantUser,'POST',{})).status,200);
+      assert.equal((await request(fulfil+'/pack',merchantUser,'POST',{})).status,200);
+      assert.equal(await processShipment(),true);
+      assert.equal(await processShipment(),false);
+      const ship=await request(fulfil+'/ship',merchantUser,'POST',{carrier:'Test Carrier',trackingCode:'TRACK-1'});
+      assert.equal(ship.status,409);
+      const poll=async()=>{
+        await db.execute(sql`update shipbubble_bookings set next_check_at=now() where order_id=${orderId}`);
+        await processShipment();
+      };
+      await poll();
+      shipmentStatus='completed';
+      await poll();
+      assert.equal(labels,1);
+      const tracked=(await request('/v1/orders/'+orderId,buyer)).body.data;
+      assert.equal(tracked.shipment.trackingCode,'SB-TEST');
+      assert.equal(tracked.status,'in_transit');
+      assert.equal(JSON.stringify(tracked).includes('label.pdf'),false);
+      const inTransit=(await request('/v1/admin/orders/'+orderId,ops)).body.data.record;
+      assert.equal(inTransit.bookingStatus,'completed');
+      const proof=await request('/v1/admin/orders/'+orderId+'/confirm-delivery',ops,'POST',
+        {deliveryEvidenceUrl:'https://evidence.example.invalid/proof.jpg',note:'Confirmed proof from courier.'},id(),{'If-Match':inTransit.version});
+      assert.equal(proof.status,200,JSON.stringify(proof.body));
+      await db.execute(sql`update orders set return_window_ends_at=now() where id=${orderId}`);
       await db.transaction(tx => completeDeliveredOrder(tx, {orderId}));
       const balances = await query(sql`select a.account_code, l.amount_minor::int as amount from journal_lines l
         join journal_entries j on j.id=l.journal_entry_id join ledger_accounts a on a.id=l.account_id
@@ -947,6 +1009,153 @@ test("Non-payment purchase lifecycle through real SQL and HTTP", async (t) => {
       assert.equal(credits.get('2041'), 310075);
       assert.equal(credits.get('2042'), 87);
       assert.equal(credits.get('4000'), 1163);
+      // A second purchase is paid, then cancelled before merchant acceptance.
+      const again = await submit({...checkout, deliveryQuoteId:(await quote()).body.data.id});
+      assert.equal(again.status,201,JSON.stringify(again.body));
+      const paid = again.body.data;
+      assert.equal((await request('/v1/payments/verify/'+paid.reference,buyer)).body.data.status,'payment_confirmed');
+      const cancelPaid = (actor: string) => request('/v1/orders/'+paid.orderId+'/cancel', actor,'POST',{reason:'Changed my mind'},'paid-cancel');
+      assert.equal((await cancelPaid(outsider)).status,404);
+      const cancelled = await cancelPaid(buyer);
+      assert.equal(cancelled.status,200,JSON.stringify(cancelled.body));
+      assert.deepEqual((await cancelPaid(buyer)).body,cancelled.body);
+      const [stock] = await query(sql`select available_quantity,reserved_quantity from inventory_levels where variant_id=${variant}`);
+      assert.deepEqual([stock.available_quantity,stock.reserved_quantity],[8,0]);
+      const reviews = await query(sql`select * from admin_refund_reviews where order_id=${paid.orderId}`);
+      assert.equal(reviews.length,1);
+      assert.equal(Number(reviews[0].amount_minor),330075);
+      const reviewRoute = '/v1/admin/refunds/'+reviews[0].id+'/review';
+      const approve = (user:string) => request(reviewRoute,user,'POST',{note:'Checked payment and cancellation.'},'refund-review',{'If-Match':String(reviews[0].admin_version)});
+      assert.notEqual((await approve(ops)).status,200);
+      const originalKey = config.paystackSecretKey;
+      config.admin.financeEnabled = true;
+      config.paystackSecretKey='isolated-paystack';
+      t.after(()=>{config.admin.financeEnabled=false;config.paystackSecretKey=originalKey;});
+      assert.equal((await approve(buyer)).status,403);
+      const approval = await approve(ops);
+      assert.equal(approval.status,200,JSON.stringify(approval.body));
+      assert.deepEqual((await approve(ops)).body,approval.body);
+      const create = t.mock.method(PaystackClient,'createRefund',async()=>{throw new Error('lost response');});
+      await assert.rejects(processRefund(),/lost response/);
+      const due = ()=>db.execute(sql`update refunds set next_check_at=now() where order_id=${paid.orderId}`);
+      await due();
+      const refundResult = {id:42,transaction:{reference:paid.reference},currency:'NGN',status:'processed',amount:1};
+      t.mock.method(PaystackClient,'findRefund',async(reference:string)=>[{...refundResult,reference}]);
+      await assert.rejects(processRefund(),/reconciliation/);
+      await due();
+      refundResult.amount=330075;
+      await processRefund();
+      assert.equal(await processRefund(),false);
+      assert.equal(create.mock.callCount(),1);
+      assert.equal((await request('/v1/orders/'+paid.orderId,buyer)).body.data.refund.status,'successful');
+      const [refundJournal] = await query(sql`select count(*)::int n from journal_entries where entry_type='refund_settled'`);
+      assert.equal(refundJournal.n,1);
+      const bankRoute='/v1/payouts/merchant/'+merchant;
+      const bankBody={number:'0000000000',code:'001'};
+      const ownerName='Fixture Store';
+      t.mock.method(PaystackClient,'listBanks',async()=>[{code:'001',name:'Test Bank',active:true,currency:'NGN'}]);
+      t.mock.method(PaystackClient,'resolveBank',async()=>({account_number:bankBody.number,account_name:ownerName}));
+      const recipient=t.mock.method(PaystackClient,'createRecipient',async()=>({recipient_code:'RCP_fixture',active:true,currency:'NGN',
+        details:{account_number:bankBody.number,bank_code:'001'}}));
+      const bankRequest=(actor:string,confirmedName?:string)=>request(bankRoute+'/bank',actor,'POST',{...bankBody,confirmedName});
+      assert.equal((await bankRequest(outsider,ownerName)).status,403);
+      assert.equal((await bankRequest(merchantUser)).body.data.name,ownerName);
+      assert.equal((await bankRequest(merchantUser,'Changed name')).status,409);
+      assert.equal(recipient.mock.callCount(),0);
+      const verifiedBank=await bankRequest(merchantUser,ownerName);
+      assert.equal(verifiedBank.status,200,JSON.stringify(verifiedBank.body));
+      const balance=async()=>(await request(bankRoute+'/balance',merchantUser)).body.data;
+      const funds=await balance();
+      assert.equal(funds.availableMinor,18750);
+      assert.equal(JSON.stringify(funds).includes('RCP_fixture'),false);
+      const withdraw=(amountMinor:number,key:string)=>request('/v1/payouts/request',merchantUser,'POST',
+        {merchantId:merchant,bankAccountId:funds.bank.id,amountMinor},key);
+      assert.equal((await withdraw(18751,id())).status,409);
+      const payout=await withdraw(15000,'payout-one');
+      assert.equal(payout.status,201,JSON.stringify(payout.body));
+      assert.deepEqual((await withdraw(15000,'payout-one')).body,payout.body);
+      assert.equal((await balance()).availableMinor,3750);
+      for(const action of ['approve','dispatch']){
+        const r=await request('/v1/admin/payouts/'+payout.body.data.id,ops);
+        const decision=await request('/v1/payouts/'+payout.body.data.id+'/'+action,ops,'POST',
+          {note:'Reviewed payout and destination.'},id(),{'If-Match':r.body.data.record.version});
+        assert.equal(decision.status,200,JSON.stringify(decision.body));
+      }
+      const transfer=t.mock.method(PaystackClient,'createTransfer',async()=>({transferCode:'TRF_fixture',status:'failed'}));
+      assert.equal(await processPayoutOutbox(),true);
+      assert.equal(await processPayoutOutbox(),false);
+      assert.equal(transfer.mock.callCount(),1);
+      assert.equal((await balance()).availableMinor,18750);
+      const againPaid=await withdraw(10000,'payout-two');
+      assert.equal(againPaid.status,201);
+      for(const action of ['approve','dispatch']){
+        const r=await request('/v1/admin/payouts/'+againPaid.body.data.id,ops);
+        const decision=await request('/v1/payouts/'+againPaid.body.data.id+'/'+action,ops,'POST',
+          {note:'Reviewed payout and destination.'},id(),{'If-Match':r.body.data.record.version});
+        assert.equal(decision.status,200,JSON.stringify(decision.body));
+      }
+      const [transferRecord]=await query(sql`select provider_reference from payouts where id=${againPaid.body.data.id}`);
+      transfer.mock.mockImplementation(async()=>({transferCode:'TRF_fixture2',status:'success'}));
+      assert.equal(await processPayoutOutbox(),true);
+      assert.equal((await balance()).availableMinor,8750);
+      const ref=String(transferRecord.provider_reference);
+      const callback=(event:string)=>{
+        const payload={event,data:{id:123,reference:ref,amount:10000}};
+        const signature=crypto.createHmac('sha512',config.paystackSecretKey).update(JSON.stringify(payload)).digest('hex');
+        return request('/v1/payments/webhook/paystack',null,'POST',payload,id(),{'x-paystack-signature':signature});
+      };
+      const provider={reference:ref,amount:10000,status:'success',currency:'NGN'};
+      t.mock.method(PaystackClient,'verifyTransfer',async()=>({status:provider.status,transferCode:'TRF_fixture2',raw:provider}));
+      assert.equal((await callback('transfer.success')).status,200);
+      provider.status='reversed';
+      provider.amount=10001;
+      assert.equal((await callback('transfer.reversed')).status,409);
+      assert.equal((await balance()).availableMinor,8750);
+      provider.amount=10000;
+      assert.equal((await callback('transfer.reversed')).status,200);
+      assert.equal((await callback('transfer.reversed')).body.status,'already_received');
+      assert.equal((await balance()).availableMinor,18750);
+      // A returned order refunds merchandise and leaves delivery on its original account.
+      const returnBuyer=outsider;
+      const nextQuote=await request('/v1/orders/delivery-quote',returnBuyer,'POST',input);
+      assert.equal(nextQuote.status,200,JSON.stringify(nextQuote.body));
+      const third=await submit({...checkout,deliveryQuoteId:nextQuote.body.data.id},returnBuyer);
+      assert.equal(third.status,201,JSON.stringify(third.body));
+      const returned=third.body.data;
+      assert.equal((await request('/v1/payments/verify/'+returned.reference,returnBuyer)).status,200);
+      const returnRoot='/v1/fulfilment/orders/'+returned.orderId;
+      config.fulfilment.bookingEnabled=false;
+      for(const step of ['accept','pack','ship']){
+        const response=await request(returnRoot+'/'+step,merchantUser,'POST',step==='ship'?{carrier:'Test Carrier',trackingCode:'TRACK-2'}:{});
+        assert.equal(response.status,200,JSON.stringify(response.body));
+      }
+      assert.equal((await request(returnRoot+'/deliver',ops,'POST',{deliveryEvidenceUrl:'https://example.invalid/private'})).status,200);
+      const returns='/v1/customer-care/returns';
+      const ticket=await request(returns,returnBuyer,'POST',{orderId:returned.orderId,reason:'Delivered item is damaged'});
+      assert.equal(ticket.status,201,JSON.stringify(ticket.body));
+      const returnId=ticket.body.data.id;
+      assert.equal((await request(returns+'/'+returnId+'/decision',merchantUser,'POST',{decision:'approved',note:'Package inspected.'})).status,200);
+      const version=(await request('/v1/admin/returns/'+returnId,ops)).body.data.record.version;
+      assert.equal((await request(returns+'/'+returnId+'/received',ops,'POST',{note:'Returned item received.'},id(),{'If-Match':version})).status,200);
+      const [review]=await query(sql`select * from admin_refund_reviews where return_id=${returnId}`);
+      const release=(actor:string)=>request('/v1/admin/refunds/'+review.id+'/review',actor,'POST',
+        {note:'Reviewed the return receipt.'},id(),{'If-Match':String(review.admin_version)});
+      assert.equal((await release(ops)).status,409);
+      await db.execute(sql`insert into user_roles(user_id,role) values(${moderator},'finance_reviewer')`);
+      const decision=await release(moderator);
+      assert.equal(decision.status,200,JSON.stringify(decision.body));
+      create.mock.restore();
+      t.mock.method(PaystackClient,'createRefund',async(transaction:string,amount:number,reference:string)=>{
+        assert.equal(transaction,returned.reference);
+        assert.equal(amount,20000);
+        return {transaction:{reference:transaction},amount,reference,status:'processed',currency:'NGN',id:43};
+      });
+      assert.equal(await processRefund(),true);
+      const returnedOrder=(await request('/v1/orders/'+returned.orderId,returnBuyer)).body.data;
+      assert.equal(returnedOrder.status,'refunded');
+      assert.equal(returnedOrder.refund.status,'successful');
+      assert.equal(returnedOrder.shipment.deliveryEvidenceUrl,undefined);
+      assert.equal((await balance()).availableMinor,18750);
       const orderNumber = receipt.orderNumber;
       const rows = await reconcileCosts('2000-01-01', '2100-01-01', [{orderNumber, courierCostMinor: 310000, paymentFeeMinor: 500}]);
       const result = rows.find(row => row.orderNumber === orderNumber)!;

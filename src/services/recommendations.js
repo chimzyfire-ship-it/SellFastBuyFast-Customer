@@ -22,3 +22,18 @@ export function recommend(products, saved, recent, searches) {
   return products.filter(p => shoppable(p) && !seen.has(p.id) && score(p) > 0)
     .sort((a, b) => score(b) - score(a)).slice(0, 8);
 }
+
+// A rolling API upgrade can leave an older instance ignoring inStock.
+// Skip sold-out results without allowing an unbounded catalogue scan.
+export async function availablePage(first, load, map) {
+  let page = first;
+  const seen = new Set();
+  for (;;) {
+    const items = page.items.map(map).filter(shoppable);
+    if (items.length || !page.nextCursor || seen.size >= 4 || seen.has(page.nextCursor)) {
+      return { items, nextCursor: seen.has(page.nextCursor) ? null : page.nextCursor };
+    }
+    seen.add(page.nextCursor);
+    page = await load(page.nextCursor);
+  }
+}

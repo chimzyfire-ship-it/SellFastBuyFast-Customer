@@ -75,7 +75,7 @@ export default function ReturnStatusScreen() {
     { title: 'Return Requested', sub: 'Submitted for review', status: 'requested' },
     { title: 'Merchant Review', sub: 'Waiting for an approval decision', status: 'approved' },
     { title: 'Item Received', sub: 'Return arrival and inspection recorded', status: 'received' },
-    { title: 'Payment Review', sub: 'Handled in the separate payment workflow', status: 'refund_initiated' },
+    { title: 'Payment Review', sub: 'Finance approved your refund for processing', status: 'refund_initiated' },
     { title: 'Case Complete', sub: 'Return case closed', status: 'completed' },
   ];
 
@@ -139,6 +139,11 @@ export default function ReturnStatusScreen() {
         <TouchableOpacity accessibilityRole="button" style={styles.listRefreshButton} onPress={() => refreshCustomerCare().catch(() => {})}>
           <Text style={styles.refundText}>Refresh status</Text>
         </TouchableOpacity>
+        {request && ['received','refund_initiated','completed'].includes(request.status) &&
+          <TouchableOpacity accessibilityRole="button" style={styles.listRefreshButton}
+            onPress={() => navigate('refund-status',{orderId:request.orderId})}>
+            <Text style={styles.refundText}>Check refund status</Text>
+          </TouchableOpacity>}
         {request && <TouchableOpacity accessibilityRole="button" style={styles.listRefreshButton}
           onPress={() => navigate('create-ticket', { orderId: request.orderId })}>
           <Text style={styles.refundText}>Contact support</Text>

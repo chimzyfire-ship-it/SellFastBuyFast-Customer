@@ -1,3 +1,5 @@
+import { processShipment } from '../modules/fulfilment/shipbubble.js';
+import { processRefund } from '../modules/payments/refunds.js';
 import { leasedJob } from "../modules/operations/runtime.js";
 import {
   advanceCampaigns,
@@ -124,7 +126,7 @@ export async function completeEligibleOrders(limit = 100): Promise<number> {
   if (!financeReady()) return 0;
   const now = new Date();
   const candidates = await db
-    .selectDistinct({ id: orders.id })
+    .selectDistinct({ id: orders.id, deadline: orders.returnWindowEndsAt })
     .from(orders)
     .leftJoin(
       returnRequests,
@@ -171,7 +173,7 @@ async function claimPayoutEvent() {
       .where(
         and(
           eq(outboxEvents.type, "payout.transfer_requested"),
-          inArray(outboxEvents.status, ["pending", "failed"]),
+          inArray(outboxEvents.status, ["pending", "failed","processing"]),
           lt(outboxEvents.attempts, 5),
           lte(outboxEvents.availableAt, new Date()),
         ),
@@ -186,6 +188,7 @@ async function claimPayoutEvent() {
       .set({
         status: "processing",
         attempts: event.attempts + 1,
+        availableAt: new Date(Date.now()+300000),
         lastError: null,
       })
       .where(eq(outboxEvents.id, event.id));
@@ -221,7 +224,8 @@ export async function processPayoutOutbox(): Promise<boolean> {
       .limit(1);
     if (!record || record.payout.status !== "processing")
       throw new Error("Payout is not ready for transfer.");
-    if (!record.bank.paystackRecipientCode)
+    if (record.payout.providerReference !== payload.reference || record.bank.merchantId!==record.payout.merchantId ||
+        !record.bank.isVerified || !record.bank.paystackRecipientCode)
       throw new Error("Payout bank account has no Paystack recipient code.");
 
     const result = await PaystackClient.createTransfer({
@@ -312,35 +316,45 @@ export async function runNonPaymentMaintenance() {
   });
 }
 export function startWorkers(): () => Promise<void> {
+  const timers: ReturnType<typeof setInterval>[] = [];
+  const pending = new Set<Promise<void>>();
   let stopped = false;
-  const pending = new Set<Promise<unknown>>();
-  const run = () => {
-    if (stopped || pending.size) return;
-    const task = (async () => {
-      await runNonPaymentMaintenance();
-      if (financeReady()) {
-        await completeEligibleOrders();
-        await processPayoutOutbox();
-        await reconcileProcessingPayouts();
-        await detectReconciliationGaps();
-        await processAdminOutbox();
-      }
-    })().catch(() =>
-      console.error(
-        "Scheduled maintenance failed; inspect operations runtime health.",
-      ),
-    );
-    pending.add(task);
-    void task.finally(() => pending.delete(task));
-  };
-  run();
-  const timer = setInterval(
-    run,
-    Math.min(60000, config.worker.reservationSweepIntervalMs),
-  );
+  // Keep carrier delays independent from payment jobs and reservation expiry.
+  function schedule(name: string, interval: number, work: () => Promise<unknown>) {
+    let busy = false;
+    const run = () => {
+      if (stopped || busy) return;
+      busy = true;
+      const task = work()
+        .then(() => undefined)
+        .catch(() => console.error(`${name} failed. Inspect the worker and provider records.`))
+        .finally(() => {
+          busy = false;
+          pending.delete(task);
+        });
+      pending.add(task);
+    };
+    run();
+    timers.push(setInterval(run, Math.max(1000, interval)));
+  }
+  const { worker } = config;
+  schedule('Maintenance', Math.min(60000, worker.reservationSweepIntervalMs), runNonPaymentMaintenance);
+  if (config.fulfilment.bookingEnabled) {
+    schedule('Carrier booking and tracking', worker.outboxIntervalMs, processShipment);
+  }
+  if (financeReady()) {
+    schedule('Refund', worker.outboxIntervalMs, processRefund);
+    schedule('Payout', worker.outboxIntervalMs, processPayoutOutbox);
+    schedule('Payout reconciliation', worker.payoutReconcileIntervalMs, reconcileProcessingPayouts);
+    schedule('Order completion', worker.completionSweepIntervalMs, completeEligibleOrders);
+    schedule('Finance reconciliation', 60000, async () => {
+      await detectReconciliationGaps();
+      await processAdminOutbox();
+    });
+  }
   return async () => {
     stopped = true;
-    clearInterval(timer);
+    for (const timer of timers) clearInterval(timer);
     await Promise.allSettled([...pending]);
   };
 }
