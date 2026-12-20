@@ -58,7 +58,6 @@ export default function CategoryScreen() {
   const rightScrollRef = useRef(null);
   const expandedSidebarWidth = Math.min(115, Math.floor(screenWidth * 0.29));
   const sidebarWidth = sidebarCollapsed ? COLLAPSED_SIDEBAR_WIDTH : expandedSidebarWidth;
-  const searchCardWidth = Math.floor((screenWidth - sidebarWidth - 44) / 2);
   const query = searchQuery.trim();
   const isSearching = query.length > 0;
   const isSearchPending = isSearching && productSearch !== query;
@@ -268,7 +267,7 @@ export default function CategoryScreen() {
                   query={productSearch}
                   heading={`Results for “${productSearch}”`}
                   emptyText="No matching products. Try another search."
-                  cardWidth={searchCardWidth}
+                  sidebarWidth={sidebarWidth}
                   bottomInset={24}
                   debounceMs={0}
                 />

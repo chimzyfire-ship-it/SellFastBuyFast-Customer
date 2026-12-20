@@ -24,7 +24,24 @@ export default function BagScreen() {
   const { COLORS, UI } = useTheme();
   const styles = useStyles();
   const { cart, updateCartQuantity, removeFromCart } = useApp();
-  const { navigate, goBack } = useNavigation();
+  const { navigate, goBack, currentRoute, updateCurrentParams } = useNavigation();
+  const scroll = React.useRef(null);
+  const [highlight, setHighlight] = React.useState(null);
+  const focusLine = currentRoute.params?.focusLine;
+
+  // Use measured offsets so wrapped names and options cannot shift the target.
+  const showLine = event => {
+    const y = event.nativeEvent.layout.y;
+    scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: false });
+    setHighlight(focusLine);
+    updateCurrentParams({ focusLine: undefined });
+  };
+
+  React.useEffect(() => {
+    if (!highlight) return;
+    const timer = setTimeout(() => setHighlight(null), 2500);
+    return () => clearTimeout(timer);
+  }, [highlight]);
 
   const unavailable = cart.some(line => line.product.inStock === false || line.product.merchantVacationMode);
   const subtotal = bagSubtotalMinor(cart) / 100;
@@ -51,6 +68,7 @@ export default function BagScreen() {
       </View>
 
       <ScrollView
+        ref={scroll}
         contentContainerStyle={cart.length ? styles.scrollContent : undefined}
         showsVerticalScrollIndicator={false}
       >
@@ -72,9 +90,11 @@ export default function BagScreen() {
             </View>
 
             {/* Cart Items List */}
-            <View style={styles.itemsSection}>
-              {cart.map((item) => (
-                <View key={bagLineKey(item)} style={styles.cartItemCard}>
+            {cart.map(item => {
+              const key = bagLineKey(item);
+              return (
+                <View key={key} onLayout={focusLine === key ? showLine : undefined}
+                  style={[styles.cartItemCard, highlight === key && styles.highlight]}>
                   <View style={styles.itemImgWrapper}>
                     {item.product.image && <Image source={{ uri: item.product.image }} style={styles.itemImg} resizeMode="contain" />}
                   </View>
@@ -94,7 +114,7 @@ export default function BagScreen() {
                         <TouchableOpacity accessibilityRole="button"
                           style={styles.qtyBtn}
                           accessibilityLabel={'Decrease quantity of ' + (item.product.name)}
-                          onPress={() => updateCartQuantity(bagLineKey(item), item.quantity - 1)}
+                          onPress={() => updateCartQuantity(key, item.quantity - 1)}
 
                         >
                           <Ionicons name="remove" size={14} color={COLORS.emeraldPrimary} />
@@ -105,7 +125,7 @@ export default function BagScreen() {
                         <TouchableOpacity accessibilityRole="button"
                           style={styles.qtyBtn}
                           accessibilityLabel={'Increase quantity of ' + (item.product.name)}
-                          onPress={() => updateCartQuantity(bagLineKey(item), item.quantity + 1)}
+                          onPress={() => updateCartQuantity(key, item.quantity + 1)}
 
                         >
                           <Ionicons name="add" size={14} color={COLORS.emeraldPrimary} />
@@ -114,7 +134,7 @@ export default function BagScreen() {
 
                       <TouchableOpacity accessibilityLabel={`Remove ${item.product.name} from bag`} accessibilityRole="button"
                         style={styles.trashBtn}
-                        onPress={() => removeFromCart(bagLineKey(item))}
+                        onPress={() => removeFromCart(key)}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
                         <Ionicons name="trash-outline" size={17} color={COLORS.badgeRed} />
@@ -122,8 +142,8 @@ export default function BagScreen() {
                     </View>
                   </View>
                 </View>
-              ))}
-            </View>
+              );
+            })}
 
             {/* Order Summary Card */}
             <View style={styles.cardContainer}>
@@ -240,11 +260,9 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     fontFamily: 'PlusJakartaSans-Bold',
     color: COLORS.emeraldPrimary,
   },
-  itemsSection: {
-    gap: 12,
-    marginBottom: 14,
-  },
+  highlight: { backgroundColor: COLORS.emeraldSubtle, borderColor: COLORS.emeraldPrimary },
   cartItemCard: {
+    marginBottom: 12,
     backgroundColor: COLORS.surface,
     borderRadius: 18,
     padding: 12,

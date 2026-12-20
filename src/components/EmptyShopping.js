@@ -20,7 +20,7 @@ export default function EmptyShopping({ saved = false }) {
           <Ionicons
             name={saved ? 'heart-outline' : 'bag-handle-outline'}
             size={36}
-            color={COLORS.emeraldPrimary}
+            color={COLORS.onGold}
           />
         </View>
         <Text style={UI.heading}>{saved ? 'Save your favourites' : 'Your bag is empty'}</Text>

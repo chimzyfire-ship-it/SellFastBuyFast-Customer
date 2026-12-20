@@ -213,7 +213,8 @@ const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount 
   const [toast, setToast] = useState(null);
   const toastId = useRef(0);
 
-  const showToast = (message, kind = 'info') => setToast({ id: ++toastId.current, message, kind });
+  const showToast = (message, kind = 'info', bagKey) =>
+    setToast({ id: ++toastId.current, message, kind, bagKey });
   const dismissToast = useCallback(id => setToast(current => current?.id === id ? null : current), []);
 
   // Load Catalogue on Mount
@@ -397,24 +398,18 @@ const ShopperProvider = ({ children, initial, authUser, handoff, restoreAccount 
       ? previous.map(item => bagLineKey(item) === key ? { ...line, quantity: item.quantity + requestedQuantity } : item)
       : [...previous, line]);
     feedback();
-    if (notify) showToast(`Added "${product.name}" to Bag`, 'success');
+    if (notify) showToast(`Added "${product.name}" to Bag`, 'success', key);
     return true;
   };
 
   const replaceCartWithProduct = () => {
     if (pendingConflictProduct) {
       const { product, color, size, quantity = 1 } = pendingConflictProduct;
-      setCart([
-        {
-          product,
-          quantity,
-          color: color || product.colors?.[0],
-          size: size || product.sizes?.[0],
-        },
-      ]);
+      const line = { product, quantity, color: color || product.colors?.[0], size: size || product.sizes?.[0] };
+      setCart([line]);
       setPendingConflictProduct(null);
       setIsMerchantConflictOpen(false);
-      showToast(`Bag updated with items from "${product.merchant}"`, 'success');
+      showToast(`Added "${product.name}" to Bag`, 'success', bagLineKey(line));
     }
   };
 

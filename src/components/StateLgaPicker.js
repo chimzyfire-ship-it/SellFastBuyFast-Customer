@@ -1,5 +1,4 @@
 import { themedSheet, useTheme } from '../theme/Theme';
-import AppModal from './AppModal';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -7,7 +6,6 @@ import {
   View,
   TouchableOpacity,
   ScrollView,
-  SafeAreaView,
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -58,66 +56,49 @@ export const ALL_NIGERIAN_STATES = [
   { state: 'Abuja FCT', lga: 'Gwarinpa / Utako / Jabi' },
 ];
 
-export default function StateLgaPicker({ visible, onClose, onSelectLocation }) {
+export default function StateLgaPicker({ selected, onClose, onSelectState }) {
   const { COLORS } = useTheme();
   const styles = useStyles();
   const [query, setQuery] = useState('');
 
-  if (!visible) return null;
-
-  const filtered = ALL_NIGERIAN_STATES.filter(
-    (loc) =>
-      loc.state.toLowerCase().includes(query.toLowerCase()) ||
-      loc.lga.toLowerCase().includes(query.toLowerCase())
-  );
-
-  const handleSelect = (item) => {
-    onSelectLocation(`${item.lga}, ${item.state}`);
-    onClose();
-  };
+  // Locations provide search aliases. Each state is a single choice.
+  const term = query.trim().toLowerCase();
+  const states = [...new Set(ALL_NIGERIAN_STATES
+    .filter(({ state, lga }) => (state + ' ' + lga).toLowerCase().includes(term))
+    .map(location => location.state))];
 
   return (
-    <AppModal onRequestClose={onClose} visible={visible} animationType="slide">
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={24} color={COLORS.emeraldPrimary} />
+    <View style={styles.container} accessibilityViewIsModal>
+      <View style={styles.header}>
+        <TouchableOpacity accessibilityLabel="Back to address" accessibilityRole="button" onPress={onClose} style={styles.closeBtn}>
+          <Ionicons name="chevron-back" size={24} color={COLORS.emeraldPrimary} />
+        </TouchableOpacity>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Select state or FCT</Text>
+        <View style={{ width: 44 }} />
+      </View>
+      <View style={styles.searchBox}>
+        <Ionicons name="search-outline" size={18} color={COLORS.textSecondary} />
+        <TextInput accessibilityLabel="Search states or cities"
+          style={styles.input}
+          placeholder="Search states or cities"
+          placeholderTextColor={COLORS.textMuted}
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+      </View>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
+        {!states.length && <Text style={styles.countLabel}>No matches. Try a state name or FCT.</Text>}
+        {states.map(state => (
+          <TouchableOpacity key={state} accessibilityRole="radio" accessibilityState={{ checked: state === selected }}
+            style={styles.locationRow} onPress={() => onSelectState(state)}>
+            <Text style={styles.stateText}>{state}</Text>
+            {state === selected && <Ionicons name="checkmark" size={22} color={COLORS.emeraldPrimary} />}
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Choose a state</Text>
-          <View style={{ width: 44 }} />
-        </View>
-
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color={COLORS.textSecondary} />
-          <TextInput accessibilityLabel="Search states or local government areas"
-            style={styles.input}
-            placeholder="Search states or cities"
-            placeholderTextColor={COLORS.textMuted}
-            value={query}
-            onChangeText={setQuery}
-            autoFocus
-          />
-        </View>
-
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.countLabel}>Showing {filtered.length} locations across Nigeria</Text>
-          {filtered.map((item, idx) => (
-            <TouchableOpacity
-              key={idx}
-              style={styles.locationRow}
-              onPress={() => handleSelect(item)}
-            >
-              <Ionicons name="location-outline" size={20} color={COLORS.emeraldPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.lgaText}>{item.lga}</Text>
-                <Text style={styles.stateText}>{item.state}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </SafeAreaView>
-    </AppModal>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -164,15 +145,10 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     borderBottomColor: COLORS.borderLight,
     gap: 12,
   },
-  lgaText: {
-    fontSize: 14,
-    fontFamily: FONT.bold,
-    color: COLORS.textPrimary,
-  },
   stateText: {
-    fontSize: 12,
-    color: COLORS.emeraldPrimary,
+    flex: 1,
+    fontSize: 15,
     fontFamily: FONT.semi,
-    marginTop: 2,
+    color: COLORS.textPrimary,
   },
 }));

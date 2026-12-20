@@ -1,9 +1,11 @@
 import { themedSheet, useTheme } from '../theme/Theme';
 import PressFeedback from './PressFeedback';
 import React from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Image, Platform, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FONT } from '../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { productLayout } from './productLayout';
 import WishlistIcon from './WishlistIcon';
 import { useNavigation } from '../navigation/NavigationContext';
 
@@ -28,7 +30,8 @@ export default function ProductCard({
   const [failed, setFailed] = React.useState(null);
   const { openModal } = useNavigation();
   const { width } = useWindowDimensions();
-  const itemWidth = cardWidth || Math.floor((width - 44) / 2);
+  const { left, right } = useSafeAreaInsets();
+  const itemWidth = cardWidth || productLayout(width - left - right).cardWidth;
 
   const isUnavailable = product.inStock === false || Boolean(product.merchantVacationMode);
   const chooseOptions = product.variants?.length > 1;
@@ -67,18 +70,23 @@ export default function ProductCard({
         style={[styles.content, horizontal && styles.row]}
       >
         <View style={[styles.photo, horizontal && styles.rowPhoto]}>
+          {!horizontal && <View style={styles.photoHeader}>
+            {badge && <Text style={[styles.badge, !isUnavailable && styles.sale]}>{badge}</Text>}
+          </View>}
+          <View style={styles.frame}>
           {imageSource && (!failed || failed !== product.image) ? (
             <Image onError={() => setFailed(product.image)} source={imageSource} style={styles.image} resizeMode="contain" />
           ) : (
             <Ionicons name="image-outline" size={28} color={COLORS.emeraldDark} />
           )}
+          </View>
           <View pointerEvents="none" style={UI.photoShade} />
-          {badge && <Text style={[styles.badge, !isUnavailable && styles.sale]}>{badge}</Text>}
         </View>
         <View style={[styles.details, horizontal && styles.rowDetails]}>
           <Text style={[styles.name, horizontal && styles.rowName]} numberOfLines={2}>
             {product.name}
           </Text>
+          {horizontal && badge && <Text style={[styles.badge, !isUnavailable && styles.sale]}>{badge}</Text>}
           <Text style={styles.price}>{price}</Text>
           {product.discountPercent > 0 && !isUnavailable && product.comparePriceMinor > product.priceMinor &&
             <Text style={[styles.rating, {textDecorationLine: 'line-through'}]}>₦{(product.comparePriceMinor / 100).toLocaleString('en-NG')}</Text>}
@@ -124,24 +132,30 @@ export default function ProductCard({
 }
 
 const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
-  card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden' },
+  card: {
+    backgroundColor: COLORS.surface, borderRadius: 18, overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.borderLight,
+    ...Platform.select({ web: { scrollSnapAlign: 'start' } }),
+  },
   content: { flexGrow: 1 },
   row: { flexDirection: 'row', alignItems: 'center', padding: 9 },
   rowPhoto: { width: '34%', maxWidth: 128, borderRadius: 14, overflow: 'hidden' },
   rowDetails: { flex: 1, paddingVertical: 8, paddingRight: 0 },
   rowName: { minHeight: 0, marginRight: 32 },
   photo: {
-    aspectRatio: 1,
     width: '100%',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingBottom: 6,
     backgroundColor: COLORS.white,
   },
-  image: { width: '88%', height: '88%' },
+  photoHeader: {
+    width: '100%', minHeight: 42, justifyContent: 'center',
+    paddingLeft: 10, paddingRight: 46, paddingVertical: 6, zIndex: 1,
+  },
+  frame: { width: '96%', maxWidth: 260, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  image: { width: '100%', height: '100%' },
   badge: {
-    position: 'absolute',
-    bottom: 8,
-    left: 9,
+    alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -151,8 +165,8 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     color: COLORS.white,
     backgroundColor: 'rgba(35,48,44,0.88)',
   },
-  sale: { color: COLORS.emeraldDark, backgroundColor: COLORS.goldLight },
-  details: { padding: 12, gap: 4, flexGrow: 1 },
+  sale: { color: COLORS.onGold, backgroundColor: COLORS.goldLight },
+  details: { paddingHorizontal: 11, paddingVertical: 10, gap: 4, flexGrow: 1 },
   name: { color: COLORS.textPrimary, fontFamily: FONT.medium, fontSize: 14, lineHeight: 19, minHeight: 38 },
   price: { fontFamily: FONT.bold, letterSpacing: -0.35, fontSize: 17, color: COLORS.textPrimary },
   rating: { fontFamily: FONT.semi, fontSize: 12, color: COLORS.textSecondary },
@@ -165,7 +179,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  heart: { backgroundColor: COLORS.photoButton, borderRadius: 17, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  heart: { backgroundColor: COLORS.photoButton, borderRadius: 16, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   add: {
     ...UI.action,
     backgroundColor: COLORS.emeraldSubtle,
