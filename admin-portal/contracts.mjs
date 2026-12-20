@@ -286,6 +286,15 @@ export const ACTIONS = {
     (p) => ({ decision: "reject", note: p.note }),
     true,
   ),
+  confirm_delivery: command(
+    "Confirm delivery",
+    "orders",
+    care,
+    ["in_transit"],
+    "Check the courier proof and order reference. Confirmation starts the buyer’s return window.",
+    (r) => `/v1/admin/orders/${id(r)}/confirm-delivery`,
+    (p) => ({note:p.note,deliveryEvidenceUrl:p.deliveryEvidenceUrl}),
+  ),
   escalate_order: command(
     "Escalate delivery",
     "orders",

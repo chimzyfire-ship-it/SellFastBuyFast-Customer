@@ -1,6 +1,6 @@
 # SellFastBuyFast
 
-A curated Nigerian marketplace with an Expo shopper app, an Express Core API, and Supabase PostgreSQL/Auth. Live payments are intentionally deferred behind an explicit configuration boundary until the dedicated payment module is implemented and sandbox-tested.
+A curated Nigerian marketplace with an Expo shopper app, an Express Core API, and Supabase PostgreSQL/Auth. Payments and automated courier bookings default to off. See the [checkout and settlement pilot](docs/operations/settlement-pilot.md) for setup and acceptance checks.
 
 ## Official Repository Ecosystem
 
@@ -44,9 +44,9 @@ npm run dev
 npm run dev:worker
 ```
 
-Copy `.env.example` into your local environment and set the Supabase, database, API URL, and CORS values. Keep `PAYMENT_MODE=mock` and `EXPO_PUBLIC_PAYMENT_MODE=mock` until the separate payment integration phase. Apply the migrations in `supabase/migrations/` to the intended Supabase project before starting the API. On a physical device, `EXPO_PUBLIC_API_URL` must use your computer's reachable LAN address rather than `localhost`.
+Copy `.env.example` into your local environment and set the Supabase, database, API URL, and CORS values. Keep `PAYMENT_MODE=mock` and `EXPO_PUBLIC_PAYMENT_MODE=mock` outside the provider pilot. Apply the migrations in `supabase/migrations/` to the intended Supabase project before starting the API. On a physical device, `EXPO_PUBLIC_API_URL` must use your computer's reachable LAN address rather than `localhost`.
 
-In mock payment mode, checkout is deliberately unavailable and the Core API rejects it before creating an order or reserving inventory. Existing Paystack integration code is dormant and can only be activated with an explicit `paystack` mode during the dedicated payment work.
+In mock payment mode, checkout is deliberately unavailable and the Core API rejects it before creating an order or reserving inventory. The Paystack integration requires explicit `paystack` mode and server credentials.
 
 The shopper app now uses authenticated Core API flows for support-ticket threads, return requests, disputes, notifications, order history, and shipment details. The Core API exposes server-controlled merchant product creation, inventory updates, submission, staff moderation, fulfilment, return decisions, and vendor workspace reads. Mock catalogue fallback remains disabled by default; set `EXPO_PUBLIC_ENABLE_MOCKS=true` only for a UI-only catalogue demo.
 
@@ -76,7 +76,7 @@ cd vendor-portal
 python3 -m http.server 4173
 ```
 
-Set the public Supabase URL, public anon key, and Core API URL in the ignored `vendor-portal/config.js`. Do not put a database URL, service-role key, Paystack key, or any other server secret in that file. The portal provides real catalogue/stock, product-submission, fulfilment, return-decision, business-profile, verification, and team-roster screens. Payouts, settlement balances, bank setup, refunds, and provider actions are visibly deferred until the dedicated payment module is built.
+Set the public Supabase URL, public anon key, and Core API URL in the ignored `vendor-portal/config.js`. Do not put a database URL, service-role key, Paystack key, or any other server secret in that file. The portal provides real catalogue/stock, product-submission, fulfilment, return-decision, business-profile, verification, and team-roster screens. When finance is enabled, approved store owners can verify a payout account, see their cleared balance, request a payout and check transfer history.
 
 ## Admin portal
 

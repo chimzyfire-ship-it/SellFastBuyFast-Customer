@@ -79,14 +79,14 @@ export default function OrderDetailScreen() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!orderId || summary) return;
+    if (!orderId || summary?.apiStatus === 'demo') return;
     let active = true;
     setFailed(false);
     getOrder(orderId).then(result => { if (active) setDetail(result); })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [orderId, summary, attempt]);
-  const order = summary || (detail?.id === orderId ? detail : null);
+  const order = detail?.id === orderId ? detail : summary;
   if (!order) return (
     <SafeAreaView style={styles.container}><View style={styles.card}>
       <Text style={styles.cardSectionTitle}>{orderId && !failed ? 'Opening order…' : 'Order details are unavailable.'}</Text>
@@ -295,6 +295,10 @@ export default function OrderDetailScreen() {
             </View>
             <Text style={styles.actionCardTitle}>{existingReturn ? 'View return' : 'Request return'}</Text>
             <Text style={styles.actionCardSub}>{order.returnWindowEndsAt ? `Return window closes ${new Date(order.returnWindowEndsAt).toLocaleDateString()} ` : 'View request details'}</Text>
+          </TouchableOpacity>}
+          {order.refund && <TouchableOpacity style={styles.actionCard} accessibilityRole="button" onPress={() => navigate('refund-status',{orderId})}>
+            <Text style={styles.actionCardTitle}>Refund status</Text>
+            <Text style={styles.actionCardSub}>Check the amount and latest update</Text>
           </TouchableOpacity>}
           {canCancel && <TouchableOpacity style={styles.actionCard} accessibilityRole="button" onPress={() => navigate('order-cancel', { orderId })}>
             <Text style={styles.actionCardTitle}>Cancel order</Text>

@@ -70,6 +70,10 @@ node services/core-api/scripts/inspect-infrastructure.mjs
 node services/core-api/scripts/migrate.mjs --dry-run
 ```
 
+The release check compares every SQL version and name with the linked database. It fails if history is unavailable, a local migration is missing, or a remote version is unexpected. Use the operations database connection for that project. Keep it outside version control. In a separate worktree, supply the same connection through the environment.
+
+For an authorized release, inspect the SQL and preview, then run `node services/core-api/scripts/migrate.mjs --apply`. This previews, applies without Vault changes, verifies recorded versions and runs a final preview. Only include `--include-all` after reviewing an older missing version and its dependencies. Check the affected schema, permissions and worker before closing the release. Use `node services/core-api/scripts/migrate.mjs --check` for the read-only history check alone.
+
 After reviewing the target and output, deploy with the existing linked Vercel projects. `configure-release.mjs` previews environment names; `--apply` writes the reviewed settings. It preserves locally generated secrets in the ignored `.operations.secrets.local` file. Protect/back up this file or preserve equivalent secrets in the deployment secret manager; do not rotate them on every deployment. Configure the platform with `configure-platform.mjs auth --apply` and `configure-platform.mjs scheduler --apply`. These scripts are specific to the three URLs above.
 
 `check-release.mjs` verifies deployed routes, public configuration, auth denial, CORS and readiness. `check-scheduler.mjs` verifies the persisted scheduled task and a successful execution. Neither creates users or marketplace test data. `check-release.mjs --run-maintenance` is an explicitly authenticated operational invocation, not a read-only check.

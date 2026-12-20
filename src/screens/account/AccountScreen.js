@@ -1,6 +1,7 @@
+import { supabase } from '../../lib/supabase';
 import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState, useEffect } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, TextInput, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
@@ -30,6 +31,20 @@ export default function AccountScreen() {
   const { user, isAuthenticated, signOut, orders, wishlist, unreadNotifsCount, recentlyViewed, searches, clearActivity, showToast } = useApp();
   const { navigate } = useNavigation();
   const [failed, setFailed] = useState(false);
+  const [receiptEmail,setReceiptEmail] = useState('');
+  const [sending,setSending] = useState(false);
+  const linkEmail = async () => {
+    if (sending) return;
+    setSending(true);
+    try {
+      const {error}=await supabase.auth.updateUser({email:receiptEmail.trim()},{
+        emailRedirectTo:(process.env.EXPO_PUBLIC_ACCOUNT_URL || 'https://www.sellfastbuyfast.com')+'/account-access.html'
+      });
+      if(error) throw error;
+      showToast('Check your email to confirm it, then sign back in.');
+    } catch { showToast('Could not add this email. Check the address and try again.'); }
+    finally { setSending(false); }
+  };
   const [info, setInfo] = useState(false);
   const [buyAgain, setBuyAgain] = useState([]);
   const activeOrders = orders.filter(o => ['payment_confirmed','processing','in_transit'].includes(o.apiStatus));
@@ -106,6 +121,14 @@ export default function AccountScreen() {
             )}
           </View>
         </View>
+        {isAuthenticated && !user.email && <View style={{gap:8}}>
+          <Text style={s.meta}>Add an email for delivery and payment receipts before checkout.</Text>
+          <TextInput accessibilityLabel="Receipt email" keyboardType="email-address" autoCapitalize="none" value={receiptEmail}
+            onChangeText={setReceiptEmail} style={{minHeight:48,backgroundColor:COLORS.white,color:COLORS.emeraldDark,padding:12,borderRadius:10}} />
+          <TouchableOpacity accessibilityRole="button" style={s.signIn} disabled={sending} onPress={linkEmail}>
+            <Text style={[UI.actionText,{color:COLORS.emeraldDark}]}>{sending?'Sending…':'Verify email'}</Text>
+          </TouchableOpacity>
+        </View>}
         {!isAuthenticated && (
           <View style={s.actions}>
             <TouchableOpacity

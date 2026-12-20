@@ -21,10 +21,17 @@ export async function settlePayoutTransfer(input: {
       .for('update');
     if (!payout) throw errors.notFound('Payout provider reference not found.');
 
-    if (['successful', 'failed', 'reversed'].includes(payout.status)) {
+    if (input.raw !== undefined) {
+      const details=input.raw as Record<string,unknown>;
+      if (!details || details.amount!==payout.amountMinor || details.currency!==payout.currency ||
+        details.reference!==input.reference || (payout.paystackTransferCode && input.transferCode!==payout.paystackTransferCode))
+        throw errors.conflict('TRANSFER_MISMATCH','Provider details do not match this payout.');
+    }
+    const reversedAfterSuccess = payout.status === 'successful' && input.outcome === 'reversed';
+    if (!reversedAfterSuccess && ['successful', 'failed', 'reversed'].includes(payout.status)) {
       return { payoutId: payout.id, status: payout.status, alreadyProcessed: true };
     }
-    if (payout.status !== 'processing') {
+    if (!reversedAfterSuccess && payout.status !== 'processing') {
       throw errors.conflict('PAYOUT_NOT_PROCESSING', 'Payout is not awaiting a provider outcome.');
     }
 
@@ -51,7 +58,7 @@ export async function settlePayoutTransfer(input: {
           narration: `Return unsuccessful payout ${payout.id} to available funds`,
           currency: payout.currency,
           lines: [
-            { accountCode: merchantLedgerCode(payout.merchantId, 'in_transit'), direction: 'debit', amountMinor: payout.amountMinor },
+            { accountCode: reversedAfterSuccess ? '1010' : merchantLedgerCode(payout.merchantId, 'in_transit'), direction: 'debit', amountMinor: payout.amountMinor },
             { accountCode: merchantLedgerCode(payout.merchantId, 'available'), direction: 'credit', amountMinor: payout.amountMinor },
           ],
         },

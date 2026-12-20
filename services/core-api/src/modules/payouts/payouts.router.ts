@@ -1,3 +1,5 @@
+import { banks, requireOwner, verifyBank } from './banks.js';
+import { rateLimit } from '../../middleware/rateLimit.js';
 import { reviewCommand, requireFinancialEnabled } from '../admin/admin.legacy.js';
 import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
@@ -22,17 +24,24 @@ export const payoutsRouter = Router();
 const RequestSchema = z.object({
   merchantId: z.string().uuid(),
   bankAccountId: z.string().uuid(),
-  amountMinor: z.number().int().positive(),
+  amountMinor: z.number().int().safe().positive(),
 });
 
 const DecisionSchema = z.object({ note: z.string().max(500).optional() });
 
-const platformRoles = new Set(['finance_reviewer', 'operations_admin', 'security_admin']);
+payoutsRouter.get('/merchant/:merchantId/banks',requireAuth,requireFinancialEnabled,async(req,res)=>{
+  try {
+    await requireOwner(req,req.params.merchantId);
+    res.json({success:true,data:await banks()});
+  } catch(err){sendError(res,err);}
+});
 
-function assertMerchantAccess(req: Request, merchantId: string): void {
-  const staff = req.user!.roles.some((role) => platformRoles.has(role));
-  if (!staff && !req.user!.merchantIds.includes(merchantId)) throw errors.forbidden();
-}
+payoutsRouter.post('/merchant/:merchantId/bank',requireAuth,requireFinancialEnabled,
+  rateLimit({windowMs:60000,max:6,keyBy:req=>req.user!.id}),async(req,res)=>{
+    try {
+      res.json({success:true,data:await verifyBank(req)});
+    } catch(err){sendError(res,err);}
+  });
 
 async function accountBalance(accountId: string, exec: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]) {
   const [row] = await exec
@@ -46,9 +55,9 @@ async function accountBalance(accountId: string, exec: typeof db | Parameters<Pa
 
 payoutsRouter.get('/merchant/:merchantId', requireAuth, async (req: Request, res: Response) => {
   try {
-    assertMerchantAccess(req, req.params.merchantId);
+    await requireOwner(req, req.params.merchantId);
     const list = await db
-      .select()
+      .select({id:payouts.id,status:payouts.status,amountMinor:payouts.amountMinor,createdAt:payouts.createdAt})
       .from(payouts)
       .where(eq(payouts.merchantId, req.params.merchantId))
       .orderBy(desc(payouts.createdAt))
@@ -61,7 +70,7 @@ payoutsRouter.get('/merchant/:merchantId', requireAuth, async (req: Request, res
 
 payoutsRouter.get('/merchant/:merchantId/balance', requireAuth, async (req: Request, res: Response) => {
   try {
-    assertMerchantAccess(req, req.params.merchantId);
+    await requireOwner(req, req.params.merchantId);
     await LedgerService.ensureMerchantAccounts(db, req.params.merchantId);
     const [account] = await db
       .select()
@@ -69,7 +78,10 @@ payoutsRouter.get('/merchant/:merchantId/balance', requireAuth, async (req: Requ
       .where(eq(ledgerAccounts.accountCode, merchantLedgerCode(req.params.merchantId, 'available')))
       .limit(1);
     const availableMinor = account ? await accountBalance(account.id, db) : 0;
-    res.json({ success: true, data: { merchantId: req.params.merchantId, availableMinor, currency: 'NGN' } });
+    const [bank] = await db.execute(sql`select id,bank_name as name, right(account_number,4) as "last4",account_name as holder
+      from merchant_bank_accounts where merchant_id=${req.params.merchantId} and is_verified and is_primary
+      and paystack_recipient_code is not null order by created_at desc limit 1`);
+    res.json({ success: true, data: { bank:bank??null, merchantId: req.params.merchantId, availableMinor, currency: 'NGN' } });
   } catch (err) {
     sendError(res, err);
   }
@@ -79,22 +91,23 @@ payoutsRouter.post(
   '/request',
   requireFinancialEnabled,
   requireAuth,
-  requireRole('merchant_owner', 'merchant_staff', 'staff'),
+  requireRole('merchant_owner'),
+  (req,_res,next)=>req.get('Idempotency-Key')?next():next(errors.validation('A request key is required.')),
   idempotency('payout-request'),
   async (req: Request, res: Response) => {
     try {
       const parsed = RequestSchema.safeParse(req.body);
       if (!parsed.success) throw errors.validation(parsed.error.message);
-      assertMerchantAccess(req, parsed.data.merchantId);
 
       const payout = await db.transaction(async (tx) => {
+        await requireOwner(req,parsed.data.merchantId,tx);
         const [bank] = await tx
           .select()
           .from(merchantBankAccounts)
           .where(eq(merchantBankAccounts.id, parsed.data.bankAccountId))
           .limit(1);
         if (!bank || bank.merchantId !== parsed.data.merchantId) throw errors.notFound('Bank account not found.');
-        if (!bank.isVerified || !bank.paystackRecipientCode) {
+        if (!bank.isPrimary || !bank.isVerified || !bank.paystackRecipientCode) {
           throw errors.conflict('BANK_ACCOUNT_NOT_VERIFIED', 'A verified Paystack recipient bank account is required.');
         }
 
@@ -249,7 +262,7 @@ payoutsRouter.post(
         if (!payout) throw errors.notFound('Payout not found.');
         if (payout.status !== 'approved') throw errors.conflict('PAYOUT_NOT_APPROVED', 'Payout must be approved before dispatch.');
 
-        const reference = `SFBF-PAYOUT-${crypto.randomUUID()}`;
+        const reference = `sfbf-payout-${crypto.randomUUID()}`;
         await LedgerService.ensureMerchantAccounts(tx, payout.merchantId);
         await LedgerService.postJournalEntry(
           {

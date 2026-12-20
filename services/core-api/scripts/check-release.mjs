@@ -1,3 +1,4 @@
+import { verifyMigrations } from './migration-status.mjs';
 import assert from 'node:assert/strict';
 import dotenv from 'dotenv';
 import { readFileSync } from 'node:fs';
@@ -9,6 +10,7 @@ const admin='https://sell-fast-buy-fast-admin.vercel.app';
 const vendor='https://www.sellfastbuyfast.com';
 const vendorAlias='https://sell-fast-buy-fast-vendor.vercel.app';
 async function request(url,options={}){return fetch(url,{...options,signal:AbortSignal.timeout(60000)});}
+await verifyMigrations();
 const health=await request(api+'/health');
 assert.equal(health.status,200,'Core API health');
 const healthBody=await health.json();

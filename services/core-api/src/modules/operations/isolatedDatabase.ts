@@ -22,7 +22,9 @@ function adapt(database: any): Database {
   }) as Database;
 }
 
-export async function isolatedDatabase() {
+export async function isolatedDatabase(options?: {
+  defer?: ReadonlySet<string>;
+}) {
   const pg = new PGlite({ extensions: { citext, pgcrypto, uuid_ossp } });
   await pg.exec(`SET TIME ZONE 'UTC'; CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;
  CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}');
@@ -39,6 +41,7 @@ export async function isolatedDatabase() {
   for (const file of (await readdir(migrations))
     .filter((f) => f.endsWith(".sql"))
     .sort()) {
+    if (options?.defer?.has(file)) continue;
     if (file === '20261002000001_seed_category_taxonomy.sql') {
       await pg.query("insert into categories(id, name, slug) values ($1, 'Fashion', 'fashion')", [existingFashion]);
     }

@@ -1,3 +1,4 @@
+import { financeReady } from '../admin/admin.store.js';
 import { reviewCommand, requireFinancialEnabled } from '../admin/admin.legacy.js';
 import crypto from 'node:crypto';
 import { Router, Request, Response } from 'express';
@@ -122,7 +123,15 @@ function assertPayloadSlug(value: { slug?: string }): void {
   if (value.slug) assertStoreSlugAllowed(value.slug);
 }
 
+function currentAgreement() {
+  const version = process.env.MERCHANT_AGREEMENT_VERSION?.trim();
+  const url = HttpsUrlSchema.safeParse(process.env.MERCHANT_AGREEMENT_URL);
+  if (!version || !url.success) return null;
+  return {version, url:url.data};
+}
+
 const MerchantOnboardingSchema = z.object({
+  agreementVersion: z.string().max(100).optional(),
   fullName: z.string().trim().min(2).max(160),
   businessName: z.string().trim().min(3).max(180),
   description: z.string().trim().min(10).max(5000).optional(),
@@ -256,6 +265,7 @@ vendorRouter.get('/me', async (req: Request, res: Response) => {
     res.json({
       success: true,
       data: {
+        agreement: currentAgreement(),
         user: { id: req.user!.id, email: req.user!.email },
         merchants: memberships.map(({ merchant, memberRole }) => ({ ...safeMerchant(merchant), memberRole })),
       },
@@ -267,7 +277,13 @@ vendorRouter.get('/me', async (req: Request, res: Response) => {
 
 vendorRouter.post('/onboarding', idempotency('vendor-onboarding'), async (req: Request, res: Response) => {
   try {
+    const agreement=currentAgreement();
     const parsed = MerchantOnboardingSchema.safeParse(req.body);
+    if (!agreement && (process.env.NODE_ENV==='production' || parsed.data?.agreementVersion)) {
+      throw errors.unavailable('AGREEMENT_UNAVAILABLE','The merchant agreement is unavailable. Please try again later.');
+    }
+    if (agreement && parsed.data?.agreementVersion!==agreement.version)
+      throw errors.conflict('AGREEMENT_CHANGED','Review and accept the current merchant agreement.');
     if (!parsed.success) throw errors.validation(parsed.error.message);
     const result = await db.transaction(async (tx) => {
       const existingMembership = await tx.select({ id: merchantMembers.id }).from(merchantMembers)
@@ -304,6 +320,8 @@ vendorRouter.post('/onboarding', idempotency('vendor-onboarding'), async (req: R
         status: 'pending_verification',
       }).returning();
       await tx.insert(merchantMembers).values({ merchantId: merchant.id, userId: req.user!.id, role: 'owner' });
+      if (agreement) await tx.execute(sql`insert into merchant_agreements(merchant_id,user_id,version)
+        values(${merchant.id},${req.user!.id},${agreement.version})`);
       await tx.insert(auditEvents).values({
         actorId: req.user!.id,
         action: 'merchant.onboarding_started',
@@ -475,7 +493,7 @@ vendorRouter.get('/merchant/:merchantId/overview', async (req: Request, res: Res
         fulfilment,
         returnRequests: returnsSummary,
         verification,
-        paymentModule: { status: 'deferred', message: 'Payouts, settlement balances, and bank-recipient setup are unavailable until the dedicated payment module is released.' },
+        paymentModule: { status: financeReady() ? 'enabled' : 'deferred' },
       },
     });
   } catch (error) {

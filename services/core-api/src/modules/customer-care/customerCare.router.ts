@@ -467,13 +467,13 @@ customerCareRouter.post(
           .where(eq(returnRequests.id, request.id)).returning();
         await tx.insert(outboxEvents).values({
           type: 'return.received',
-          payload: { returnId: request.id, orderId: request.orderId, paymentActionDeferred: true },
+          payload: { returnId: request.id, orderId: request.orderId, refundReviewRequired: true },
         });
         await tx.insert(notifications).values({
           userId: request.buyerId,
           type: 'return_received',
           title: 'Returned item received',
-          body: 'The returned item was received. Any payment adjustment remains pending the dedicated payment workflow.',
+          body: 'The returned item was received. Your refund is awaiting finance review.',
           data: { returnId: request.id, orderId: request.orderId },
         });
         return updated;

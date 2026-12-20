@@ -623,6 +623,7 @@ function detail(data) {
           ["Carrier", carrierName(record.carrier)],
           ["Tracking number", record.trackingNumber],
           ["Delivery status", human(record.shipmentStatus)],
+          ...(record.bookingStatus ? [["Pickup booking",human(record.bookingStatus)],["Courier reference",record.bookingReference]] : []),
           ["Verified delivery", date(record.deliveredAt)],
         ]),
       )}${panel("Tracking events", timeline(data.tracking))}</div>`;
@@ -1138,7 +1139,9 @@ function commandDialog(key) {
   showDialog(
     a.label,
     `<form data-form="modal-command"><p class="small muted">${esc(title(record))} · ${esc(record.reference || record.id)}</p>${notice(a.impact)}${
-      key === "resolve_dispute"
+      key === "confirm_delivery"
+        ? '<div class="field"><label for="delivery-proof">Private courier proof link</label><input type="url" name="deliveryEvidenceUrl" id="delivery-proof" required pattern="https://.+" maxlength="2000"></div>'
+        : key === "resolve_dispute"
         ? select(
             "outcome",
             "Decision",

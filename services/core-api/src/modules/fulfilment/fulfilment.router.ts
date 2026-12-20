@@ -2,7 +2,7 @@ import { freshStaff } from "../admin/admin.store.js";
 import { requireFinancialEnabled } from "../admin/admin.legacy.js";
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
 import {
   orderLines,
@@ -78,17 +78,20 @@ fulfilmentRouter.get(
         return;
       }
       const orderIds = list.map((order) => order.id);
-      const [lines, shipmentRows] = await Promise.all([
+      const [lines, shipmentRows, bookings] = await Promise.all([
         db
           .select()
           .from(orderLines)
           .where(inArray(orderLines.orderId, orderIds)),
         db.select().from(shipments).where(inArray(shipments.orderId, orderIds)),
+        db.execute(sql`select order_id,status,provider_id,waybill_url,tracking_url,provider_status
+          from shipbubble_bookings where ${inArray(sql`order_id`,orderIds)}`),
       ]);
       res.json({
         success: true,
         data: list.map((order) => ({
           ...order,
+          booking: bookings.find(row=>row.order_id===order.id) ?? null,
           lines: lines.filter((line) => line.orderId === order.id),
           shipment:
             shipmentRows.find((shipment) => shipment.orderId === order.id) ??
@@ -212,6 +215,11 @@ fulfilmentRouter.post(
             status: "packed",
             note: "Packed by merchant",
           });
+        if(config.fulfilment.bookingEnabled) {
+          if(!config.fulfilment.shipbubbleApiKey) throw errors.unavailable('NO_CARRIER','Courier booking is unavailable.');
+          await tx.execute(sql`insert into shipbubble_bookings(order_id)
+            select order_id from delivery_quotes where order_id=${order.id} on conflict do nothing`);
+        }
         return {
           orderId: order.id,
           status: "processing",
@@ -256,6 +264,8 @@ fulfilmentRouter.post(
           .limit(1)
           .for("update");
         if (!shipment) throw errors.notFound("Shipment not found.");
+        const [booking]=await tx.execute(sql`select status from shipbubble_bookings where order_id=${order.id}`);
+        if(booking) throw errors.conflict('PICKUP_MANAGED','Check the carrier booking before dispatch.');
         if (shipment.status !== "packed")
           throw errors.conflict(
             "SHIPMENT_NOT_PACKED",

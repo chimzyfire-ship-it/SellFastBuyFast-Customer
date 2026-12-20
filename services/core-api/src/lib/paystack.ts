@@ -21,14 +21,20 @@ export interface VerifyTransactionResult {
 }
 
 async function paystackRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (!paystackConfigured) {
-    throw new AppError('PAYSTACK_NOT_CONFIGURED', 'Paystack credentials are not configured on the server.', 503);
+  if (!paystackConfigured()) {
+    throw new AppError(
+      'PAYSTACK_NOT_CONFIGURED',
+      'Paystack credentials are not configured on the server.',
+      503,
+    );
   }
 
   let response: Response;
   try {
     response = await fetch(`${config.paystackBaseUrl}${path}`, {
       method,
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000),
       headers: {
         Authorization: `Bearer ${config.paystackSecretKey}`,
         'Content-Type': 'application/json',
@@ -36,25 +42,51 @@ async function paystackRequest<T>(method: string, path: string, body?: unknown):
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err: any) {
-    throw new AppError('PROVIDER_UNREACHABLE', `Paystack request failed: ${err?.message ?? 'network error'}`, 502);
+    throw new AppError(
+      'PROVIDER_UNREACHABLE',
+      `Paystack request failed: ${err?.message ?? 'network error'}`,
+      502,
+    );
   }
 
-  const payload = (await response.json().catch(() => null)) as
-    | { status: boolean; message?: string; data?: T }
-    | null;
+  const payload = (await response.json().catch(() => null)) as {
+    status: boolean;
+    message?: string;
+    data?: T;
+  } | null;
 
   if (!response.ok || !payload?.status) {
-    throw new AppError(
-      'PROVIDER_ERROR',
-      `Paystack error (${response.status}): ${payload?.message ?? 'unknown error'}`,
-      502
-    );
+    throw new AppError('PROVIDER_ERROR', 'The payment provider could not complete the request.', 502);
   }
 
   return payload.data as T;
 }
 
 export const PaystackClient = {
+  createRefund(transaction: string, amount: number, reference: string) {
+    return paystackRequest<unknown>('POST', '/refund', { transaction, amount, currency: 'NGN', reference });
+  },
+  findRefund(reference: string) {
+    return paystackRequest<unknown>('GET', '/refund?reference=' + encodeURIComponent(reference));
+  },
+  listBanks() {
+    return paystackRequest<unknown>('GET', '/bank?country=nigeria&currency=NGN&perPage=100');
+  },
+  resolveBank(account: string, code: string) {
+    return paystackRequest<unknown>(
+      'GET',
+      '/bank/resolve?' + new URLSearchParams({ account_number: account, bank_code: code }),
+    );
+  },
+  createRecipient(account: string, code: string, name: string) {
+    return paystackRequest<unknown>('POST', '/transferrecipient', {
+      type: 'nuban',
+      name,
+      account_number: account,
+      bank_code: code,
+      currency: 'NGN',
+    });
+  },
   initializeTransaction(input: {
     reference: string;
     amountMinor: number;
@@ -67,6 +99,7 @@ export const PaystackClient = {
       amount: input.amountMinor,
       email: input.email,
       currency: config.pricing.currency,
+      channels: ['card', 'bank_transfer'],
       callback_url: input.callbackUrl,
       metadata: input.metadata,
     }).then((data) => ({
@@ -78,15 +111,19 @@ export const PaystackClient = {
 
   verifyTransaction(reference: string): Promise<VerifyTransactionResult> {
     return paystackRequest<any>('GET', `/transaction/verify/${encodeURIComponent(reference)}`).then(
-      (data) => ({
-        status: (['success', 'failed', 'abandoned'].includes(data.status)
-          ? data.status
-          : 'pending') as VerifyTransactionResult['status'],
-        amountMinor: Number(data.amount),
-        currency: String(data.currency),
-        paidAt: data.paid_at,
-        raw: data,
-      })
+      (data) => {
+        if (data?.reference !== reference)
+          throw new AppError('PROVIDER_MISMATCH', 'Payment reference mismatch.', 502);
+        return {
+          status: (['success', 'failed', 'abandoned'].includes(data.status)
+            ? data.status
+            : 'pending') as VerifyTransactionResult['status'],
+          amountMinor: Number(data.amount),
+          currency: String(data.currency),
+          paidAt: data.paid_at,
+          raw: data,
+        };
+      },
     );
   },
 
@@ -103,10 +140,17 @@ export const PaystackClient = {
       reference: input.reference,
       reason: input.reason,
       currency: config.pricing.currency,
-    }).then((data) => ({
-      transferCode: data.transfer_code,
-      status: data.status,
-    }));
+    }).then((data) => {
+      if (
+        data?.reference !== input.reference ||
+        data.amount !== input.amountMinor ||
+        data.currency !== 'NGN' ||
+        !data.transfer_code
+      ) {
+        throw new AppError('TRANSFER_MISMATCH', 'Check the transfer in reconciliation.', 502);
+      }
+      return { transferCode: data.transfer_code, status: data.status };
+    });
   },
 
   verifyTransfer(reference: string): Promise<{ transferCode?: string; status: string; raw: unknown }> {
@@ -118,7 +162,7 @@ export const PaystackClient = {
   },
 
   verifyWebhookSignature(rawBody: Buffer, signature: string | undefined): boolean {
-    if (!signature || !paystackConfigured) return false;
+    if (!signature || !paystackConfigured()) return false;
     const hash = computePaystackSignature(rawBody, config.paystackSecretKey);
     const expected = Buffer.from(hash);
     const received = Buffer.from(signature);

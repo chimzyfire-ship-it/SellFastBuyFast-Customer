@@ -456,19 +456,13 @@ adminRouter.post(
           req.body,
           requestId,
         );
-      if (section === "refunds" && action === "review") {
-        sectionPolicy(section, req.user!);
-        throw errors.unavailable(
-          "REFUND_PROCESSING_DEFERRED",
-          "Provider refund dispatch remains in the dedicated payments release. The refund review is retained.",
-        );
-      }
       const routes: Record<string, string[]> = {
         customers: ["restrict", "restore", "privacy-review"],
         merchants: ["suspend", "restore"],
         catalogue: ["withdraw"],
-        orders: ["escalate"],
+        orders: ["escalate","confirm-delivery"],
         returns: ["escalate"],
+        refunds: ["review"],
         disputes: ["resolve"],
         support: ["reopen"],
         reconciliation: ["investigate", "recheck"],

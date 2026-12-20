@@ -1,5 +1,6 @@
 import { themedSheet, useTheme } from '../../theme/Theme';
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { getOrder } from '../../services/orderService';
 import {
   StyleSheet,
   Text,
@@ -17,7 +18,22 @@ export default function RefundStatusScreen() {
   const styles = useStyles();
   const { currentRoute, goBack, navigate } = useNavigation();
 
-  const refundId = currentRoute.params?.refundId;
+  const orderId = currentRoute.params?.orderId;
+  const [attempt, retry] = useState(0);
+  const [refund, setRefund] = useState();
+  useEffect(() => {
+    let active=true;
+    setRefund(undefined);
+    getOrder(orderId).then(order=>{ if(active) setRefund(order.refund || null); })
+      .catch(()=>{ if(active) setRefund(null); });
+    return ()=>{active=false;};
+  }, [orderId, attempt]);
+  const message = {
+    review_required: 'Your refund is awaiting finance review.',
+    initialized: 'Your refund is being processed. We’ll notify you when Paystack confirms it.',
+    successful: 'Paystack has processed the refund to your original payment method. Your bank may take time to show it.',
+    failed: 'The refund failed. Contact support so we can trace the payment.',
+  }[refund?.status];
 
   return (
     <SafeAreaView style={styles.container}>
@@ -25,7 +41,7 @@ export default function RefundStatusScreen() {
         <TouchableOpacity accessibilityLabel="Go back" accessibilityRole="button" style={styles.backButton} onPress={goBack}>
           <Ionicons name="arrow-back" size={22} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
-        <Text accessibilityRole="header" style={styles.headerTitle}>{refundId ? `Refund #${refundId}` : 'Refund status'}</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Refund status</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -34,19 +50,14 @@ export default function RefundStatusScreen() {
           <View style={styles.iconCircle}>
             <Ionicons name="wallet-outline" size={32} color={COLORS.goldAccent} />
           </View>
-          <Text style={styles.amountText}>Status unavailable</Text>
-          <Text style={styles.statusLabel}>We can’t show the refund status here yet.</Text>
+          <Text style={styles.amountText}>{refund ? new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(Number(refund.amountMinor)/100) : refund === undefined ? 'Checking…' : 'Status unavailable'}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.statusLabel}>{message || (refund === null ? 'Refresh to try again.' : '')}</Text>
         </View>
-
-        <View style={styles.detailsCard}>
-          <Text style={styles.cardTitle}>Need an update?</Text>
-          <Text style={styles.rowLabel}>
-            Open the order and contact support with your order number to check on your refund.
-          </Text>
-        </View>
-
-        <TouchableOpacity style={styles.btn} onPress={() => navigate('orders')}>
-          <Text style={styles.btnText}>Back to My Orders</Text>
+        <TouchableOpacity accessibilityRole="button" style={styles.btn} onPress={() => retry(n=>n+1)}>
+          <Text style={styles.btnText}>Refresh status</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" style={styles.detailsCard} onPress={() => navigate('create-ticket',{orderId})}>
+          <Text style={styles.cardTitle}>Contact support about this order</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

@@ -150,7 +150,7 @@ export const outboxStatusEnum = pgEnum('outbox_status_type', [
 export const profiles = pgTable('profiles', {
   adminVersion: bigint('admin_version', { mode: 'number' }).default(1).notNull(),
   id: uuid('id').primaryKey(),
-  email: text('email').notNull().unique(),
+  email: text('email').unique(),
   fullName: text('full_name'),
   phone: text('phone'),
   avatarUrl: text('avatar_url'),

@@ -1,3 +1,4 @@
+import { recordDeliveredOrder } from '../fulfilment/fulfilment.service.js';
 import { textArray } from "./admin.policy.js";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -105,6 +106,8 @@ export async function saveCampaign(
   return { id: recordId };
 }
 const actionKeys: Record<string, string> = {
+  review: "request_refund",
+  "confirm-delivery":"confirm_delivery",
   restrict: "restrict_customer",
   restore: "restore_customer",
   "privacy-review": "review_privacy",
@@ -130,14 +133,15 @@ export async function decide(
   const input = z
     .object({
       note: Note,
+      deliveryEvidenceUrl: z.string().url().max(2000).refine(value=>value.startsWith('https://')).optional(),
       outcome: z.enum(["resolved_buyer", "resolved_merchant"]).optional(),
     })
     .strict()
     .parse(body);
   // Order lock always precedes case locks, matching checkout/return/dispute services.
   let order: Record<string, unknown> | undefined;
-  if (["returns", "disputes"].includes(section)) {
-    const table = section === "returns" ? "return_requests" : "disputes";
+  if (["returns", "disputes","refunds"].includes(section)) {
+    const table = section === "refunds" ? "admin_refund_reviews" : section === "returns" ? "return_requests" : "disputes";
     [order] = await query(
       sql`select o.* from orders o join ${sql.identifier(table)} c on c.order_id=o.id where c.id=${id} for update of o`,
     );
@@ -157,7 +161,25 @@ export async function decide(
       "ACTION_NOT_AVAILABLE",
       "This action is not eligible for this record.",
     );
-  if (section === "customers") {
+  if (section === "refunds") {
+    const [refund] = await query(sql`insert into refunds(order_id,payment_attempt_id,amount_minor,currency,reason,initiated_by,next_check_at)
+      select o.id,p.id,r.amount_minor,'NGN','Approved refund',${actor.id},now()
+      from admin_refund_reviews r join orders o on o.id=r.order_id
+      join payment_attempts p on p.order_id=o.id and p.status='successful'
+      where r.id=${id} and r.status='review_required' and p.amount_minor=o.total_amount_minor and p.currency='NGN'
+        and ((r.cancellation and o.status='cancelled' and r.amount_minor=o.total_amount_minor)
+          or (not r.cancellation and o.status in ('delivered','disputed') and r.amount_minor=o.subtotal_minor
+            and (exists(select 1 from return_requests where id=r.return_id and status='received')
+              or exists(select 1 from disputes where id=r.dispute_id and status='resolved_buyer'))))
+        and not exists(select 1 from disputes where order_id=o.id and status in ('open','under_review'))
+        and not exists(select 1 from refunds where order_id=o.id)
+        and (select count(*) from payment_attempts where order_id=o.id and status='successful')=1
+        and exists(select 1 from journal_entries where reference in ('payment:'||p.provider_reference,'payment:'||p.provider_reference||':refund-due'))
+      returning id`);
+    if (!refund) throw errors.conflict("REFUND_NOT_ELIGIBLE","Reconcile the payment and order before approving this refund.");
+    await db.execute(sql`update admin_refund_reviews set reviewed_by=${actor.id},refund_id=${refund.id},status='approved' where id=${id}`);
+    await db.execute(sql`update return_requests set status='refund_initiated' where id=${r.returnId ?? null} and status='received'`);
+  } else if (section === "customers") {
     if (action === "privacy-review")
       await db.execute(
         sql`update admin_customer_controls set privacy_review_started_at=clock_timestamp(),updated_at=clock_timestamp() where id=${id} and deletion_requested_at is not null`,
@@ -190,6 +212,10 @@ export async function decide(
       input.note,
       { productId: id },
     );
+  } else if (section === "orders" && action==="confirm-delivery") {
+    const proof=input.deliveryEvidenceUrl;
+    if (!proof || new URL(proof).username || new URL(proof).password) throw errors.validation('Enter an HTTPS evidence link.');
+    await db.transaction(tx=>recordDeliveredOrder(tx,{orderId:id,actorId:actor.id,deliveryEvidenceUrl:proof,note:'Delivery confirmed by operations'}));
   } else if (section === "orders") {
     await db.execute(
       sql`insert into admin_case_metadata(section,resource_id,priority,escalated_at) values('orders',${id},'high',clock_timestamp()) on conflict(section,resource_id) do update set priority='high',escalated_at=clock_timestamp()`,

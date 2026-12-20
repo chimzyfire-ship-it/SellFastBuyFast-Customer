@@ -1,3 +1,4 @@
+import { mobileNumber, phoneSignupEnabled } from '../../services/phoneAuth';
 import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
@@ -20,6 +21,7 @@ export default function SignInScreen() {
   const { signIn } = useApp();
   const { navigate } = useNavigation();
 
+  const identityLabel = phoneSignupEnabled ? 'Email or verified phone number' : 'Email address';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,9 +32,9 @@ export default function SignInScreen() {
   const validateForm = (field) => {
     const newErrors = {};
     if (!email.trim()) {
-      newErrors.email = 'Email address is required';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      newErrors.email = 'Enter a valid email address';
+      newErrors.email = identityLabel + ' is required';
+    } else if (!(phoneSignupEnabled && mobileNumber(email)) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      newErrors.email = 'Check your sign-in details';
     }
     if (!password) {
       newErrors.password = 'Password is required';
@@ -65,7 +67,7 @@ export default function SignInScreen() {
       <View style={styles.formContainer}>
         {/* Email or Phone Input */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Email address</Text>
+          <Text style={styles.label}>{identityLabel}</Text>
           <View
             style={[
               styles.inputWrapper,
@@ -80,7 +82,7 @@ export default function SignInScreen() {
                 color={errors.email ? COLORS.badgeRed : focusedField === 'email' ? COLORS.emeraldPrimary : COLORS.textSecondary}
               />
             </View>
-            <TextInput accessibilityLabel="Email address"
+            <TextInput accessibilityLabel={identityLabel}
               style={styles.input}
               placeholder="e.g. amina.bello@example.ng"
               placeholderTextColor={COLORS.textMuted}
@@ -91,7 +93,7 @@ export default function SignInScreen() {
                 setEmail(val);
                 if (errors.email) setErrors({ ...errors, email: null });
               }}
-              keyboardType="email-address"
+              keyboardType={phoneSignupEnabled ? 'default' : 'email-address'}
               autoCapitalize="none"
               autoCorrect={false}
             />

@@ -140,7 +140,7 @@ const VIEW_TITLES = {
   fulfilment: 'Fulfilment Queue',
   'delivery-setup': 'Delivery setup',
   returns: 'Returns & Disputes',
-  payouts: 'Payments (deferred)',
+  payouts: 'Earnings & payouts',
   profile: 'Store Profile',
 };
 
@@ -479,6 +479,7 @@ function resetWorkspaceState({ clearAuthDraft = false } = {}) {
   state.merchants = [];
   state.merchant = null;
   state.overview = null;
+  state.payouts = null;
   state.pickup = null;
   state.deliveryCatalogueLoaded = false;
   state.parcelPage = 0;
@@ -1035,11 +1036,6 @@ function renderAuthHtml() {
           </div>
         </div>
 
-        <label class="checkbox-row">
-          <input type="checkbox" name="terms" required checked />
-          <span>I agree to the <a href="#" target="_blank">Merchant Agreement</a> & policies.</span>
-        </label>
-
         <button class="btn btn-primary btn-full" type="submit" ${state.busy === 'sign-up' ? 'disabled' : ''}>
           ${state.busy === 'sign-up' ? 'Creating Account…' : `${icon('user-plus')} Create Account & Send Verification Email`}
         </button>
@@ -1263,8 +1259,12 @@ function renderOnboardingWizardHtml() {
             </div>
           </div>
 
+          ${state.agreement ? `<label class="checkbox-row">
+            <input type="checkbox" name="terms" required>
+            <span>I accept the <a href="${escapeAttribute(state.agreement.url)}" target="_blank" rel="noopener noreferrer">Merchant Agreement, version ${escapeHtml(state.agreement.version)}</a>.</span>
+          </label>` : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:24px;gap:12px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary" data-action="sign-out">${icon('log-out')} Sign Out</button>
+            <button type="button" class="btn btn-secondary" data-action="sign-out" >${icon('log-out')} Sign Out</button>
             <button type="submit" class="btn btn-primary" ${state.busy === 'submit-onboarding' ? 'disabled' : ''}>
               ${state.busy === 'submit-onboarding' ? 'Creating workspace…' : `${icon('arrow-right')} Continue to Secure Verification`}
             </button>
@@ -1389,7 +1389,7 @@ function renderShellHtml() {
             ${navItem('add-product', 'plus-circle', 'Product Studio')}
 
             <div class="nav-section-label">Finance & Settings</div>
-            ${navItem('payouts', 'circle-pause', 'Payments (deferred)')}
+            ${navItem('payouts', 'wallet', 'Earnings & payouts')}
             ${navItem('profile', 'store', 'Store Profile')}
           </nav>
         </div>
@@ -2733,7 +2733,7 @@ function renderOrdersTable(orderList, concise = false) {
     } else if (order.status === 'processing' && order.shipment?.status !== 'packed') {
       actionBtn = `<button class="btn btn-primary btn-sm" type="button" data-action="pack-order" data-order-id="${escapeAttribute(order.id)}">${icon('box')} Mark Packed</button>`;
     } else if (order.status === 'processing' && order.shipment?.status === 'packed') {
-      actionBtn = `<button class="btn btn-primary btn-sm" type="button" data-action="ship-order" data-order-id="${escapeAttribute(order.id)}" data-order-number="${escapeAttribute(order.orderNumber)}">${icon('send')} Dispatch / Courier</button>`;
+      actionBtn = order.booking ? shippingStatus(order.booking) : `<button class="btn btn-primary btn-sm" type="button" data-action="ship-order" data-order-id="${escapeAttribute(order.id)}" data-order-number="${escapeAttribute(order.orderNumber)}">${icon('send')} Dispatch / Courier</button>`;
     } else if (order.status === 'in_transit') {
       actionBtn = `<span class="status-pill status-pill-success" style="font-size:12px;">${icon('truck')} In Transit (${escapeHtml(order.shipment?.carrier || 'Carrier')})</span>`;
     } else if (['delivered', 'completed'].includes(order.status)) {
@@ -2787,6 +2787,12 @@ function renderOrdersTable(orderList, concise = false) {
         ${rows}
       </tbody>
     </table>`;
+}
+
+function shippingStatus(booking) {
+  const label = {queued:'Pickup queued',submitting:'Booking pickup',review:'Pickup needs support',booked:'Pickup booked',completed:'Delivery reported'}[booking.status] || 'Check booking';
+  const link = (url, title) => url && /^https:\/\//.test(url) ? ` <a class="btn btn-quiet btn-sm" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer">${title}</a>` : '';
+  return `<span class="status-pill">${label}</span>${link(booking.waybill_url,'Waybill')}${link(booking.tracking_url,'Track')}`;
 }
 
 function renderFulfilmentView() {
@@ -3026,27 +3032,101 @@ function renderReturnsView() {
    VIEW 6: SETTLEMENTS & PAYOUTS
    ========================================================================== */
 
-function renderPayoutsView() {
-  return `
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">Payments</h1>
-        <p class="page-subtitle">Payment operations are deliberately separate from merchant fulfilment.</p>
-      </div>
-    </div>
+async function loadPayouts() {
+  const merchantId = state.merchant?.id;
+  if (!merchantId || !state.overview?.viewer?.isOwner || state.overview.paymentModule?.status !== 'enabled') return;
+  const current = state.session?.user?.id;
+  const path = '/v1/payouts/merchant/' + merchantId;
+  const ticket = state.payoutLoad = (state.payoutLoad || 0) + 1;
+  state.payouts = null;
+  render();
+  try {
+    const [balance, history, banks] = await Promise.all([api(path+'/balance'), api(path), api(path+'/banks').catch(()=>[])]);
+    if (ticket !== state.payoutLoad || current !== state.session?.user?.id || merchantId !== state.merchant?.id) return;
+    state.payouts = {merchantId, balance, history, banks};
+  } catch {
+    if (ticket !== state.payoutLoad) return;
+    state.payouts = {merchantId, failed:true};
+  }
+  if (state.activeView === 'payouts') render();
+}
 
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Payment module deferred</h2>
-          <p class="card-subtitle">The portal does not display invented balances or enable transfers.</p>
-        </div>
-        <span class="status-pill status-pill-neutral">${icon('circle-pause')} Deferred</span>
-      </div>
-      <div class="card-body">
-        <p style="font-size:13.5px;color:var(--ink-secondary);line-height:1.6;margin:0;">Payouts, settlement balances, bank-recipient setup, transfers, refunds, and provider actions will be enabled only in the dedicated payment module after sandbox verification.</p>
-      </div>
-    </div>`;
+function renderPayoutsView() {
+  const data = state.payouts;
+  const heading = '<div class="page-header"><h1 class="page-title">Earnings & payouts</h1><button class="btn btn-quiet" data-action="navigate" data-view="payouts">Refresh</button></div>';
+  const notice = text => heading + '<div class="card"><p class="card-body" role="status">'+text+'</p></div>';
+  if (!state.overview?.viewer?.isOwner || state.merchant.registrationState !== 'registered') return notice('Payouts are available to the owner of an approved store.');
+  if (state.overview.paymentModule?.status !== 'enabled') return notice('Payouts are currently unavailable. Your order history is available under Fulfilment.');
+  if (!data || data.merchantId!==state.merchant.id) return notice('Checking your balance…');
+  if (data.failed) return notice('Could not load your balance. Please refresh.');
+  const {balance:{bank,availableMinor},history,banks} = data;
+  return heading + `
+    <div class="card"><div class="card-body">
+      <p class="card-subtitle">Available to withdraw</p>
+      <h2 class="page-title">${formatNaira(availableMinor)}</h2>
+      <p>Orders still in their return window and funds on hold are excluded.</p>
+      ${bank ? `<p>${escapeHtml(bank.holder)} · ${escapeHtml(bank.name)} •••• ${escapeHtml(bank.last4)}</p>
+        <form id="request-payout" class="form-group">
+          <label class="form-label" for="withdraw-amount">Amount in naira</label>
+          <input id="withdraw-amount" class="input" name="amount" inputmode="decimal" placeholder="0.00" required>
+          <p role="alert" class="form-error"></p>
+          <button class="btn btn-primary" ${availableMinor < 1?'disabled':''}>Request payout</button>
+        </form>` : '<p>Verify a bank account to request your first payout.</p>'}
+    </div></div>
+    <details class="card" ${bank?'':'open'}><summary class="card-header">${bank?'Change':'Add'} payout account</summary>
+      ${banks.length ? `<form class="card-body" id="verify-bank">
+        <label for="bank-code" class="form-label">Nigerian bank</label>
+        <select id="bank-code" name="code" class="input" required><option value="">Select bank</option>
+          ${banks.map(b=>`<option value="${escapeAttribute(b.code)}">${escapeHtml(b.name)}</option>`).join('')}</select>
+        <label for="account-number" class="form-label">10-digit account number</label>
+        <input id="account-number" class="input" name="number" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" required>
+        <p role="alert" class="form-error"></p>
+        <button class="btn btn-primary">Verify account</button>
+      </form>` : '<p class="card-body">Bank lookup is unavailable. Refresh to try again.</p>'}
+    </details>
+    <div class="card"><div class="card-header"><h2 class="card-title">Payout history</h2></div>
+      <div class="card-body">${history.map(row=>`<p><strong>${formatNaira(row.amountMinor)}</strong> · ${escapeHtml(row.status.replaceAll('_',' '))} · ${new Date(row.createdAt).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})}</p>`).join('') || 'No payouts requested yet.'}</div></div>`;
+}
+
+async function submitFinance(form) {
+  const data=state.payouts;
+  if(!data || data.merchantId!==state.merchant?.id || form.dataset.sending) return;
+  const alert=form.querySelector('[role="alert"]');
+  const button=form.querySelector('button');
+  alert.textContent='';
+  form.dataset.sending='1';
+  button.disabled=true;
+  try {
+    if(form.id==='verify-bank') {
+      const path='/v1/payouts/merchant/'+data.merchantId+'/bank';
+      const body={number:form.elements.number.value,code:form.elements.code.value};
+      const verified=await api(path,{method:'POST',body});
+      if (!form.isConnected || !window.confirm('Use '+verified.name+' •••• '+verified.last4+' for payouts?')) return;
+      await api(path,{method:'POST',body:{...body,confirmedName:verified.name}});
+      showNotice('Payout account verified.');
+    } else {
+      const [whole, fraction='']=form.elements.amount.value.trim().split('.');
+      const amountMinor=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+      if(!/^\d+(\.\d{1,2})?$/.test(form.elements.amount.value.trim()) || !Number.isSafeInteger(amountMinor) || amountMinor<1 || amountMinor>data.balance.availableMinor) {
+        alert.textContent='Enter an amount within your available balance, with up to two decimal places.';
+        return;
+      }
+      const bank=data.balance.bank;
+      if(!window.confirm('Request '+formatNaira(amountMinor)+' to '+bank.name+' •••• '+bank.last4+'?')) return;
+      if(form.dataset.amount!==String(amountMinor)) {
+        form.dataset.amount=String(amountMinor);
+        form.dataset.key=idempotencyKey('payout');
+      }
+      await api('/v1/payouts/request',{method:'POST',requestKey:form.dataset.key,body:{merchantId:data.merchantId,bankAccountId:bank.id,amountMinor}});
+      showNotice('Payout requested. Finance will review it.');
+    }
+    await loadPayouts();
+  } catch {
+    alert.textContent=form.id==='verify-bank'?'Verification unavailable. Check the bank and number, then try again.':'Could not confirm this request. Check payout history before starting a new request.';
+  } finally {
+    delete form.dataset.sending;
+    button.disabled=false;
+  }
 }
 
 /* ==========================================================================
@@ -3826,7 +3906,7 @@ function renderModal() {
     } else if (order.status === 'processing' && shipment.status !== 'packed') {
       quickActionBtn = `<button class="btn btn-primary" type="button" data-action="pack-order" data-order-id="${escapeAttribute(order.id)}">${icon('box')} Mark Packed</button>`;
     } else if (order.status === 'processing' && shipment.status === 'packed') {
-      quickActionBtn = `<button class="btn btn-primary" type="button" data-action="ship-order" data-order-id="${escapeAttribute(order.id)}" data-order-number="${escapeAttribute(order.orderNumber)}">${icon('send')} Dispatch / Courier</button>`;
+      quickActionBtn = order.booking ? shippingStatus(order.booking) : `<button class="btn btn-primary" type="button" data-action="ship-order" data-order-id="${escapeAttribute(order.id)}" data-order-number="${escapeAttribute(order.orderNumber)}">${icon('send')} Dispatch / Courier</button>`;
     }
 
     return `
@@ -4487,6 +4567,7 @@ async function loadMerchantData() {
   } catch (error) {
     if (error?.name === 'AbortError' || requestVersion !== state.dataRequestVersion) return;
     state.overview = null;
+  state.payouts = null;
     state.products = [];
     state.orders = [];
     state.returns = [];
@@ -4536,6 +4617,7 @@ async function loadWorkspace() {
     try {
       const data = await readWorkspace(generation);
       if (generation !== workspaceGeneration || !state.session || (state.session?.user?.id || null) !== userId) return;
+      state.agreement = data?.agreement || null;
       state.merchants = Array.isArray(data?.merchants) ? data.merchants : [];
       const savedId = readStoredValue('localStorage', 'sfbf-vendor-merchant-id');
       state.merchant = state.merchants.find((merchant) => merchant.id === savedId) || state.merchants[0] || null;
@@ -4812,6 +4894,7 @@ document.addEventListener('click', async (event) => {
     state.sidebarOpen = false;
     state.formError = '';
     render();
+    if (state.activeView==='payouts') await loadPayouts();
     root.querySelector('.page-content')?.focus({ preventScroll: true });
     return;
   }
@@ -6096,6 +6179,8 @@ document.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;
 
+  if (['verify-bank','request-payout'].includes(form.id)) return submitFinance(form);
+
   // Sign In Form (Password)
   if (form.id === 'sign-in-form') {
     const email = normalizeEmail(form.elements.email?.value);
@@ -6229,11 +6314,6 @@ document.addEventListener('submit', async (event) => {
       setInlineAuthError(form, 'Your password confirmation does not match.');
       return;
     }
-    if (!form.elements.terms?.checked) {
-      setInlineAuthError(form, 'Accept the Merchant Agreement before creating an account.');
-      return;
-    }
-
     clearInlineAuthError(form);
     state.busy = 'sign-up';
     const submitBtn = form.querySelector('button[type="submit"]');
@@ -6334,6 +6414,10 @@ document.addEventListener('submit', async (event) => {
       return;
     }
 
+    if (state.agreement && !form.elements.terms?.checked) {
+      form.elements.terms?.reportValidity();
+      return;
+    }
     state.busy = 'submit-onboarding';
     state.formError = '';
     render();
@@ -6342,6 +6426,7 @@ document.addEventListener('submit', async (event) => {
         method: 'POST',
         idempotencyScope: 'vendor-onboarding',
         body: {
+          agreementVersion: state.agreement?.version,
           fullName,
           businessName,
           description: description || undefined,

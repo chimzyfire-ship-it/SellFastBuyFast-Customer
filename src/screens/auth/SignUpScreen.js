@@ -1,3 +1,4 @@
+import { mobileNumber, phoneSignupEnabled } from '../../services/phoneAuth';
 import { themedSheet, useTheme } from '../../theme/Theme';
 import React, { useState } from 'react';
 import {
@@ -49,17 +50,16 @@ export default function SignUpScreen() {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email.trim()) {
+    if (!email.trim() && !phoneSignupEnabled) {
       newErrors.email = 'Email address is required';
-    } else if (!emailRegex.test(email.trim())) {
+    } else if (email.trim() && !emailRegex.test(email.trim())) {
       newErrors.email = 'Please enter a valid email';
     }
 
-    const phoneRegex = /^(\+234|0)[789][01]\d{8}$/;
     const cleanPhone = phone.replace(/\s+/g, '');
     if (!cleanPhone) {
       newErrors.phone = 'Phone number is required';
-    } else if (!phoneRegex.test(cleanPhone)) {
+    } else if (!mobileNumber(cleanPhone)) {
       newErrors.phone = 'Enter valid Nigerian phone (e.g. 08031234567 or +234...)';
     }
 
@@ -84,7 +84,8 @@ export default function SignUpScreen() {
 
     try {
       const res = await signUp(name, email, phone, password);
-      if (!res?.success) setErrors({email: res?.error || 'Could not create your account.'});
+      if (!res?.success) setErrors({[email.trim() ? 'email' : 'phone']: res?.error || 'Could not create your account.'});
+      else if (res.verifyPhone) navigate('auth-verify',{phone:res.verifyPhone,name});
       else {
         navigate(res.requiresEmailConfirmation ? 'auth-signin' : 'home');
       }
@@ -141,7 +142,8 @@ export default function SignUpScreen() {
 
         {/* Email Address */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Email Address</Text>
+          <Text style={styles.label}>{phoneSignupEnabled ? 'Email address (optional)' : 'Email Address'}</Text>
+          {phoneSignupEnabled && <Text style={{color:COLORS.textSecondary}}>Leave blank to sign up by SMS. Add an email before checkout.</Text>}
           <View
             style={[
               styles.inputWrapper,
