@@ -49,6 +49,7 @@ const state = {
   controller: null,
   generation: 0,
   period: 7,
+  collapsed: false,
   previousPages: new Map(),
   notice: "",
   busy: false,
@@ -137,13 +138,13 @@ function shell() {
       nav.push(`<div class="nav-group">${esc(s.group)}</div>`);
     group = s.group;
     const active = route.section === key ? 'class="active" aria-current="page"' : "";
-    nav.push(`<a href="${routeUrl(key)}" ${active}>${icon(s.icon)}${esc(s.title)}</a>`);
+    nav.push(`<a href="${routeUrl(key)}" title="${esc(s.title)}" aria-label="${esc(s.title)}" ${active}>${icon(s.icon)}<span>${esc(s.title)}</span></a>`);
   }
   const name = viewer.name || viewer.email || "Operator";
   const role = ROLES[viewer.roles.find(key => Object.hasOwn(ROLES, key))];
   const scroll = document.querySelector(".nav")?.scrollTop || 0;
   app.innerHTML = `<aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
-    <div class="brand-row"><a class="brand" href="#/overview"><img src="assets/sellfastbuyfast-logo-white.png" alt="SellFastBuyFast" class="sidebar-logo"></a>
+    <div class="brand-row"><a class="brand" href="#/overview"><img src="assets/sellfastbuyfast-logo.png" alt="SellFastBuyFast" class="sidebar-logo"></a>
       <button class="icon-btn mobile-menu" data-action="menu-close" aria-label="Close navigation">${icon("close")}</button></div>
     <nav class="nav" aria-label="Main navigation">${nav.join("")}</nav>
     <div class="staff"><div class="avatar">${esc(name.slice(0,2).toUpperCase())}</div>
@@ -155,13 +156,17 @@ function shell() {
   <div class="workspace">
     <header class="topbar">
       <button class="icon-btn mobile-menu" data-action="menu" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button>
+      <button class="icon-btn rail-toggle" data-action="rail" aria-label="Toggle sidebar labels" title="Toggle sidebar labels"
+        aria-controls="sidebar" aria-expanded="${!state.collapsed}">${icon("sidebar")}</button>
       <div class="breadcrumb"><a href="#/overview">Operations</a>${icon("chevron")}<strong>${esc(current?.title || "Page not found")}</strong></div>
       <button class="btn search-launch" data-action="search" aria-label="Search workspace">${icon("search")}<span>Search records or go to…</span><kbd>${/Mac|iPhone|iPad/.test(window.navigator?.platform) ? "⌘ K" : "Ctrl K"}</kbd></button>
-      <button class="icon-btn" data-action="queue" aria-label="Open work queue" title="Work queue">${icon("inbox")}</button>
+      <button class="btn queue-launch" data-action="queue" aria-label="Open work queue" title="Work queue">${icon("inbox")}<span>Work queue</span></button>
+      <button class="icon-btn" data-action="health" aria-label="System health" title="System health">${icon("pulse")}</button>
       <a class="icon-btn" href="#/settings" aria-label="Workspace settings" title="Workspace settings">${icon("settings")}</a>
     </header>
     <main id="main" class="content" tabindex="-1"></main>
   </div>`;
+  document.body.dataset.collapsed = String(state.collapsed);
   document.body.dataset.density = state.preferences.density;
   const sidebar = document.querySelector(".nav");
   if (sidebar) {
@@ -350,6 +355,7 @@ async function queueDialog() {
 function orderChart(days) {
   const visible = days.slice(-state.period);
   const total = visible.reduce((sum,d) => sum + d.count, 0);
+  if (!total) return empty("No orders in this period", "Try another date range or check back after checkout.");
   const max = Math.max(1, ...visible.map(d => d.count));
   const bars = visible.map((d, i) => {
     const day = new Date(d.day + "T12:00:00Z");
@@ -370,6 +376,17 @@ function orderChart(days) {
     <div class="bars period-${state.period}" role="list" aria-label="Daily order counts in Lagos time">${bars}</div></div>`;
 }
 
+function recentOrders(orders, customerId = "") {
+  if (!allowed("orders") || !Array.isArray(orders)) return "";
+  return panel("Recent orders",
+    orders.length ? orders.map(o =>
+      `<a class="recent-order" href="${esc(routeUrl("orders", o.id))}">
+        <span><strong>${esc(o.reference)}</strong><small>${esc(o.merchantName)} · ${esc(date(o.updatedAt))}</small></span>
+        ${badge(o.status)}<strong>${money(o.totalMinor)}</strong>${icon("chevron")}</a>`).join("")
+      : empty("No orders yet","New orders will appear here after checkout."),
+    link("View all orders","orders","",{q:customerId},"text-link"));
+}
+
 function overview(data) {
   const metrics = data.metrics.filter(m => allowed(m.section));
   const pending = allowed("merchants") ? data.pendingMerchants || [] : [];
@@ -386,16 +403,13 @@ function overview(data) {
       <option value="7" ${state.period===7?"selected":""}>Last 7 days</option>
       <option value="30" ${state.period===30?"selected":""}>Last 30 days</option>
     </select>`) : "";
-  const recent = showOrders ? panel("Recent orders",
-    data.recentOrders.length ? data.recentOrders.map(o =>
-      `<a class="recent-order" href="${esc(routeUrl("orders", o.id))}">
-        <span><strong>${esc(o.reference)}</strong><small>${esc(o.merchantName)} · ${esc(date(o.updatedAt))}</small></span>
-        ${badge(o.status)}<strong>${money(o.totalMinor)}</strong>${icon("chevron")}</a>`).join("")
-      : empty("No orders yet","New orders will appear here after checkout."),
-    link("View all orders","orders","",{},"text-link")) : "";
+  const recent = showOrders ? recentOrders(data.recentOrders) : "";
   const activity = panel("Recent activity", timeline(data.activity.slice(0,5)),
     allowed("audit") ? link("View audit trail","audit","",{},"text-link") : "");
-  const queue = panel("Needs your attention", queueLinks(data));
+  const pendingQueues = data.queues.filter(q => allowed(q.section) && q.count > 0);
+  const queue = panel("Needs your attention",
+    pendingQueues.length ? queueLinks({queues: pendingQueues}) : empty("All caught up", "No pending reviews in your queues."),
+    button("All queues", "queue"));
   return `<div class="page-heading"><div><h1>Marketplace overview</h1>
     <p id="updated">${data.asOf ? "Updated " + esc(date(data.asOf)) : "Last update unavailable"}</p>
     </div><div class="page-tools">${refreshTools()}</div></div>
@@ -409,6 +423,18 @@ function overview(data) {
       <div class="stack">${showOrders ? chart + recent : queue}${registrations}</div>
       <div class="stack">${showOrders ? queue : ""}${activity}</div>
     </div>`;
+}
+
+function customerFilters(counts, route) {
+  if (!Array.isArray(counts)) return "";
+  const statuses = ["", ...SECTIONS.customers.statuses];
+  return `<nav class="status-tabs" aria-label="Customer status">${statuses.map(status => {
+    const count = counts.reduce((total, item) =>
+      !status || item.status === status ? total + Number(item.count) : total, 0);
+    const url = routeUrl("customers", "", { q:route.q, sort:route.sort, status });
+    return `<a href="${esc(url)}" ${route.status === status ? 'aria-current="page"' : ""}>
+      ${status ? esc(statusLabel(status)) : "All customers"} <span>${count.toLocaleString("en-NG")}</span></a>`;
+  }).join("")}</nav>`;
 }
 
 function list(data) {
@@ -426,11 +452,12 @@ function list(data) {
     orders: "Order, merchant or tracking no.",
     catalogue: "Product, merchant or SKU",
     merchants: "Business name, email or store handle",
-    customers: "Customer name or email",
+    customers: "Name, email, phone or ID",
     support: "Subject, customer or order ID",
     audit: "Action, operator or record ID",
   }[r.section] || "Search " + s.title.toLowerCase();
-  const statusFilter = s.statuses ? `<label><span class="sr-only">Status</span>
+  const tabs = r.section === "customers" ? customerFilters(data.statusCounts, r) : "";
+  const statusFilter = tabs ? `<input type="hidden" name="status" value="${esc(r.status)}">` : s.statuses ? `<label><span class="sr-only">Status</span>
     <select name="status"><option value="">All statuses</option>
     ${s.statuses.map(value => `<option value="${value}" ${r.status === value ? "selected" : ""}>${esc(statusLabel(value))}</option>`).join("")}
     </select></label>` : "";
@@ -443,7 +470,7 @@ function list(data) {
         <option value="created_desc" ${r.sort === "created_desc" ? "selected" : ""}>Newest first</option>
         <option value="created_asc" ${r.sort === "created_asc" ? "selected" : ""}>Oldest first</option>
       </select></label>
-      <button class="btn primary" type="submit">Apply filters</button>
+      <button class="btn primary" type="submit">${tabs ? "Search" : "Apply filters"}</button>
       ${filtered || r.cursor ? link("Clear",r.section) : ""}
     </div></form>`;
   const table = data.items.length ? `<div class="table-scroll"><table class="records">
@@ -461,10 +488,10 @@ function list(data) {
     ${previous ? link("Previous page",r.section,"",{...query,cursor:previous}) : ""}${next}</div></div>`;
   return heading(r.section, `${refreshTools()}<button type="button" class="btn" data-action="export"
     title="Download this page as CSV" ${data.items.length ? "" : "disabled"}>${icon("download")}Export CSV</button>${create}`) +
-    `<section class="panel record-list">${toolbar}${table}${paging}</section>`;
+    `<section class="panel record-list" data-section="${esc(r.section)}">${tabs}${toolbar}${table}${paging}</section>`;
 }
 
-function relatedLinks(record) {
+function relatedLinks(record, stores = []) {
   if (state.route.section === "content" && ["product", "merchant"].includes(record.targetType)) {
     record = { ...record, [record.targetType + "Id"]: record.targetId };
   }
@@ -480,6 +507,11 @@ function relatedLinks(record) {
   ].filter(([key, section]) => record[key] && allowed(section))
     .map(([key,section,label,name]) =>
       `<a class="related" href="${esc(routeUrl(section, record[key]))}"><span>${label}<small>${esc(name || "View " + label.toLowerCase())}</small></span>${icon("arrow")}</a>`);
+  if (state.route.section === "customers" && allowed("merchants")) {
+    for (const store of stores) {
+      links.push(`<a class="related" href="${esc(routeUrl("merchants", store.id))}"><span>Merchant account<small>${esc(store.name)}</small></span>${icon("arrow")}</a>`);
+    }
+  }
   const destinations = {
     merchants: ["catalogue","orders","returns","payouts"],
     customers: ["orders","support","returns","refunds"],
@@ -583,9 +615,11 @@ function detail(data) {
         ? catalogueReview(data, actions)
         : r.section === "orders"
           ? orderSummary(record, { q:r.q, status:r.status, sort:r.sort, cursor:r.cursor })
-          : panel(s.title + " · Details", recordFacts(r.section, record) +
+          : panel(r.section === "customers" ? "Customer profile" : s.title + " · Details", recordFacts(r.section, record) +
             (r.section === "content" && safeHttps(record.imageUrl)
               ? media([{url:record.imageUrl, alt:record.altText, label:"Campaign image"}]) : ""));
+    if (r.section === "customers" && r.tab === "details")
+      body = `<div class="stack">${body}${recentOrders(data.recentOrders, record.id)}</div>`;
     if (r.tab === "activity")
       body = panel("Activity history", timeline(data.activity));
     if (r.tab === "evidence")
@@ -666,7 +700,7 @@ function detail(data) {
           "Next steps",
           `${record.actionBlockReason ? notice(record.actionBlockReason) : ""}<p class="small muted">${actions.length ? "Review the record before making a decision." : "Choose an action below."}</p><div class="action-stack">${actions.map(([key, a]) => button(a.label, "command", key === "approve_merchant", `data-key="${key}"`)).join("")}${extra.join("")}</div>`,
         );
-  return `<div class="row between record-back">${link(`Back to ${s.title.toLowerCase()}`, r.section, "", { q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }, "back-link")}${refreshTools()}</div><div class="detail-header"><span class="record-icon">${icon(s.icon)}</span><div><div class="eyebrow">${esc(s.title)}</div><h1>${esc(title(record))}</h1></div>${badge(recordStatus(r.section, record))}</div><nav class="tabs" aria-label="Record views">${tabs.map(([key, label]) => `<a href="${esc(routeUrl(r.section, r.id, { tab: key, q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }))}" ${key === r.tab ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav><div class="detail-grid ${["catalogue","merchants"].includes(r.section) ? "wide-review" : ""}"><div>${record.escalatedAt ? notice("Escalated on " + date(record.escalatedAt)) : ""}${body}</div><aside class="stack">${nextSteps}${panel("Connected records", relatedLinks(record))}${panel(
+  return `<div class="row between record-back">${link(`Back to ${s.title.toLowerCase()}`, r.section, "", { q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }, "back-link")}${refreshTools()}</div><div class="detail-header"><span class="record-icon">${icon(s.icon)}</span><div><div class="eyebrow">${esc(s.title)}</div><h1>${esc(title(record))}</h1></div>${badge(recordStatus(r.section, record))}</div><nav class="tabs" aria-label="Record views">${tabs.map(([key, label]) => `<a href="${esc(routeUrl(r.section, r.id, { tab: key, q: r.q, status: r.status, sort: r.sort, cursor: r.cursor }))}" ${key === r.tab ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</nav><div class="detail-grid ${["catalogue","merchants"].includes(r.section) ? "wide-review" : ""}"><div>${record.escalatedAt ? notice("Escalated on " + date(record.escalatedAt)) : ""}${body}</div><aside class="stack">${nextSteps}${panel("Connected records", relatedLinks(record, data.stores))}${panel(
     "Record context",
     facts([
       ["Record ID", record.id],
@@ -1348,7 +1382,10 @@ async function mutate(form, descriptor, message) {
 function exportPage() {
   const items = state.data?.items;
   if (!items?.length) return;
-  const rows = [
+  const rows = state.route.section === "customers" ? [
+    ["Customer ID", "Name", "Email", "Phone", "Status", "Orders", "Order value (kobo)", "Joined"],
+    ...items.map(r => [r.id, r.name, r.email, r.phone, r.status, r.orderCount, r.totalMinor, r.createdAt]),
+  ] : [
     [
       "Record ID",
       "Name",
@@ -1405,8 +1442,10 @@ async function openDocument(id) {
       );
   }
 }
-async function checkConnections() {
-  const node = document.querySelector("#service-status");
+async function checkConnections(node = document.querySelector("#service-status")) {
+  if (!node || node.getAttribute("aria-busy") === "true") return;
+  node.setAttribute("aria-busy", "true");
+  node.setAttribute("aria-live", "polite");
   node.innerHTML = '<p role="status">Checking connections…</p>';
   try {
     const data = await state.api.request("/v1/admin/services");
@@ -1414,12 +1453,14 @@ async function checkConnections() {
       (data.services || [])
         .map(
           (s) =>
-            `<div class="service-row"><span>${esc(s.name)}</span>${badge(s.status)}</div>`,
+            `<div class="service-row"><span>${esc(s.name)}${s.lastCheckedAt ? `<small>Last success · ${esc(date(s.lastCheckedAt))}</small>` : ""}</span>${badge(s.status)}</div>`,
         )
         .join("") ||
       '<p class="small muted">No service status was supplied.</p>';
   } catch (error) {
     node.innerHTML = notice(errorMessage(error), "error");
+  } finally {
+    node.removeAttribute("aria-busy");
   }
 }
 document.addEventListener("input", (event) => {
@@ -1538,6 +1579,15 @@ document.addEventListener("click", async (event) => {
     else if (action === "platform-pricing" || action === "listing-pricing") await pricingDialog(action === "listing-pricing");
     else if (action === "search") searchDialog();
     else if (action === "queue") await queueDialog();
+    else if (action === "rail") {
+      state.collapsed = !state.collapsed;
+      document.body.dataset.collapsed = String(state.collapsed);
+      target.setAttribute("aria-expanded", String(!state.collapsed));
+    } else if (action === "health") {
+      showDialog("System health", `<div id="health-results"></div>
+        <div class="dialog-foot">${button("Refresh", "health-refresh", true)}${link("Settings", "settings")}</div>`);
+      await checkConnections(dialog.querySelector("#health-results"));
+    } else if (action === "health-refresh") await checkConnections(dialog.querySelector("#health-results"));
     else if (action === "toggle-password") {
       const input = document.getElementById("password");
       const show = input.type === "password";

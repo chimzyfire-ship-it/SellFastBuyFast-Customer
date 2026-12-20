@@ -62,7 +62,7 @@ export const SECTIONS = {
     group: "Customer care",
     icon: "users",
     roles: care,
-    description: "Find a shopper’s orders, support requests and account status.",
+    description: "Review shopper accounts, purchases and privacy requests.",
     statuses: ["active", "restricted", "deletion_requested"],
   },
   returns: {
@@ -179,7 +179,7 @@ const command = (
 const id = (r) => encodeURIComponent(r.id);
 export const ACTIONS = {
   restrict_customer: command(
-    "Restrict account",
+    "Restrict purchases",
     "customers",
     ops,
     ["active"],
@@ -187,7 +187,7 @@ export const ACTIONS = {
     (r) => `/v1/admin/customers/${id(r)}/restrict`,
   ),
   restore_customer: command(
-    "Restore account",
+    "Restore purchases",
     "customers",
     ops,
     ["restricted"],

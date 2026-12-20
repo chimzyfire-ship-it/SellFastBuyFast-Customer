@@ -64,6 +64,7 @@ export interface RecordBase {
   payoutId?: string;
   merchantName?: string;
   customerName?: string;
+  alsoMerchant?: boolean;
   assignedTo?: string;
   assignedToName?: string;
   requestedBy?: string;
@@ -79,6 +80,7 @@ export interface Page<T = RecordBase> {
   items: T[];
   nextCursor: string | null;
   total?: number;
+  statusCounts?: Array<{ status: string; count: number }>;
 }
 export interface Activity {
   id: string;
@@ -109,6 +111,8 @@ export interface Message {
 }
 export interface Detail {
   record: RecordBase;
+  recentOrders?: Overview["recentOrders"];
+  stores?: Array<{ id: string; name: string }>;
   activity: Activity[];
   media: Media[];
   documents: Document[];

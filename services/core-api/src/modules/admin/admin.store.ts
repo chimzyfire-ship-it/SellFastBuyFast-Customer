@@ -124,6 +124,23 @@ export async function touch(section: string, id: string) {
     sql`update ${sql.identifier(table)} set updated_at=clock_timestamp() where id=${id}`,
   );
 }
+// Signup grants buyer to everyone. A merchant membership or a staff grant alone
+// is not a shopper relationship. Keep dual-use accounts reachable for orders,
+// support and privacy work, including after an operator restricts purchases.
+export const customerScope = sql`(
+  (exists (select 1 from user_roles u where u.user_id=w.id and u.role='buyer')
+    and not exists (select 1 from merchant_members m where m.user_id=w.id)
+    and not exists (select 1 from user_roles u where u.user_id=w.id and u.role<>'buyer')
+    and not exists (select 1 from admin_staff_access a where a.id=w.id))
+  or exists (select 1 from orders o where o.buyer_id=w.id)
+  or exists (select 1 from support_tickets t where t.user_id=w.id)
+  or w.status in ('restricted', 'deletion_requested')
+)`;
+
+function canReviewStores(actor: Actor) {
+  return actor.roles.some(role => sections.merchants.roles.includes(role));
+}
+
 export async function readRecord(
   section: string,
   id: string,
@@ -131,7 +148,8 @@ export async function readRecord(
 ): Promise<AdminRecord> {
   sectionPolicy(section, actor);
   const [row] = await query(
-    sql`select w.record,c.assigned_to,p.full_name as assigned_name,c.priority,c.due_at,c.escalated_at from admin_workspace_records w left join admin_case_metadata c on c.section=w.section and c.resource_id=w.id left join profiles p on p.id=c.assigned_to where w.section=${section} and w.id=${id}`,
+    sql`select w.record,c.assigned_to,p.full_name as assigned_name,c.priority,c.due_at,c.escalated_at from admin_workspace_records w left join admin_case_metadata c on c.section=w.section and c.resource_id=w.id left join profiles p on p.id=c.assigned_to where w.section=${section} and w.id=${id}
+        ${section === "customers" ? sql`and ${customerScope}` : sql.empty()}`,
   );
   if (!row) throw errors.notFound();
   return decorate(section, row, actor);
@@ -143,6 +161,7 @@ function decorate(
 ): AdminRecord {
   const r: AdminRecord = {
     ...(row.record as AdminRecord),
+    ...(row.also_merchant ? { alsoMerchant: true } : {}),
     assignedTo: row.assigned_to ?? null,
     assignedToName: row.assigned_name ?? null,
     priority: row.priority ?? (row.record as AdminRecord).priority ?? "normal",
@@ -182,6 +201,21 @@ export async function listRecords(
   const cursor = input.cursor ? codec.decode(input.cursor, scope) : null;
   const timestamp = sql`w.${sql.identifier(column)}`;
   const conditions = [sql`w.section=${section}`];
+  if (section === "customers") conditions.push(customerScope);
+  if (input.q) {
+    const term = "%" + input.q.replace(/[\\%_]/g, "\\$&") + "%";
+    conditions.push(
+      sql`concat_ws(' ',w.id::text,w.record->>'name',w.record->>'title',w.record->>'subject',w.record->>'reference',w.record->>'email',w.record->>'phone',w.record->>'merchantName',w.record->>'customerName',w.record->>'actorName',
+        w.record->>'sku',w.record->>'storeSlug',w.record->>'providerReference',w.record->>'trackingNumber',
+        w.record->>'merchantId',w.record->>'customerId',w.record->>'orderId',w.record->>'resourceId') ilike ${term}`,
+    );
+  }
+  // Count matches before status and pagination so each tab describes the same search.
+  const statusCounts = section === "customers"
+    ? await query<{ status: string; count: number }>(sql`
+        select w.status,count(*)::int as count from admin_workspace_records w
+        where ${sql.join(conditions, sql` and `)} group by w.status`)
+    : undefined;
   if (input.status) {
     if (section === "merchants" && input.status === "in_review") {
       conditions.push(
@@ -191,26 +225,22 @@ export async function listRecords(
       conditions.push(sql`w.status=${input.status}`);
     }
   }
-  if (input.q) {
-    const term = "%" + input.q.replace(/[\\%_]/g, "\\$&") + "%";
-    conditions.push(
-      sql`concat_ws(' ',w.id::text,w.record->>'name',w.record->>'title',w.record->>'subject',w.record->>'reference',w.record->>'email',w.record->>'merchantName',w.record->>'customerName',w.record->>'actorName',
-        w.record->>'sku',w.record->>'storeSlug',w.record->>'providerReference',w.record->>'trackingNumber',
-        w.record->>'merchantId',w.record->>'customerId',w.record->>'orderId',w.record->>'resourceId') ilike ${term}`,
-    );
-  }
   if (cursor)
     conditions.push(
       asc
         ? sql`(${timestamp},w.id)>(${cursor.key}::timestamptz,${cursor.id}::uuid)`
         : sql`(${timestamp},w.id)<(${cursor.key}::timestamptz,${cursor.id}::uuid)`,
     );
+  const storeContext = section === "customers" && canReviewStores(actor)
+    ? sql`exists(select 1 from merchant_members m where m.user_id=w.id) as also_merchant,`
+    : sql.empty();
   const rows = await query(
-    sql`select w.record,${timestamp}::text as sort_key,w.id,c.assigned_to,p.full_name as assigned_name,c.priority,c.due_at,c.escalated_at from admin_workspace_records w left join admin_case_metadata c on c.section=w.section and c.resource_id=w.id left join profiles p on p.id=c.assigned_to where ${sql.join(conditions, sql` and `)} order by ${timestamp} ${asc ? sql`asc` : sql`desc`},w.id ${asc ? sql`asc` : sql`desc`} limit ${input.limit + 1}`,
+    sql`select ${storeContext} w.record,${timestamp}::text as sort_key,w.id,c.assigned_to,p.full_name as assigned_name,c.priority,c.due_at,c.escalated_at from admin_workspace_records w left join admin_case_metadata c on c.section=w.section and c.resource_id=w.id left join profiles p on p.id=c.assigned_to where ${sql.join(conditions, sql` and `)} order by ${timestamp} ${asc ? sql`asc` : sql`desc`},w.id ${asc ? sql`asc` : sql`desc`} limit ${input.limit + 1}`,
   );
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return {
+    ...(statusCounts && { statusCounts }),
     items: page.map((r) => decorate(section, r, actor)),
     nextCursor:
       rows.length > input.limit && last
@@ -239,6 +269,21 @@ export async function detailRecord(section: string, id: string, actor: Actor) {
     tracking: [],
     entries: [],
   };
+  if (section === "customers") {
+    if (canReviewStores(actor)) {
+      data.stores = await query(sql`
+        select m.id,m.business_name as name from merchant_members mm
+        join merchants m on m.id=mm.merchant_id
+        where mm.user_id=${id} order by m.business_name,m.id limit 10`);
+    }
+    // Customers and orders both use the customer care policy.
+    sectionPolicy("orders", actor);
+    data.recentOrders = await query(sql`
+      select o.id, o.order_number as reference, o.status, o.total_amount_minor::text as "totalMinor",
+        o.updated_at as "updatedAt", m.business_name as "merchantName"
+      from orders o join merchants m on m.id=o.merchant_id
+      where o.buyer_id=${id} order by o.updated_at desc, o.id desc limit 5`);
+  }
   if (section === "catalogue") {
     const [shipping] = await query(
       sql`select weight_kg::text as "weightKg",dimensions_cm as "dimensionsCm",return_policy::text as "returnPolicy",warranty::text as warranty,highlights,specifications from products where id=${id}`,

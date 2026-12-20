@@ -398,6 +398,58 @@ test("Admin integration against isolated PostgreSQL migrations and transactions"
           );
           assert.equal(denied.status, 401);
           assert.equal((await request("/v1/admin/access")).status, 403);
+          await t.test("Customer directory, actions and overview distinguish shoppers from merchant and staff accounts", async () => {
+            const vendor = "10000000-0000-4000-8000-000000000011";
+            const employee = "10000000-0000-4000-8000-000000000012";
+            const shopper = "10000000-0000-4000-8000-000000000013";
+            await db.execute(sql`insert into auth.users(id,email) values
+              (${vendor},'seller@example.test'),(${employee},'team@example.test'),(${shopper},'new@example.test')`);
+            await db.execute(sql`insert into merchant_members(merchant_id,user_id,role) values
+              (${ids.merchant},${vendor},'owner'),(${ids.merchant},${ids.buyer},'staff')`);
+            await db.execute(sql`insert into user_roles(user_id,role) values (${employee},'merchant_staff')`);
+            await db.execute(sql`update profiles set phone='08000000123' where id=${shopper}`);
+            const directory = async (params = "") => {
+              const res = await request("/v1/admin/customers" + params);
+              assert.equal(res.status, 200);
+              return ((await res.json()) as any).data;
+            };
+            const all = await directory();
+            assert.deepEqual(all.items.map((r: any) => r.id).sort(), [ids.buyer, shopper]);
+            assert.equal(all.statusCounts.find((c: any) => c.status === "restricted").count, 1);
+            assert.equal((await directory("?q=08000000123")).items[0].id, shopper);
+            assert.deepEqual((await directory("?q=seller")).items, []);
+            assert.equal((await directory("?status=active")).items.length, 1);
+            const first = await directory("?limit=1");
+            const next = await directory("?limit=1&cursor=" + encodeURIComponent(first.nextCursor));
+            assert.notEqual(first.items[0].id, next.items[0].id);
+            assert.equal(next.nextCursor, null);
+            for (const id of [vendor, employee, ids.security])
+              assert.equal((await request("/v1/admin/customers/" + id)).status, 404);
+            const [profile] = await query(sql`select admin_version::text as version from profiles where id=${vendor}`);
+            const reject = await request("/v1/admin/customers/" + vendor + "/restrict", {
+              method: "POST", headers: {"Idempotency-Key":"wrong-workspace","If-Match":String(profile.version)},
+              body: JSON.stringify({note: reason}),
+            });
+            assert.equal(reject.status, 404);
+            assert.equal((await query(sql`select id from admin_customer_controls where id=${vendor}`)).length, 0);
+            const dashboard = ((await (await request("/v1/admin/overview")).json()) as any).data;
+            assert.equal(dashboard.metrics.find((m: any) => m.section === "customers").value, all.items.length);
+            const buyer = ((await (await request("/v1/admin/customers/" + ids.buyer)).json()) as any).data;
+            assert.equal(buyer.recentOrders[0].id, ids.order);
+            assert.equal(buyer.stores[0].id, ids.merchant);
+            assert.equal(all.items.find((item: any) => item.id === ids.buyer).alsoMerchant, true);
+            const agent = { ...actor, roles: ["support_agent"] };
+            const supportView = await detailRecord("customers", ids.buyer, agent);
+            assert.equal(supportView.stores, undefined);
+            const agentList = await listRecords("customers", ListQuery.parse({}), agent);
+            assert.ok(agentList.items.every(item => !("alsoMerchant" in item)));
+            assert.equal(buyer.recentOrders[0].shippingAddress, undefined);
+            assert.equal((await request("/v1/admin/merchants/" + ids.merchant)).status, 200);
+            await db.execute(sql`insert into admin_customer_controls(id,deletion_requested_at) values(${vendor},now())`);
+            assert.equal((await directory("?status=deletion_requested")).items[0].id, vendor);
+            await db.execute(sql`insert into support_tickets(user_id,subject,body) values(${employee},'Help','Help requested')`);
+            assert.equal((await directory("?q=team")).items[0].id, employee);
+          });
           const overview = await request("/v1/admin/overview");
           assert.equal(overview.status, 200);
           const dashboard = ((await overview.json()) as any).data;
