@@ -20,6 +20,7 @@ import {
 } from "./admin.policy.js";
 import {
   audit,
+  customerScope,
   detailRecord,
   financeReady,
   freshStaff,
@@ -86,7 +87,10 @@ adminRouter.get(
       .map(([key]) => key);
     const summarySections = permitted.filter(s => !["audit", "content"].includes(s));
     const counts = await query(
-      sql`select section,status,count(*)::int as count from admin_workspace_records where section=any(${textArray(summarySections)}) group by section,status`,
+      sql`select section,status,count(*)::int as count from admin_workspace_records w
+        where w.section=any(${textArray(summarySections)})
+          and (w.section<>'customers' or ${customerScope})
+        group by w.section,w.status`,
     );
     const [pendingMerchantRow] = permitted.includes("merchants")
       ? await query<{ count: number }>(
@@ -111,6 +115,7 @@ adminRouter.get(
       ["support", "open", "Open conversations"],
       ["disputes", "open", "Open disputes"],
       ["returns", "requested", "Return requests"],
+      ["customers", "deletion_requested", "Account deletion requests"],
       ["refunds", "review_required", "Refund reviews"],
       ["payouts", "pending_approval", "Payout reviews"],
       ["reconciliation", "unmatched", "Unmatched provider events"],
@@ -140,7 +145,7 @@ adminRouter.get(
       ["orders", "", "All orders"],
       ["catalogue", "published", "Published products"],
       ["merchants", "registered", "Registered merchants"],
-      ["customers", "", "User profiles"],
+      ["customers", "", "Customers"],
       ["support", "open", "Open tickets"],
       ["returns", "requested", "Return requests"],
       ["disputes", "open", "Open disputes"],

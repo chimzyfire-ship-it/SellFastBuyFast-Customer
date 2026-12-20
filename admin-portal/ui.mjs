@@ -14,6 +14,8 @@ export const esc = (value) =>
       ],
   );
 const paths = {
+  sidebar: "M3 4h18v16H3z M9 4v16",
+  pulse: "M2 12h5l3-8 4 16 3-8h5",
   chevron: "m9 5 7 7-7 7",
   diagonal: "M6 18 18 6M6 6h12v12",
   inbox: "M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
@@ -75,7 +77,7 @@ export const title = (r) =>
   r.name || r.title || r.subject || r.reference || r.email || r.id;
 export function statusLabel(value) {
   const labels = {
-    not_registered: "Not registered", in_review: "In review",
+    not_registered: "Not registered", in_review: "In review", deletion_requested: "Deletion requested",
     review_required: "Needs review", pending_approval: "Awaiting approval",
     payment_confirmed: "Payment confirmed", pending_payment: "Awaiting payment",
     resolved_buyer: "Resolved for customer", resolved_merchant: "Resolved for merchant",
@@ -91,7 +93,7 @@ export function badge(value) {
       ? "good"
       : /reject|suspend|restrict|failed|revoked|reversed|unhealthy|cancelled/.test(value)
         ? "bad"
-        : /pending|review|requested|unmatched|open|investigating|deferred|not_registered/.test(value)
+        : /pending|review|requested|unmatched|open|investigating|deferred|not_registered|stale|not_started|unconfigured/.test(value)
           ? "warn"
           : "info";
   return `<span class="tag ${tone}">${esc(statusLabel(value))}</span>`;
@@ -182,7 +184,7 @@ export const FIELD_SETS = {
     ["phone", "Phone"],
     ["createdAt", "Customer since"],
     ["orderCount", "Orders"],
-    ["totalMinor", "Total spent"],
+    ["totalMinor", "Order value excluding pending and cancelled orders"],
     ["deletionRequestedAt", "Deletion requested"],
   ],
   returns: [
@@ -323,9 +325,9 @@ export const LIST_COLUMNS = {
   ],
   customers: [
     ["Customer", null],
-    ["Email", "email"],
     ["Status", "state"],
     ["Orders", "orderCount"],
+    ["Order value", "totalMinor"],
     ["Joined", "createdAt"],
   ],
   returns: [
@@ -394,8 +396,12 @@ export const LIST_COLUMNS = {
 };
 export function listRow(section, r, sectionIcon, query = {}) {
   const href = esc(routeUrl(section, r.id, query));
-  const name = title(r);
+  const customer = section === "customers";
+  const name = customer ? r.name?.trim() || r.email || r.phone || "Shopper" : title(r);
+  const initials = customer && r.name?.trim().split(/\s+/).slice(0,2).map(part => Array.from(part)[0]).join("");
+  const contact = [r.email, r.phone].filter(value => value && value !== name).join(" · ");
   const secondary = {
+    customers: contact,
     merchants: r.storeSlug && "@" + r.storeSlug,
     catalogue: r.sku,
     orders: r.merchantName,
@@ -405,20 +411,24 @@ export function listRow(section, r, sectionIcon, query = {}) {
   const columns = LIST_COLUMNS[section];
   return `<tr>${columns.map(([label,key]) => {
     if (key === null) return `<td class="identity"><a class="table-link" href="${href}">
-      <span class="record-icon" data-kind="${esc(section)}">${icon(sectionIcon)}</span>
-      <span><strong>${esc(section === "audit" ? human(name) : name)}</strong>${secondary ? `<small>${esc(secondary)}</small>` : ""}${r.escalatedAt ? "<small>Escalated</small>" : ""}</span></a></td>`;
+      <span class="record-icon" data-kind="${esc(section)}" aria-hidden="true">${initials ? esc(initials.toUpperCase()) : icon(sectionIcon)}</span>
+      <span><strong>${esc(section === "audit" ? human(name) : name)}</strong>${secondary ? `<small>${esc(secondary)}</small>` : ""}${customer && r.alsoMerchant ? "<small>Also on a merchant team</small>" : ""}${r.escalatedAt ? "<small>Escalated</small>" : ""}</span></a></td>`;
     const raw = key === "recipientName" ? r.shippingAddress?.contactName :
       key === "assignedToName" ? r.assignedToName || (r.assignedTo ? "Assigned" : "Unassigned") : r[key];
     const value = MONEY_FIELDS.has(key) ? money(raw) :
       /At$/.test(key) ? date(raw) :
       Array.isArray(raw) ? raw.map(human).join(", ") :
       ["priority","placement","resourceType"].includes(key) ? human(raw) : raw;
-    const cell = key === "state" ? badge(recordStatus(section, r)) :
+    const cell = customer && key === "orderCount" && raw > 0
+      ? `<a class="order-count" href="${esc(routeUrl("orders", "", { q:r.id }))}" aria-label="View ${esc(raw)} ${raw === 1 ? "order" : "orders"} for ${esc(name)}">${esc(raw)}</a>`
+      : customer && key === "createdAt" && raw && value !== "—"
+      ? `<time datetime="${esc(raw)}" title="${esc(value)}">${esc(new Intl.DateTimeFormat("en-NG", {timeZone:"Africa/Lagos",dateStyle:"medium"}).format(new Date(raw)))}</time>`
+      : key === "state" ? badge(recordStatus(section, r)) :
       key === "sellingStatus" ? badge(r.sellingStatus) :
       key === "stock" && raw === 0 ? '<span class="tag warn">Out of stock</span>' :
       esc(value === "" || value == null ? "—" : value);
     return `<td data-label="${esc(label)}"><span>${cell}</span></td>`;
-  }).join("")}<td class="open-record"><a class="btn ghost" aria-label="Open ${esc(name)}" href="${href}">Open ${icon("chevron")}</a></td></tr>`;
+  }).join("")}<td class="open-record"><a class="btn ghost" aria-label="Open ${esc(name)}" href="${href}">${customer ? "View" : "Open"} ${icon("chevron")}</a></td></tr>`;
 }
 export function media(items = []) {
   const valid = items.filter((m) => safeHttps(m.url));

@@ -310,3 +310,43 @@ test("Campaign scheduling round trips in West Africa Time", () => {
   assert.equal(subject.lagosInput(null),"");
 
 });
+
+test("Customer directory keeps the search on status changes and opens the shopper's orders", () => {
+  const { subject } = workspace();
+  subject.state.route = contracts.parseRoute("#/customers?q=ada&sort=created_desc&status=active&cursor=page");
+  const html = subject.list({
+    statusCounts: [{status:"active",count:2}, {status:"restricted",count:1}],
+    items: [{id:"shopper", name:"Ada Example", email:"<unsafe>@example.test",
+      phone:"08000000123", status:"active", orderCount:2, totalMinor:"1700000", alsoMerchant:true}],
+  });
+  assert.match(html, /All customers <span>3/);
+  assert.match(html, /Active <span>2/);
+  assert.match(html, /q=ada&amp;sort=created_desc&amp;status=restricted"/);
+  assert.match(html, /#\/orders\?q=shopper/);
+  assert.match(html, /aria-label="View 2 orders for Ada Example"/);
+  assert.match(html, /Also on a merchant team/);
+  assert.match(html, /₦17,000.00/);
+  assert.doesNotMatch(html, /<unsafe>/);
+  assert.match(html, /08000000123/);
+  assert.match(subject.list({items:[]}), /All statuses/);
+});
+
+test("Customer profiles link to real orders and only show stores to merchant reviewers", () => {
+  const { subject } = workspace();
+  subject.state.route = contracts.parseRoute("#/customers/buyer");
+  const data = {
+    record: { id:"buyer", name:"Test buyer", status:"active", allowedActions:[] },
+    recentOrders: [{id:"order",reference:"ORD-52",merchantName:"Test Store",status:"processing",totalMinor:"1700000"}],
+    stores: [{id:"store",name:"<script>"}],
+  };
+  subject.state.data = data;
+  const html = subject.detail(data);
+  assert.match(html, /#\/orders\/order/);
+  assert.match(html, /#\/orders\?q=buyer/);
+  assert.match(html, /#\/merchants\/store/);
+  assert.doesNotMatch(html, /<script>/);
+  subject.state.viewer.roles = ["support_agent"];
+  const support = subject.detail(data);
+  assert.match(support, /ORD-52/);
+  assert.doesNotMatch(support, /Merchant account|#\/merchants\/store/);
+});

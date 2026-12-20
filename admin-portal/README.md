@@ -4,6 +4,12 @@ Admin frontend for the existing SellFastBuyFast Core API and Supabase Auth. All 
 
 The interface includes 15 role-aware workspaces, queue search/filter/sort/pagination, connected record details, review decisions, secure document access, internal notes, support replies, campaign drafts, staff invitations, session security, and current-page CSV export. See [the integration handoff](BACKEND_ENGINEER_ADMIN_HANDOFF.md) for the backend dependencies and [the read-model types](admin-contracts.d.ts).
 
+## Customers and merchants
+
+Use **Merchants** for store operations and **Customers** for shopper accounts. Sign-up grants a buyer role by default, including to staff and merchants. The Core API includes buyer-only accounts before their first order. Other accounts appear under Customers when they have an order as a buyer, a support ticket, a purchase restriction or an account deletion request. Merchant reviewers can follow store links on these profiles. Names and email addresses do not determine account type.
+
+The status tabs count all matches for the current search. Export CSV includes only the current page and reports order value in kobo. Select an order count to open that shopper’s orders, or open the profile to see the five most recently updated orders. Use **Work queue** to review outstanding requests and **System health** to check the service status reported by the Core API.
+
 ## Local setup
 
 ```sh
