@@ -10,6 +10,7 @@ import {
   RefreshControl,
   useWindowDimensions,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { FONT } from '../../theme/colors';
 import { useApp } from '../../context/AppContext';
@@ -26,7 +27,7 @@ import ProductCard from '../../components/ProductCard';
 import { ProductCardSkeleton } from '../../components/SkeletonLoader';
 
 export default function HomeScreen() {
-  const { COLORS, UI } = useTheme();
+  const { COLORS, UI, dark } = useTheme();
   const styles = useStyles();
   const { width } = useWindowDimensions();
 
@@ -173,7 +174,6 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
       )}
-      <DepartmentStrip onOpen={openHomeDestination} />
       {heroes.length ? (
         <HeroCarousel campaigns={heroes} onCtaPress={campaignPress} />
       ) : (
@@ -183,22 +183,32 @@ export default function HomeScreen() {
           accessibilityLabel="Shop new arrivals"
           onPress={() => showAll('new-arrivals')}
         >
-          <View style={[styles.banner, { minHeight: Math.min(210, (width - 32) * 0.4) }]}>
+          <View style={[styles.banner, { minHeight: Math.min(220, (width - 32) * 0.45) }]}>
             <Image
               source={require('../../../assets/storefront.jpg')}
               resizeMode="cover"
               style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
             />
-            <Text style={[styles.headline, { fontSize: width < 360 ? 20 : Math.min(26, width * 0.064) }]}>
+            <LinearGradient
+              style={StyleSheet.absoluteFill}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              colors={dark
+                ? ['#102D26', 'rgba(16,45,38,0.94)', 'rgba(16,45,38,0.13)']
+                : ['#FFF0CD', 'rgba(255,240,205,0.88)', 'rgba(255,240,205,0)']}
+              locations={[0, 0.32, 0.68]}
+            />
+            <Text style={[styles.headline, { fontSize: Math.min(31, width * 0.071) }]}>
               {'Fresh finds,\njust in.'}
             </Text>
             <View style={styles.cta}>
               <Text style={styles.ctaText}>Shop new</Text>
-              <Ionicons name="arrow-forward" size={15} color={COLORS.goldLight} />
+              <Ionicons name="arrow-forward" size={15} color={dark ? COLORS.onGold : COLORS.white} />
             </View>
           </View>
         </TouchableOpacity>
       )}
+      <DepartmentStrip onOpen={openHomeDestination} />
       <ProductShelf title="Today’s deals" products={offers} onPress={handleSelectProduct}
         onSeeAll={() => openHomeDestination('category', { view: 'listing', categorySlug: 'all', discounted: true, stock: 'in-stock' })} />
       <ProductShelf title="Trending this week" products={popular} onPress={handleSelectProduct} />
@@ -252,7 +262,7 @@ export default function HomeScreen() {
   );
 }
 
-const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
+const useStyles = themedSheet(({ COLORS, UI, dark }) => StyleSheet.create({
   loadError: {
     margin: 12,
     backgroundColor: COLORS.warmSurface,
@@ -267,7 +277,8 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   scrollContent: { paddingBottom: 16 },
   banner: {
     marginHorizontal: 16,
-    borderRadius: 18,
+    borderRadius: 22,
+    marginBottom: 5,
     overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'flex-start',
@@ -276,8 +287,8 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     gap: 12,
     backgroundColor: COLORS.goldLight,
   },
-  headline: { fontFamily: FONT.display, letterSpacing: -0.65, color: COLORS.emeraldDark, maxWidth: '55%' },
-  cta: { ...UI.action, minHeight: 34, borderRadius: 18, paddingHorizontal: 14 },
-  ctaText: { ...UI.actionText, fontSize: 12 },
+  headline: { fontFamily: FONT.display, letterSpacing: -0.65, color: dark ? COLORS.white : COLORS.emeraldDark, maxWidth: '52%' },
+  cta: { ...UI.action, backgroundColor: dark ? COLORS.goldLight : COLORS.brand, minHeight: 36, borderRadius: 20, paddingHorizontal: 15 },
+  ctaText: { ...UI.actionText, color: dark ? COLORS.onGold : COLORS.white, fontSize: 13 },
   grid: { paddingHorizontal: 16, marginBottom: 12, flexDirection: 'row', gap: 12 },
 }));

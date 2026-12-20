@@ -84,7 +84,7 @@ export default function SignInScreen() {
             </View>
             <TextInput accessibilityLabel={identityLabel}
               style={styles.input}
-              placeholder="e.g. amina.bello@example.ng"
+              placeholder={phoneSignupEnabled ? 'Email or phone number' : 'you@example.com'}
               placeholderTextColor={COLORS.textMuted}
               value={email}
               onFocus={() => setFocusedField('email')}
@@ -119,8 +119,9 @@ export default function SignInScreen() {
           <View style={styles.labelRow}>
             <Text style={styles.label}>Password</Text>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => navigate('auth-recover')}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: 18, bottom: 8, left: 8, right: 8 }}
             >
               <Text style={styles.forgotText}>Forgot password?</Text>
             </TouchableOpacity>
@@ -183,22 +184,9 @@ export default function SignInScreen() {
           {isLoading ? (
             <ActivityIndicator size="small" color={COLORS.white} />
           ) : (
-            <View style={styles.btnContentRow}>
-              <Text style={styles.submitBtnText}>Sign in</Text>
-              <View style={styles.btnIconBadge}>
-                <Ionicons name="arrow-forward" size={15} color={COLORS.emeraldPrimary} />
-              </View>
-            </View>
+            <Text style={styles.submitBtnText}>Sign in</Text>
           )}
         </TouchableOpacity>
-
-        {/* Switch to Sign Up */}
-        <View style={styles.cardFooter}>
-          <Text style={styles.footerText}>New to SellFastBuyFast? </Text>
-          <TouchableOpacity onPress={() => navigate('auth-signup')}>
-            <Text style={styles.signUpLink}>Create account</Text>
-          </TouchableOpacity>
-        </View>
       </View>
     </AuthLayout>
   );
@@ -206,10 +194,10 @@ export default function SignInScreen() {
 
 const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   formContainer: {
-    gap: 15,
+    gap: 20,
   },
   inputGroup: {
-    gap: 5,
+    gap: 8,
   },
   labelRow: {
     flexWrap: 'wrap',
@@ -218,13 +206,13 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    fontFamily: FONT.bold, fontSize: 13,
-    color: COLORS.emeraldPrimary,
+    fontFamily: FONT.semi, fontSize: 14,
+    color: COLORS.textPrimary,
     letterSpacing: -0.1,
   },
   forgotText: {
-    fontFamily: FONT.bold, fontSize: 12.5,
-    color: COLORS.goldDark,
+    fontFamily: FONT.bold, fontSize: 13,
+    color: COLORS.emeraldPrimary,
   },
   inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
   inputWrapperFocused: {
@@ -247,7 +235,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontFamily: FONT.medium, fontSize: 14.5,
+    fontFamily: FONT.medium, fontSize: 16,
     color: COLORS.textPrimary,
 
     includeFontPadding: false,
@@ -267,37 +255,5 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     color: COLORS.badgeRed,
   },
   submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
-  btnContentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
   submitBtnText: UI.actionText,
-  btnIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.goldLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardFooter: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-  },
-  footerText: {
-    fontFamily: FONT.medium, fontSize: 13.5,
-    color: COLORS.textSecondary,
-  },
-  signUpLink: {
-    fontFamily: FONT.heavy, fontSize: 13.5,
-    color: COLORS.emeraldPrimary,
-  },
 }));
