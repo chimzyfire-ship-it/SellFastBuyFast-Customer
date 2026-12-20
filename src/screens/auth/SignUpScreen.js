@@ -103,7 +103,7 @@ export default function SignUpScreen() {
       <View style={styles.formContainer}>
         {/* Full Name */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Full Name</Text>
+          <Text style={styles.label}>Full name</Text>
           <View
             style={[
               styles.inputWrapper,
@@ -142,7 +142,7 @@ export default function SignUpScreen() {
 
         {/* Email Address */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>{phoneSignupEnabled ? 'Email address (optional)' : 'Email Address'}</Text>
+          <Text style={styles.label}>{phoneSignupEnabled ? 'Email address (optional)' : 'Email address'}</Text>
           {phoneSignupEnabled && <Text style={{color:COLORS.textSecondary}}>Leave blank to sign up by SMS. Add an email before checkout.</Text>}
           <View
             style={[
@@ -183,7 +183,7 @@ export default function SignUpScreen() {
 
         {/* Phone Number */}
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Phone Number (Nigeria)</Text>
+          <Text style={styles.label}>Phone number (Nigeria)</Text>
           <View
             style={[
               styles.inputWrapper,
@@ -285,7 +285,7 @@ export default function SignUpScreen() {
         {/* Terms Agreement */}
         <View style={styles.termsContainer}>
           <TouchableOpacity
-            accessibilityRole="checkbox" accessibilityState={{checked:agreed}} style={styles.termsRow}
+            accessibilityRole="checkbox" aria-checked={agreed} style={styles.termsRow}
             activeOpacity={0.7}
             onPress={() => {
               setAgreed(!agreed);
@@ -318,22 +318,9 @@ export default function SignUpScreen() {
           {isLoading ? (
             <ActivityIndicator size="small" color={COLORS.white} />
           ) : (
-            <View style={styles.btnContentRow}>
-              <Text style={styles.submitBtnText}>Continue</Text>
-              <View style={styles.btnIconBadge}>
-                <Ionicons name="arrow-forward" size={15} color={COLORS.emeraldPrimary} />
-              </View>
-            </View>
+            <Text style={styles.submitBtnText}>Continue</Text>
           )}
         </TouchableOpacity>
-
-        {/* Switch Link */}
-        <View style={styles.cardFooter}>
-          <Text style={styles.footerText}>Already have an account? </Text>
-          <TouchableOpacity onPress={() => navigate('auth-signin')}>
-            <Text style={styles.signInLink}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
       </View>
     </AuthLayout>
   );
@@ -344,11 +331,11 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     gap: 13,
   },
   inputGroup: {
-    gap: 5,
+    gap: 8,
   },
   label: {
-    fontFamily: FONT.bold, fontSize: 13,
-    color: COLORS.emeraldPrimary,
+    fontFamily: FONT.semi, fontSize: 14,
+    color: COLORS.textPrimary,
     letterSpacing: -0.1,
   },
   inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
@@ -372,7 +359,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontFamily: FONT.medium, fontSize: 14,
+    fontFamily: FONT.medium, fontSize: 16,
     color: COLORS.textPrimary,
 
     includeFontPadding: false,
@@ -449,37 +436,5 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     fontWeight: '700',
   },
   submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
-  btnContentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
   submitBtnText: UI.actionText,
-  btnIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.goldLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardFooter: {
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderLight,
-  },
-  footerText: {
-    fontFamily: FONT.medium, fontSize: 13.5,
-    color: COLORS.textSecondary,
-  },
-  signInLink: {
-    fontFamily: FONT.heavy, fontSize: 13.5,
-    color: COLORS.emeraldPrimary,
-  },
 }));

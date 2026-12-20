@@ -99,12 +99,7 @@ export default function PasswordRecoveryScreen() {
             {isLoading ? (
               <ActivityIndicator size="small" color={COLORS.white} />
             ) : (
-              <View style={styles.btnContentRow}>
-                <Text style={styles.submitBtnText}>Send Reset Link</Text>
-                <View style={styles.btnIconBadge}>
-                  <Ionicons name="send" size={14} color={COLORS.emeraldPrimary} />
-                </View>
-              </View>
+              <Text style={styles.submitBtnText}>Send Reset Link</Text>
             )}
           </TouchableOpacity>
 
@@ -155,11 +150,11 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     gap: 15,
   },
   inputGroup: {
-    gap: 5,
+    gap: 8,
   },
   label: {
-    fontFamily: FONT.bold, fontSize: 13,
-    color: COLORS.emeraldPrimary,
+    fontFamily: FONT.semi, fontSize: 14,
+    color: COLORS.textPrimary,
     letterSpacing: -0.1,
   },
   inputWrapper: { ...UI.field, flexDirection:'row', alignItems:'center', gap:10 },
@@ -183,7 +178,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontFamily: FONT.medium, fontSize: 14.5,
+    fontFamily: FONT.medium, fontSize: 16,
     color: COLORS.textPrimary,
 
     includeFontPadding: false,
@@ -200,21 +195,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     color: COLORS.badgeRed,
   },
   submitBtnPill: { ...UI.action, marginTop:6, minHeight:54 },
-  btnContentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
   submitBtnText: UI.actionText,
-  btnIconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.goldLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   cardFooter: {
     flexWrap: 'wrap',
     flexDirection: 'row',

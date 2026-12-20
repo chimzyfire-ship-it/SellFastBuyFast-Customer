@@ -41,7 +41,7 @@ export function SectionLink({ title, action, onPress }) {
           style={s.link}
         >
           <Text style={UI.label}>{action}</Text>
-          <Ionicons name="arrow-forward" size={16} color={COLORS.emeraldPrimary} />
+          <Ionicons name="chevron-forward" size={14} color={COLORS.emeraldPrimary} />
         </TouchableOpacity>
       )}
     </View>
@@ -49,7 +49,7 @@ export function SectionLink({ title, action, onPress }) {
 }
 
 export default function DepartmentStrip({ onOpen }) {
-  const { COLORS } = useTheme();
+  const { COLORS, UI } = useTheme();
   const s = useStyles();
   const { liveCategories } = useApp();
   const { navigate } = useNavigation();
@@ -76,8 +76,9 @@ export default function DepartmentStrip({ onOpen }) {
                   {image ? (
                     <Image source={image} resizeMode="contain" style={s.cover} />
                   ) : (
-                    <Ionicons name="grid-outline" size={26} color={COLORS.emeraldPrimary} />
+                    <Ionicons name="grid-outline" size={26} color={COLORS.emeraldDark} />
                   )}
+                  <View pointerEvents="none" style={UI.photoShade} />
                 </View>
                 <Text style={s.name}>{c.name}</Text>
               </TouchableOpacity>
@@ -94,20 +95,20 @@ export default function DepartmentStrip({ onOpen }) {
   );
 }
 
-const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8, minHeight: 50 },
+const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8, minHeight: 55 },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  strip: { paddingHorizontal: 14, gap: 7, paddingBottom: 12 },
-  tile: { width: 84, alignItems: 'center', gap: 6 },
+  strip: { paddingHorizontal: 12, gap: 6, paddingBottom: 4 },
+  tile: { width: 78, alignItems: 'center', gap: 8 },
   picture: {
-    ...UI.surface,
+    borderRadius: 35,
     backgroundColor: COLORS.white,
-    height: 76,
-    width: 76,
+    height: 70,
+    width: 70,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
-  cover: { width: '100%', height: '100%' },
-  name: { fontFamily: FONT.bold, fontSize: 12, textAlign: 'center', color: COLORS.textPrimary },
+  cover: { width: '84%', height: '84%' },
+  name: { fontFamily: FONT.semi, fontSize: 12, textAlign: 'center', color: COLORS.textPrimary },
 }));

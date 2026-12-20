@@ -97,16 +97,16 @@ export default function AccountScreen() {
                   style={StyleSheet.absoluteFill}
                 />
               ) : (
-                <Text style={[UI.heading,{color: COLORS.onGold}]}>{initials}</Text>
+                <Text style={[UI.heading,{color: COLORS.emeraldPrimary}]}>{initials}</Text>
               )
             ) : (
-              <Ionicons name="person-outline" size={28} color={COLORS.onGold} />
+              <Ionicons name="person-outline" size={28} color={COLORS.emeraldPrimary} />
             )}
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={s.name}>
               {isAuthenticated ? user.name : 'Shopping as a guest'}{' '}
-              {user.verified && <Ionicons name="checkmark-circle" size={18} color={COLORS.goldLight} />}
+              {user.verified && <Ionicons name="checkmark-circle" size={18} color={COLORS.emeraldPrimary} />}
             </Text>
             {isAuthenticated ? (
               [user.email, user.phone, user.memberSince && 'Member since ' + user.memberSince]
@@ -124,9 +124,9 @@ export default function AccountScreen() {
         {isAuthenticated && !user.email && <View style={{gap:8}}>
           <Text style={s.meta}>Add an email for delivery and payment receipts before checkout.</Text>
           <TextInput accessibilityLabel="Receipt email" keyboardType="email-address" autoCapitalize="none" value={receiptEmail}
-            onChangeText={setReceiptEmail} style={{minHeight:48,backgroundColor:COLORS.white,color:COLORS.emeraldDark,padding:12,borderRadius:10}} />
+            onChangeText={setReceiptEmail} style={[UI.field, { color: COLORS.textPrimary }]} />
           <TouchableOpacity accessibilityRole="button" style={s.signIn} disabled={sending} onPress={linkEmail}>
-            <Text style={[UI.actionText,{color:COLORS.emeraldDark}]}>{sending?'Sending…':'Verify email'}</Text>
+            <Text style={UI.actionText}>{sending?'Sending…':'Verify email'}</Text>
           </TouchableOpacity>
         </View>}
         {!isAuthenticated && (
@@ -136,14 +136,14 @@ export default function AccountScreen() {
               style={s.signIn}
               onPress={() => navigate('auth-signin')}
             >
-              <Text style={[UI.actionText, { color: COLORS.emeraldDark }]}>Sign in</Text>
+              <Text style={UI.actionText}>Sign in</Text>
             </TouchableOpacity>
             <TouchableOpacity
               accessibilityRole="button"
               style={s.register}
               onPress={() => navigate('auth-signup')}
             >
-              <Text style={UI.actionText}>Create account</Text>
+              <Text style={[UI.actionText, { color: COLORS.emeraldPrimary }]}>Create account</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -164,8 +164,8 @@ export default function AccountScreen() {
           </TouchableOpacity>
         ))}
       </View>
-      {!isAuthenticated && <Text style={[UI.body,{marginHorizontal:18}]}>
-        Guest searches and recently viewed items stay in this session. Signing in carries over your bag and saved items.
+      {!isAuthenticated && <Text style={s.guestNote}>
+        Your searches and recently viewed items stay in this session.
       </Text>}
       {activeOrders.length > 0 && <Text style={s.group}>Active orders</Text>}
       {activeOrders.slice(0, 3).map(order => <TouchableOpacity key={order.id} accessibilityRole="button"
@@ -210,11 +210,11 @@ export default function AccountScreen() {
         />
       </View>
       <Text style={s.group}>Appearance on this device</Text>
-      <View style={s.appearance}>
+      <View style={s.appearance} accessibilityRole="radiogroup" accessibilityLabel="Appearance on this device">
         {['system','light','dark'].map(value => <TouchableOpacity key={value} accessibilityRole="radio"
-          accessibilityState={{checked: mode === value}} style={[s.mode, mode === value && {backgroundColor:COLORS.brand}]}
+          aria-checked={mode === value} style={[UI.segment, mode === value && UI.segmentSelected]}
           onPress={() => changeMode(value)}>
-          <Text style={mode === value ? UI.actionText : UI.label}>{value[0].toUpperCase()+value.slice(1)}</Text>
+          <Text style={[UI.segmentText, mode === value && UI.segmentSelectedText]}>{value[0].toUpperCase()+value.slice(1)}</Text>
         </TouchableOpacity>)}
       </View>
       <Text style={s.group}>Help & support</Text>
@@ -272,7 +272,7 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     backgroundColor: COLORS.badgeRed,
   },
   hero: {
-    backgroundColor: COLORS.brand,
+    backgroundColor: COLORS.surface,
     marginHorizontal: 16,
     borderRadius: 22,
     padding: 18,
@@ -283,28 +283,27 @@ const useStyles = themedSheet(({ COLORS, UI }) => StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: COLORS.goldLight,
+    backgroundColor: COLORS.emeraldSubtle,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
-  name: { fontFamily: FONT.heavy, color: COLORS.white, fontSize: 19, letterSpacing: -0.5 },
-  meta: { ...UI.body, fontSize: 13, lineHeight: 19, color: COLORS.textOnDark },
-  actions: { flexDirection: 'row', gap: 10 },
-  signIn: { ...UI.action, flex: 1, minHeight: 46, paddingHorizontal: 4, backgroundColor: COLORS.highlight },
+  name: { fontFamily: FONT.bold, color: COLORS.textPrimary, fontSize: 19, letterSpacing: -0.5 },
+  meta: { ...UI.body, fontSize: 13, lineHeight: 19, color: COLORS.textSecondary },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  signIn: { ...UI.action, flexGrow: 1, minHeight: 46, paddingHorizontal: 12 },
   register: {
     ...UI.action,
-    flex: 1.35,
+    flexGrow: 1,
     minHeight: 46,
     paddingHorizontal: 4,
-    borderWidth: 1,
-    borderColor: '#72998C',
+    backgroundColor: COLORS.emeraldSubtle,
   },
-  appearance: {...UI.surface,marginHorizontal:16,padding:4,flexDirection:'row'},
-  mode: {flex:1,minHeight:46,justifyContent:'center',alignItems:'center',borderRadius:14},
+  appearance: { ...UI.segmentTrack, marginHorizontal: 16, marginBottom: 14 },
+  guestNote: { ...UI.body, fontSize: 13, lineHeight: 19, marginHorizontal: 20, marginBottom: 8 },
   delivery: {...UI.surface,padding:15,flexDirection:'row',marginHorizontal:16,marginBottom:8,alignItems:'center',gap:12},
-  shortcuts: { flexDirection: 'row', gap: 9, margin: 16 },
-  shortcut: { ...UI.surface, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 86 },
+  shortcuts: { flexDirection: 'row', backgroundColor: COLORS.surface, borderRadius: 20, margin: 16 },
+  shortcut: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 80 },
   group: { ...UI.heading, marginHorizontal: 16, marginTop: 9, marginBottom: 12, fontSize: 17 },
   list: { ...UI.surface, marginHorizontal: 16, marginBottom: 12, paddingHorizontal: 14 },
   row: { minHeight: 64, flexDirection: 'row', gap: 12, alignItems: 'center' },

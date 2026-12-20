@@ -21,26 +21,26 @@ export default function BottomNav({ activeTab, onSelectTab, wishlistCount, cartC
       {tabs.map(([id, name, icon]) => {
         const selected = id === activeTab;
         const count = id === 'bag' ? cartCount : id === 'wishlist' ? wishlistCount : 0;
-        const color = selected ? COLORS.emeraldPrimary : COLORS.textSecondary;
+        const color = selected ? COLORS.emeraldPrimary : COLORS.textMuted;
         return (
           <Pressable
             key={id}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            aria-selected={selected}
             accessibilityLabel={count ? name + ', ' + count + ' items' : name}
             onPress={() => onSelectTab(id)}
             style={({ pressed }) => [s.tab, id === 'category' && { flex: 1.23 }, pressed && { opacity: 0.6 }]}
           >
-            <View style={[s.icon, selected && s.active]}>
+            <View style={s.icon}>
               <Ionicons
                 name={selected ? icon : icon + '-outline'}
-                size={21}
-                color={selected ? COLORS.white : color}
+                size={23}
+                color={color}
               />
               {count > 0 && <Animated.Text key={count} entering={ZoomIn.duration(140).reduceMotion(ReduceMotion.System)}
                 style={s.badge}>{count > 99 ? '99+' : count}</Animated.Text>}
             </View>
-            <Text style={[s.name, { color }, selected && { fontFamily: FONT.heavy }]}>{name}</Text>
+            <Text style={[s.name, { color }, selected && { fontFamily: FONT.bold }]}>{name}</Text>
           </Pressable>
         );
       })}
@@ -52,13 +52,12 @@ const useStyles = themedSheet(({ COLORS }) => StyleSheet.create({
   bar: {
     flexDirection: 'row',
     backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.borderLight,
-    paddingVertical: 5,
+    paddingVertical: 4,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 52 },
   icon: { height: 31, width: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  active: { backgroundColor: COLORS.brand },
   name: { fontSize: 11, fontFamily: FONT.semi, textAlign: 'center' },
   badge: {
     position: 'absolute',
